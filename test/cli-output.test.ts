@@ -31,7 +31,7 @@ cpSync(join(engineDir, 'test', 'fixture-paper'), fixturePaper, {
   recursive: true,
   filter: (src) => !src.endsWith('myst.oak.yml'),
 });
-const fixtureInstance = join(engineDir, 'test', 'fixture-instance');
+const fixtureJournal = join(engineDir, 'test', 'fixture-journal');
 /** The repo the fixture paper is registered to; the id uniqueness check passes only with it. */
 const fixtureRepo = 'open-scholar-nexus/fixture-sample-paper';
 
@@ -143,8 +143,8 @@ describe.skipIf(bundleState() === 'absent')('--json gates the machine envelope',
       'validate',
       '--paper',
       fixturePaper,
-      '--instance',
-      fixtureInstance,
+      '--journal',
+      fixtureJournal,
       '--repo',
       fixtureRepo,
     ]);
@@ -154,7 +154,7 @@ describe.skipIf(bundleState() === 'absent')('--json gates the machine envelope',
   }, 60_000);
 
   it('oak validate prints the same counts as the Check Run it reports', () => {
-    const args = ['validate', '--paper', fixturePaper, '--instance', fixtureInstance];
+    const args = ['validate', '--paper', fixturePaper, '--journal', fixtureJournal];
     const { stderr } = oak([...args, '--repo', fixtureRepo]);
     const { stdout } = oak([...args, '--repo', fixtureRepo, '--json']);
     const title = JSON.parse(stdout).checkRun.title as string;
@@ -167,8 +167,8 @@ describe.skipIf(bundleState() === 'absent')('--json gates the machine envelope',
       'validate',
       '--paper',
       fixturePaper,
-      '--instance',
-      fixtureInstance,
+      '--journal',
+      fixtureJournal,
       '--repo',
       fixtureRepo,
       '--json',
@@ -179,17 +179,17 @@ describe.skipIf(bundleState() === 'absent')('--json gates the machine envelope',
   }, 60_000);
 
   it('the summary prints the findings', () => {
-    const { stderr } = oak(['validate', '--paper', paperOnly(), '--no-instance']);
+    const { stderr } = oak(['validate', '--paper', paperOnly(), '--no-journal']);
     expect(stderr).toMatch(/oak validate: (PASS|FAIL)/);
     // The fixture has no thumbnail, and an uncomposed run adds a note; either way, one warning
     // shows that the JSON's findings reach the screen.
     expect(stderr).toMatch(/[✗!→]/);
   }, 60_000);
 
-  /** A paper whose pins.yml names `instanceRepo`, and an env that makes git fetch
+  /** A paper whose pins.yml names `journalRepo`, and an env that makes git fetch
    *  `https://github.com/<owner>/<name>.git` from `<mirrors>/<owner>/<name>.git`, so the clone
    *  runs offline. The fixture journal is committed at `me/journal`. */
-  function pinnedPaper(instanceRepo: string): {
+  function pinnedPaper(journalRepo: string): {
     dir: string;
     mirrors: string;
     env: Record<string, string>;
@@ -198,11 +198,11 @@ describe.skipIf(bundleState() === 'absent')('--json gates the machine envelope',
     mkdirSync(join(dir, '.github', 'actions', 'engine'), { recursive: true });
     writeFileSync(
       join(dir, '.github', 'actions', 'engine', 'pins.yml'),
-      `engine_repo: Open-Scholar-Nexus/oaktree-sapling\ninstance_repo: ${instanceRepo}\n`,
+      `engine_repo: Open-Scholar-Nexus/oaktree-sapling\njournal_repo: ${journalRepo}\n`,
     );
     const mirrors = mkdtempSync(join(tmpdir(), 'oak-mirrors-'));
     const journal = join(mirrors, 'me', 'journal.git');
-    cpSync(fixtureInstance, journal, { recursive: true });
+    cpSync(fixtureJournal, journal, { recursive: true });
     const git = (...args: string[]) => spawnSync('git', ['-C', journal, ...args]);
     git('init', '-q');
     git('add', '-A');
@@ -218,7 +218,7 @@ describe.skipIf(bundleState() === 'absent')('--json gates the machine envelope',
     };
   }
 
-  it('with no --instance, clones the journal pins.yml names into _build/journal', () => {
+  it('with no --journal, clones the journal pins.yml names into _build/journal', () => {
     const { dir, env } = pinnedPaper('me/journal');
     const { code, stderr } = oak(['validate', '--paper', dir, '--repo', fixtureRepo], env);
     expect(stderr).toContain('using the journal settings from me/journal');
@@ -260,11 +260,11 @@ describe.skipIf(bundleState() === 'absent')('--json gates the machine envelope',
     const { code, stderr } = oak(['validate', '--paper', dir], env);
     expect(code).toBe(2);
     expect(stderr).toContain('could not clone the journal me/missing');
-    expect(stderr).toContain('--instance <path');
-    expect(stderr).toContain('--no-instance');
+    expect(stderr).toContain('--journal <path');
+    expect(stderr).toContain('--no-journal');
   }, 60_000);
 
-  it('instance_repo: "." with no journal.yml beside the paper is refused', () => {
+  it('journal_repo: "." with no journal.yml beside the paper is refused', () => {
     const { dir } = pinnedPaper('"."');
     const { code, stderr } = oak(['validate', '--paper', dir]);
     expect(code).toBe(2);
@@ -337,7 +337,7 @@ describe.skipIf(bundleState() === 'absent')('a broken paper gets a sentence, nev
     const authorPath = join(dir, 'myst.yml');
     writeFileSync(authorPath, readFileSync(authorPath, 'utf8').replace(/\n\s*version: .*/, ''));
 
-    const { code, stderr } = oak(['build', '--paper', dir, '--no-instance']);
+    const { code, stderr } = oak(['build', '--paper', dir, '--no-journal']);
     expect(code).toBe(2);
     expect(stderr).toContain(authorPath);
     expect(stderr).toContain('project.options.oaktree-sapling');
@@ -385,7 +385,7 @@ describe.skipIf(bundleState() === 'absent')('bootstrap preflight', () => {
       'paper',
       '--repo',
       'me/p',
-      '--instance',
+      '--journal',
       'me/i',
       '--edition',
       'e',
@@ -409,7 +409,7 @@ describe.skipIf(bundleState() === 'absent')('bootstrap preflight', () => {
         'paper',
         '--repo',
         'me/p',
-        '--instance',
+        '--journal',
         'me/i',
         '--edition',
         'e',
@@ -494,7 +494,7 @@ describe.skipIf(bundleState() === 'absent')("an install missing oak's typst temp
     delete env.GITHUB_ACTIONS;
     const r = spawnSync(
       'node',
-      [join(install, 'dist', 'cli.cjs'), 'build', '--paper', fixturePaper, '--no-instance'],
+      [join(install, 'dist', 'cli.cjs'), 'build', '--paper', fixturePaper, '--no-journal'],
       { encoding: 'utf8', env },
     );
     rmSync(install, { recursive: true, force: true });
@@ -541,24 +541,24 @@ describe('a flag passed without a value is refused', () => {
 
   it('refuses a value starting with a dash, with or without =', () => {
     for (const paper of [['--paper', '-weird'], ['--paper=-weird']]) {
-      const r = oak(['validate', ...paper, '--no-instance']);
+      const r = oak(['validate', ...paper, '--no-journal']);
       expect(r.code, paper.join(' ')).toBe(2);
       expect(r.stderr, paper.join(' ')).toContain('A value cannot start with a dash');
     }
   });
 
-  it('refuses an empty --instance', () => {
-    // `--instance "$VAR"` with VAR unset: the flag was passed, so "pass --instance" would not
+  it('refuses an empty --journal', () => {
+    // `--journal "$VAR"` with VAR unset: the flag was passed, so "pass --journal" would not
     // help.
-    const r = oak(['validate', '--paper', fixturePaper, '--instance', '']);
+    const r = oak(['validate', '--paper', fixturePaper, '--journal', '']);
     expect(r.code).toBe(2);
-    expect(r.stderr).toContain('--instance needs a value');
+    expect(r.stderr).toContain('--journal needs a value');
   });
 
   it('accepts an empty value where empty means something', () => {
     // `ci/run.sh` passes `--base-url ""` on every pull request build: empty means served at
     // the root.
-    const r = oak(['validate', '--paper', fixturePaper, '--no-instance', '--base-url', '']);
+    const r = oak(['validate', '--paper', fixturePaper, '--no-journal', '--base-url', '']);
     expect(r.stderr).not.toContain('--base-url needs a value');
   });
 
@@ -617,7 +617,7 @@ describe('a flag passed without a value is refused', () => {
 
   it('a value that looks like a flag is not taken for one', () => {
     // `--repo` takes the next word, so `-x` is its value, not an argument of its own.
-    const r = oak(['validate', '--paper', fixturePaper, '--no-instance', '--repo', '-x']);
+    const r = oak(['validate', '--paper', fixturePaper, '--no-journal', '--repo', '-x']);
     expect(r.stderr).not.toContain('does not take');
   });
 
@@ -855,8 +855,8 @@ describe.skipIf(bundleState() === 'absent')('validate with a malformed --repo', 
       'validate',
       '--paper',
       fixturePaper,
-      '--instance',
-      fixtureInstance,
+      '--journal',
+      fixtureJournal,
       '--repo',
       '../..',
       '--report',
@@ -919,7 +919,7 @@ describe.skipIf(bundleState() === 'absent')("pins.yml's journal comes before a j
     mkdirSync(join(paper, '.github', 'actions', 'engine'), { recursive: true });
     writeFileSync(
       join(paper, '.github', 'actions', 'engine', 'pins.yml'),
-      'instance_repo: acme/journal\n',
+      'journal_repo: acme/journal\n',
     );
     // github.com points at an empty folder, so the pinned journal's clone fails offline.
     const r = oak(['release', 'status', '--sandbox', '--token', 'x', '--paper', paper], {
@@ -953,7 +953,7 @@ describe.skipIf(bundleState() === 'absent')(
           '--use-local-build',
           '--paper',
           dir,
-          '--no-instance',
+          '--no-journal',
         ],
         { OAK_USE_RUNNING: '1', ZENODO_TOKEN: undefined, ZENODO_TOKEN_SANDBOX: undefined },
       );
@@ -1029,7 +1029,7 @@ describe.skipIf(bundleState() === 'absent')(
 
     it('a local release needs the clone at the tag, checked before any build or download', () => {
       const dir = sandboxPaper();
-      const r = oak(['release', 'deposit', '--tag', 'v1.0.0', '--paper', dir, '--no-instance'], {
+      const r = oak(['release', 'deposit', '--tag', 'v1.0.0', '--paper', dir, '--no-journal'], {
         ...noTokens,
         ZENODO_TOKEN_SANDBOX: 'sandbox-token',
       });
@@ -1048,7 +1048,7 @@ describe.skipIf(bundleState() === 'absent')(
 
     it('oak release deposit takes the sandbox from the DOI, with no --sandbox', () => {
       const r = oak(
-        ['release', 'deposit', '--tag', 'v1.0.0', '--paper', sandboxPaper(), '--no-instance'],
+        ['release', 'deposit', '--tag', 'v1.0.0', '--paper', sandboxPaper(), '--no-journal'],
         { ...noTokens, ZENODO_TOKEN: 'production-secret' },
       );
       expect(r.code).toBe(2);
@@ -1058,7 +1058,7 @@ describe.skipIf(bundleState() === 'absent')(
 
     it('in Actions it deposits _build and never builds, with no flag', () => {
       const r = oak(
-        ['release', 'deposit', '--tag', 'v1.0.0', '--paper', sandboxPaper(), '--no-instance'],
+        ['release', 'deposit', '--tag', 'v1.0.0', '--paper', sandboxPaper(), '--no-journal'],
         { ...noTokens, ZENODO_TOKEN_SANDBOX: 'sandbox-token' },
         true,
       );
@@ -1077,7 +1077,7 @@ describe.skipIf(bundleState() === 'absent')(
         mode: 0o755,
       });
       const r = oak(
-        ['release', 'deposit', '--tag', 'v1.0.0', '--paper', dir, '--no-instance'],
+        ['release', 'deposit', '--tag', 'v1.0.0', '--paper', dir, '--no-journal'],
         {
           ...noTokens,
           ZENODO_TOKEN_SANDBOX: 'sandbox-token',

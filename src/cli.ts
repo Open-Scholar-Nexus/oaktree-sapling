@@ -73,38 +73,38 @@ function assetOverridesFrom(a: {
 }
 
 /** The journal repo a verb composes from, and how the derived config records it. */
-type ResolvedInstance = { root: string | null; stamp: JournalStamp | undefined };
+type ResolvedJournal = { root: string | null; stamp: JournalStamp | undefined };
 
 /**
  * The journal repo whose settings a command reads, the first of:
  *
- * - none, with `--no-instance`;
- * - the folder `--instance` names;
- * - a cached clone of the `instance_repo` that pins.yml names;
- * - this repo, when `instance_repo` is `.` or unset and a `journal.yml` is beside the paper.
+ * - none, with `--no-journal`;
+ * - the folder `--journal` names;
+ * - a cached clone of the `journal_repo` that pins.yml names;
+ * - this repo, when `journal_repo` is `.` or unset and a `journal.yml` is beside the paper.
  *
  * pins.yml comes before that `journal.yml` because only an editor can change pins.yml. Every
  * command that reads journal settings calls this, in CI too, where `ci/run.sh` passes no
- * `--instance`.
+ * `--journal`.
  *
  * Returns a root, with the {@link JournalStamp} the derived config records for it, or an error
  * string, and never exits, so `oak validate` can report the error.
  */
-async function resolveInstanceRoot(
-  a: { instance?: string; 'no-instance'?: boolean },
+async function resolveJournalRoot(
+  a: { journal?: string; 'no-journal'?: boolean },
   paperRoot: string,
   verb: msg.JournalVerb,
-): Promise<ResolvedInstance | { error: string }> {
-  if (a['no-instance']) return { root: null, stamp: undefined };
-  const explicit = a.instance;
+): Promise<ResolvedJournal | { error: string }> {
+  if (a['no-journal']) return { root: null, stamp: undefined };
+  const explicit = a.journal;
   // Refused, since the error below would ask for the flag that was just passed.
-  if (explicit === '') throw new UserError(msg.flagNeedsValue('instance'));
+  if (explicit === '') throw new UserError(msg.flagNeedsValue('journal'));
   const { cachedJournal, journalStamp } = await import('./gh.js');
   const found = (root: string) => ({ root, stamp: journalStamp(root, paperRoot) });
   if (explicit) return found(resolve(explicit));
   let journalRepo: string | undefined;
   try {
-    journalRepo = (await import('./pinned.js')).readPinsValue(paperRoot, 'instance_repo').value;
+    journalRepo = (await import('./pinned.js')).readPinsValue(paperRoot, 'journal_repo').value;
   } catch (err) {
     // A pins.yml with a YAML error (`readDoc`) is returned, so `oak validate` reports it and
     // deploy-preview falls back to the artifact link.
@@ -113,7 +113,7 @@ async function resolveInstanceRoot(
   }
   if (!journalRepo || journalRepo === '.') {
     if (existsSync(join(paperRoot, 'journal.yml'))) return found(paperRoot);
-    return { error: msg.build.noInstance(verb, paperRoot) };
+    return { error: msg.build.noJournal(verb, paperRoot) };
   }
   try {
     const cache = cachedJournal(journalRepo, paperRoot);
@@ -126,7 +126,7 @@ async function resolveInstanceRoot(
     return found(cache.root);
   } catch (err) {
     const why = err instanceof Error ? err.message : String(err);
-    return { error: msg.build.instanceCloneFailed(verb, journalRepo, why) };
+    return { error: msg.build.journalCloneFailed(verb, journalRepo, why) };
   }
 }
 
@@ -153,13 +153,13 @@ function isJournalRepo(root: string): boolean {
 function materializeInputFrom(
   a: { 'base-url'?: string } & Parameters<typeof assetOverridesFrom>[0],
   paperRoot: string,
-  instance: ResolvedInstance,
+  journal: ResolvedJournal,
 ): Omit<MaterializeInput, 'edge'> {
   return {
     paperRoot,
     engineRoot: engineRoot(),
-    instanceRoot: instance.root,
-    journalStamp: instance.stamp,
+    journalRoot: journal.root,
+    journalStamp: journal.stamp,
     baseUrl: a['base-url'] ?? '',
     assetOverrides: assetOverridesFrom(a),
   };
@@ -174,7 +174,7 @@ async function buildPaper(a: Args<'build'>): Promise<{ paperRoot: string; resolv
     process.stderr.write(annotate('error', msg.build.inJournalRepo(paperRoot)) + '\n');
     process.exit(2);
   }
-  const resolved = await resolveInstanceRoot(a, paperRoot, 'build');
+  const resolved = await resolveJournalRoot(a, paperRoot, 'build');
   if ('error' in resolved) {
     process.stderr.write(resolved.error + '\n');
     process.exit(2);
@@ -321,7 +321,7 @@ async function cmdStart(argv: string[]): Promise<number> {
     return await never();
   }
 
-  const resolved = await resolveInstanceRoot(a, paperRoot, 'start');
+  const resolved = await resolveJournalRoot(a, paperRoot, 'start');
   if ('error' in resolved) {
     process.stderr.write(resolved.error + '\n');
     return 2;
@@ -492,7 +492,7 @@ async function sandboxFromDoi(
 async function zenodoSetup(
   a: Args<'release status' | 'release reserve-doi'>,
   verb: 'release reserve-doi' | 'release status',
-): Promise<{ api: ZenodoApi; mystPath: string; instanceRoot: string | null } | number> {
+): Promise<{ api: ZenodoApi; mystPath: string; journalRoot: string | null } | number> {
   const z = await import('./zenodo.js');
   const mystPath = mystPathOf(a);
   const sandbox = a.sandbox === true;
@@ -505,13 +505,13 @@ async function zenodoSetup(
     process.stderr.write(why + '\n');
     return 2;
   }
-  const instance = await resolveInstanceRoot(a, dirname(mystPath), verb);
-  if ('error' in instance) {
-    process.stderr.write(instance.error + '\n');
+  const journal = await resolveJournalRoot(a, dirname(mystPath), verb);
+  if ('error' in journal) {
+    process.stderr.write(journal.error + '\n');
     return 2;
   }
   const api = new z.ZenodoApi(z.createFetchTransport(), sandbox, token);
-  return { api, mystPath, instanceRoot: instance.root };
+  return { api, mystPath, journalRoot: journal.root };
 }
 
 /** `oak release reserve-doi`: reserves the DOI and opens the DOI pull request. Documented at
@@ -520,7 +520,7 @@ async function cmdReleaseReserveDoi(argv: string[]): Promise<number> {
   const a = parse('release reserve-doi', argv).values;
   const setup = await zenodoSetup(a, 'release reserve-doi');
   if (typeof setup === 'number') return setup;
-  const { api, mystPath, instanceRoot } = setup;
+  const { api, mystPath, journalRoot } = setup;
   const z = await import('./zenodo.js');
   const gh = await import('./gh.js');
   const repo = gh.currentRepo(a.repo, dirname(mystPath));
@@ -529,7 +529,7 @@ async function cmdReleaseReserveDoi(argv: string[]): Promise<number> {
     return 2;
   }
   const siteUrl = a['site-url'] ?? process.env.SITE_URL;
-  const out = await z.cmdPrepare({ mystPath, repo, siteUrl, api, instanceRoot });
+  const out = await z.cmdPrepare({ mystPath, repo, siteUrl, api, journalRoot });
   // Open the DOI pull request for the myst.yml write. Without a gh login the write is
   // left for the editor to commit.
   if (out.exitCode === 0 && !gh.ghLoggedIn()) {
@@ -691,9 +691,9 @@ async function cmdReleaseDeposit(argv: string[]): Promise<number> {
     return 2;
   }
   // The deposit archives this journal and reads its `zenodo:`.
-  const instance = await resolveInstanceRoot(a, paperRoot, 'release deposit');
-  if ('error' in instance) {
-    process.stderr.write(instance.error + '\n');
+  const journal = await resolveJournalRoot(a, paperRoot, 'release deposit');
+  if ('error' in journal) {
+    process.stderr.write(journal.error + '\n');
     return 2;
   }
   // `source.zip` and the provenance are HEAD's, and the metadata the working tree's myst.yml.
@@ -733,7 +733,7 @@ async function cmdReleaseDeposit(argv: string[]): Promise<number> {
     bundleOut,
     api,
     git: gh.realGitContext,
-    instanceRoot: instance.root,
+    journalRoot: journal.root,
     engineRoot: engineRoot(),
     publish,
     ...builtHere,
@@ -837,7 +837,7 @@ function runChild(
 }
 
 /** The flags `oak release` passes on to the subcommands it hands to the pinned oak. */
-const RELEASE_SUBCOMMAND_FLAGS = ['token', 'site-url', 'instance'] as const;
+const RELEASE_SUBCOMMAND_FLAGS = ['token', 'site-url', 'journal'] as const;
 
 /**
  * `oak release [--repo owner/paper] vX [--sandbox] [--yes] [--publish-without-review]` from the
@@ -897,8 +897,8 @@ async function cmdReleaseVersion(argv: string[]): Promise<number> {
   const passOn = RELEASE_SUBCOMMAND_FLAGS.flatMap((name) => {
     const value = a[name];
     if (value === undefined) return [];
-    return [`--${name}`, name === 'instance' ? resolve(value) : value];
-  }).concat(a['no-instance'] ? ['--no-instance'] : []);
+    return [`--${name}`, name === 'journal' ? resolve(value) : value];
+  }).concat(a['no-journal'] ? ['--no-journal'] : []);
   // The token is printed as a placeholder for the editor to fill in.
   const rerun = [
     'oak release --repo',
@@ -1051,12 +1051,12 @@ async function cmdDeployPreview(argv: string[]): Promise<number> {
   const { eventHeadSha } = await import('./artifact.js');
   const siteDir = resolve(positionals[0] ?? 'site');
   const paper = a.paper;
-  const instance = await resolveInstanceRoot(a, resolve(paper ?? '.'), 'deploy-preview');
+  const journal = await resolveJournalRoot(a, resolve(paper ?? '.'), 'deploy-preview');
   const out = await preview.cmdDeployPreview(
     {
       siteDir,
       repoRoot: resolve('.'),
-      instanceRoot: 'error' in instance ? { problem: instance.error } : instance.root,
+      journalRoot: 'error' in journal ? { problem: journal.error } : journal.root,
       repo: gh.currentRepo(a.repo),
       serverUrl: process.env.GITHUB_SERVER_URL ?? 'https://github.com',
       artifactRunId: process.env.PAPER_BUILD_RUN_ID,
@@ -1181,7 +1181,7 @@ async function cmdValidate(argv: string[]): Promise<number> {
     process.stderr.write(annotate('error', text) + '\n');
     return writeFailureReport(reportPath, paperRoot, msg.workflow.validateCouldNotRun, text, 2);
   }
-  const resolved = await resolveInstanceRoot(a, paperRoot, 'validate');
+  const resolved = await resolveJournalRoot(a, paperRoot, 'validate');
   if ('error' in resolved) {
     process.stderr.write(annotate('error', resolved.error) + '\n');
     return writeFailureReport(
@@ -1192,7 +1192,7 @@ async function cmdValidate(argv: string[]): Promise<number> {
       2,
     );
   }
-  const instanceRoot = resolved.root;
+  const journalRoot = resolved.root;
   const strict = a.strict;
 
   const gh = await import('./gh.js');
@@ -1418,7 +1418,7 @@ async function cmdBootstrap(argv: string[]): Promise<number> {
   const gh = await import('./gh.js');
   const bootstrap = await import('./bootstrap.js');
   const paperTemplateRoot = bootstrap.paperTemplateRoot(engineRoot());
-  const instanceTemplateRoot = bootstrap.instanceTemplateRoot(engineRoot());
+  const journalTemplateRoot = bootstrap.journalTemplateRoot(engineRoot());
   const siteTemplateRoot = bootstrap.siteTemplateRoot(engineRoot());
   const mystRange = bootstrap.engineMystRange(engineRoot());
 
@@ -1428,8 +1428,8 @@ async function cmdBootstrap(argv: string[]): Promise<number> {
     return 2;
   }
   gh.assertRepoName(repo, '--repo');
-  const instance = pa?.instance;
-  if (instance && instance !== '.') gh.assertRepoName(instance, '--instance');
+  const journal = pa?.journal;
+  if (journal && journal !== '.') gh.assertRepoName(journal, '--journal');
   // Malformed arguments are refused before any gh call.
   const external = ja !== null && !ja['co-located'];
   if (sub === 'journal') {
@@ -1465,7 +1465,7 @@ async function cmdBootstrap(argv: string[]): Promise<number> {
   const deps = {
     prov: gh.realProvisioner,
     paperTemplateRoot,
-    instanceTemplateRoot,
+    journalTemplateRoot,
     siteTemplateRoot,
     mystRange,
     log: (m: string) => process.stderr.write(m + '\n'),
@@ -1479,7 +1479,7 @@ async function cmdBootstrap(argv: string[]): Promise<number> {
         repo,
         from: pa.from,
         sourceRef: pa['source-ref'],
-        instance,
+        journal,
         // No default: the edition must be one the journal already has.
         edition: a.edition,
         engineVersion,

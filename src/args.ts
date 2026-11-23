@@ -17,7 +17,7 @@ const B = { type: 'boolean' } as const;
 /** Flags every command takes. */
 const GLOBAL = { json: B, verbose: B, help: B } as const;
 
-const instance = { instance: S, 'no-instance': B } as const;
+const journal = { journal: S, 'no-journal': B } as const;
 const engine = { 'engine-repo': S, 'engine-version': S, owner: S } as const;
 const secrets = {
   'zenodo-token': S,
@@ -29,7 +29,7 @@ const zenodoQuery = {
   repo: S,
   sandbox: B,
   'site-url': S,
-  ...instance,
+  ...journal,
   token: S,
   paper: S,
   myst: S,
@@ -49,7 +49,7 @@ export const OPTIONS = {
   },
   'bootstrap paper': {
     repo: S,
-    instance: S,
+    journal: S,
     edition: S,
     from: S,
     'source-ref': S,
@@ -62,7 +62,7 @@ export const OPTIONS = {
   upgrade: { repo: S, paper: S, to: S, 'files-only': B, yes: B },
   validate: {
     paper: S,
-    ...instance,
+    ...journal,
     'typst-template': S,
     strict: B,
     report: S,
@@ -72,7 +72,7 @@ export const OPTIONS = {
   },
   build: {
     paper: S,
-    ...instance,
+    ...journal,
     'base-url': S,
     'no-site-template': B,
     'exports-only': B,
@@ -84,7 +84,7 @@ export const OPTIONS = {
   },
   start: {
     paper: S,
-    ...instance,
+    ...journal,
     'typst-template': S,
     port: S,
     'server-port': S,
@@ -99,7 +99,7 @@ export const OPTIONS = {
     sandbox: B,
     yes: B,
     'publish-without-review': B,
-    ...instance,
+    ...journal,
     'site-url': S,
     token: S,
     tag: S,
@@ -116,12 +116,12 @@ export const OPTIONS = {
     token: S,
     'site-url': S,
     'bundle-out': S,
-    ...instance,
+    ...journal,
     repo: S,
   },
   clean: { cache: B, yes: B },
   'post-checks': { report: S, repo: S, sha: S, base: S, 'verified-head': S, paper: S },
-  'deploy-preview': { 'verified-head': S, ...instance, repo: S, paper: S },
+  'deploy-preview': { 'verified-head': S, ...journal, repo: S, paper: S },
   'conformance reset': { repo: S },
   'conformance run': { repo: S, tag: S, 'fork-repo': S, 'run-id': S, record: S },
 } as const;
