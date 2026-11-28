@@ -76,6 +76,10 @@ GitHub's answer is `pull_request_target`, which runs with the base repository's 
 
 So each flow that needs a token is two workflows, as the figure shows: `build-paper.yml` and `deploy-preview.yml` for the preview, `check-paper.yml` and `post-checks.yml` for the editorial checks.
 
+(design-paper-ci-journal-checks)=
+
+`post-checks.yml` posts the result of the editorial checks twice, both named `Journal checks`: as a Check Run, which shows the report and marks failing lines, and as a commit status. `protect-main` requires a passing `Journal checks`, and the Check Run alone does not always satisfy it. When a workflow opens a pull request, GitHub waits for approval before it runs the workflows on that pull request, and it creates a check suite for each waiting run. GitHub then adds the Check Run to one of those suites, and `protect-main` does not see it there. A commit status belongs to no check suite, so `protect-main` sees it on every pull request.
+
 (r13)=
 
 Permissions are granted per job, so the job that builds author content never holds a write scope. In `build-paper.yml` the workflow default is [`contents: read`](src:templates/paper/.github/workflows/build-paper.yml#L12-L13), and [`pages: write` and `id-token: write`](src:templates/paper/.github/workflows/build-paper.yml#L41-L46) sit on the push-only `deploy-pages` job. Granted at workflow level, they would be held by the `build` job too, which on a push to `main` runs whatever content was just merged, and a plugin in that content could deploy its own site over the paper's.
