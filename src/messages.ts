@@ -208,8 +208,7 @@ export const unknownCommand = (verb: string, near: string | null): string =>
 
 export const flagNeedsValue = (name: string): string =>
   `--${name} needs a value. It was passed with none, which usually means an empty shell ` +
-  `variable: quote it, or drop the flag to use the default. A value starting with a dash is ` +
-  `written --${name}=<value>.`;
+  `variable: quote it, or drop the flag to use the default. A value cannot start with a dash.`;
 
 export const flagTakesNoValue = (name: string): string => `--${name} takes no value.`;
 

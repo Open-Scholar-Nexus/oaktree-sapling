@@ -46,7 +46,7 @@ export const OPTIONS = {
   },
   'bootstrap paper': {
     repo: S,
-    ...instance,
+    instance: S,
     edition: S,
     from: S,
     'source-ref': S,
@@ -134,9 +134,10 @@ export type Args<C extends Command> = Values<(typeof OPTIONS)[C] & typeof GLOBAL
 
 /**
  * Reads `argv` as `oak <command>` takes it, with up to `words` arguments that are not flags.
- * Refuses a flag the command does not take, a flag with no value (last, or followed by another
- * flag: callers read `a.repo ?? process.env.X`, so a missing value must not fall through to the
- * environment), and extra words. An empty value is kept: `--base-url ""` serves at the root.
+ * Refuses a flag the command does not take, a value on a flag that takes none, and extra words.
+ * Refuses a flag with no value, or a value starting with a dash, as in `--repo --report`:
+ * callers read `a.repo ?? process.env.X`, so a missing value must not fall through to the
+ * environment. An empty value is kept: `--base-url ""` serves at the root.
  */
 export function parse<C extends Command>(
   command: C,
@@ -144,13 +145,25 @@ export function parse<C extends Command>(
   words = 0,
 ): { values: Args<C>; positionals: string[] } {
   const options: Options = { ...OPTIONS[command], ...GLOBAL };
-  let parsed;
-  try {
-    parsed = parseArgs({ args: [...argv], options, allowPositionals: true, strict: true });
-  } catch (e) {
-    throw refusal(command, options, e);
+  // Lenient, so oak makes every refusal from the tokens, in its own words.
+  const { values, positionals, tokens } = parseArgs({
+    args: [...argv],
+    options,
+    allowPositionals: true,
+    strict: false,
+    tokens: true,
+  });
+  for (const t of tokens) {
+    if (t.kind !== 'option') continue;
+    const type = options[t.name]?.type;
+    if (type === undefined) throw new UserError(unknownFlag(command, options, t.name, t.rawName));
+    if (type === 'boolean' && t.value !== undefined) {
+      throw new UserError(msg.flagTakesNoValue(t.name));
+    }
+    if (type === 'string' && (t.value === undefined || t.value.startsWith('-'))) {
+      throw new UserError(msg.flagNeedsValue(t.name));
+    }
   }
-  const { values, positionals } = parsed;
   if (positionals.length > words) {
     throw new UserError(msg.unknownArg(command, positionals[words]!, null));
   }
@@ -184,26 +197,14 @@ export function peek(argv: readonly string[]): {
   return { flags, word: first ? { word: first.value, at: first.index } : null };
 }
 
-/** `parseArgs`'s error as oak words it, or node's own message when oak has no wording for it. */
-function refusal(command: Command, options: Options, e: unknown): UserError {
-  const code = (e as { code?: unknown }).code;
-  const message = String((e as Error).message);
-  // The flag is the first quoted word of node's message, as in `Unknown option '--sanbox'`.
-  const arg = /'(-[^' ]*)/.exec(message)?.[1];
-  if (!arg) return new UserError(message);
-  const name = arg.replace(/^-+/, '');
-  if (code === 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE') {
-    return new UserError(
-      options[name]?.type === 'string' ? msg.flagNeedsValue(name) : msg.flagTakesNoValue(name),
-    );
-  }
-  if (code !== 'ERR_PARSE_ARGS_UNKNOWN_OPTION') return new UserError(message);
+/** The refusal of a flag `command` does not take, with the closest one it does. */
+function unknownFlag(command: Command, options: Options, name: string, raw: string): string {
   const runsNotebooks = command === 'build' || command === 'start' || command === 'validate';
   if (runsNotebooks && (name === 'execute' || name === 'execute-parallel')) {
-    return new UserError(msg.noExecute(command));
+    return msg.noExecute(command);
   }
   const near = nearest(name, Object.keys(options));
-  return new UserError(msg.unknownArg(command, arg, near && `--${near}`));
+  return msg.unknownArg(command, raw, near && `--${near}`);
 }
 
 /** Levenshtein distance: only ever run over two short words. */

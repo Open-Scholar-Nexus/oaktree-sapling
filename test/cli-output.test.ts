@@ -538,13 +538,12 @@ describe('a flag passed without a value is refused', () => {
     expect(r.stderr).toContain('--repo needs a value');
   });
 
-  it('takes a value starting with a dash only after =', () => {
-    const r = oak(['validate', '--paper', '-weird', '--no-instance']);
-    expect(r.code).toBe(2);
-    expect(r.stderr).toContain('written --paper=<value>');
-    expect(oak(['validate', '--paper=-weird', '--no-instance']).stderr).not.toContain(
-      'needs a value',
-    );
+  it('refuses a value starting with a dash, with or without =', () => {
+    for (const paper of [['--paper', '-weird'], ['--paper=-weird']]) {
+      const r = oak(['validate', ...paper, '--no-instance']);
+      expect(r.code, paper.join(' ')).toBe(2);
+      expect(r.stderr, paper.join(' ')).toContain('A value cannot start with a dash');
+    }
   });
 
   it('refuses an empty --instance', () => {
@@ -560,6 +559,12 @@ describe('a flag passed without a value is refused', () => {
     // the root.
     const r = oak(['validate', '--paper', fixturePaper, '--no-instance', '--base-url', '']);
     expect(r.stderr).not.toContain('--base-url needs a value');
+  });
+
+  it('refuses a value on a flag that takes none', () => {
+    const r = oak(['clean', '--yes=1']);
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain('--yes takes no value.');
   });
 
   it('refuses a port that is not a number, on start and build', () => {
@@ -624,7 +629,8 @@ describe('a flag passed without a value is refused', () => {
 
 describe('--repo takes owner/name', () => {
   it('refuses a value gh would read as an option or a foreign URL', () => {
-    for (const bad of ['-u', 'https://evil.example/x/y', 'notarepo']) {
+    expect(oak(['upgrade', '--repo=-u', '--yes']).stderr).toContain('--repo needs a value');
+    for (const bad of ['https://evil.example/x/y', 'notarepo']) {
       const r = oak(['upgrade', `--repo=${bad}`, '--yes']);
       expect(r.code, bad).toBe(2);
       expect(r.stderr, bad).toContain('--repo takes a GitHub repo as owner/name');
