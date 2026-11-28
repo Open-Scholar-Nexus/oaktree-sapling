@@ -76,11 +76,16 @@ function assetOverridesFrom(a: {
 type ResolvedInstance = { root: string | null; stamp: JournalStamp | undefined };
 
 /**
- * Where the journal repo is: none with `--no-instance`, else `--instance`, else a cached
- * clone of pins.yml's `instance_repo`, else this repo when `instance_repo` is `.` or absent
- * and a `journal.yml` sits beside the paper. pins.yml is editor-gated and that `journal.yml` is
- * not, so the pin comes first. Every verb that reads journal settings finds it here, `deposit`
- * and `deploy-preview` included, in CI too: `ci/run.sh` passes no `--instance`.
+ * The journal repo whose settings a command reads, the first of:
+ *
+ * - none, with `--no-instance`;
+ * - the folder `--instance` names;
+ * - a cached clone of the `instance_repo` that pins.yml names;
+ * - this repo, when `instance_repo` is `.` or unset and a `journal.yml` is beside the paper.
+ *
+ * pins.yml comes before that `journal.yml` because only an editor can change pins.yml. Every
+ * command that reads journal settings calls this, in CI too, where `ci/run.sh` passes no
+ * `--instance`.
  *
  * Returns a root, with the {@link JournalStamp} the derived config records for it, or an error
  * string, and never exits, so `oak validate` can report the error.
@@ -446,8 +451,8 @@ const RELEASE_SUBCOMMANDS = ['reserve-doi', 'deposit', 'status'] as const;
 
 /** Whether `oak release <argv>` runs one of {@link RELEASE_SUBCOMMANDS}. */
 function isReleaseSubcommand(argv: string[]): boolean {
-  const first = peek(argv).word;
-  return first !== null && (RELEASE_SUBCOMMANDS as readonly string[]).includes(first.word);
+  const first = peek(argv).firstWord;
+  return first !== null && (RELEASE_SUBCOMMANDS as readonly string[]).includes(first.value);
 }
 
 /**
@@ -455,11 +460,11 @@ function isReleaseSubcommand(argv: string[]): boolean {
  * word names, with that word left out of its arguments. Documented at DOCS.release.
  */
 async function cmdRelease(argv: string[]): Promise<number> {
-  const first = peek(argv).word;
-  const rest = first ? argv.filter((_, i) => i !== first.at) : argv;
-  if (first?.word === 'reserve-doi') return cmdReleaseReserveDoi(rest);
-  if (first?.word === 'deposit') return cmdReleaseDeposit(rest);
-  if (first?.word === 'status') return cmdReleaseStatus(rest);
+  const first = peek(argv).firstWord;
+  const rest = first ? argv.filter((_, i) => i !== first.index) : argv;
+  if (first?.value === 'reserve-doi') return cmdReleaseReserveDoi(rest);
+  if (first?.value === 'deposit') return cmdReleaseDeposit(rest);
+  if (first?.value === 'status') return cmdReleaseStatus(rest);
   return cmdReleaseVersion(argv);
 }
 
@@ -560,11 +565,8 @@ async function cmdReleaseReserveDoi(argv: string[]): Promise<number> {
 /** `oak release status --repo <owner/name>`: `oak release status` in a clone of the repo in a
  *  temporary folder, removed after. */
 async function releaseStatusOfRepo(repo: string, argv: string[]): Promise<number> {
-  const word = peek(argv).word!;
-  const a = parse(
-    'release status',
-    argv.filter((_, i) => i !== word.at),
-  ).values;
+  // The one word is `status`, which `main` found.
+  const a = parse('release status', argv, 1).values;
   if (a.paper !== undefined || a.myst !== undefined) {
     throw new UserError(msg.workflow.releaseStatusRepoAndPaper);
   }
@@ -850,7 +852,8 @@ async function cmdReleaseVersion(argv: string[]): Promise<number> {
   const { removeKeptClones } = await import('./clean.js');
   // Checked first, from the arguments alone.
   const { PAPER_VERSION_TAG } = await import('./schema.js');
-  const word = peek(argv).word?.word;
+  const early = peek(argv);
+  const word = early.firstWord?.value;
   if (word !== undefined && !PAPER_VERSION_TAG.test(word)) {
     process.stderr.write(msg.workflow.releaseUnknownWord(word) + '\n');
     return 2;
@@ -858,7 +861,7 @@ async function cmdReleaseVersion(argv: string[]): Promise<number> {
   // The workflows run only the subcommands; an older deposit-version.yml runs `release --tag`.
   if (process.env.GITHUB_ACTIONS) {
     const why =
-      peek(argv).flags.tag !== undefined
+      early.flags.tag !== undefined
         ? msg.workflow.releaseFlowInActions(pinned.DEPOSIT_MIN_VERSION)
         : msg.workflow.releaseInActions;
     process.stderr.write(why + '\n');
@@ -1727,7 +1730,7 @@ async function main(argv: string[]): Promise<number> {
   // Before the hand-off, so the pinned oak is the one the cloned repo names.
   const seen = peek(args);
   const statusRepo =
-    verb === 'release' && seen.word?.word === 'status' ? seen.flags.repo : undefined;
+    verb === 'release' && seen.firstWord?.value === 'status' ? seen.flags.repo : undefined;
   if (statusRepo !== undefined) return releaseStatusOfRepo(statusRepo, args);
   if (runsPinned(verb, args)) {
     const code = await runPinned(verb, args);

@@ -1,8 +1,11 @@
 /**
- * The flags each command takes, read with node's `parseArgs`. A command reads its flags from
- * {@link parse}, whose result has a field for each flag its {@link OPTIONS} entry lists, so
- * reading a flag the entry does not list fails to compile, and a flag the entry does not list
- * is refused.
+ * The flags each command takes ({@link OPTIONS}), and two readers, both on node's `parseArgs`:
+ *
+ * - {@link parse}: how a command reads its flags. Its result has a field for each flag the
+ *   command's entry lists, so reading another fails to compile, and passing another is refused.
+ * - {@link peek}: what `main` reads before any command parses, to pick the oak version that runs
+ *   it and the `release` subcommand. It refuses nothing, since the pinned oak may take other
+ *   flags, and the command's own {@link parse} refuses what it does not take.
  */
 import { parseArgs } from 'node:util';
 import * as msg from './messages.js';
@@ -171,14 +174,13 @@ export function parse<C extends Command>(
 }
 
 /**
- * Reads `argv` before a command parses it ({@link parse}), to pick the oak version or the
- * subcommand that runs it: the flags with a value, as `--name value` or `--name=value`, and the
- * first word that is no flag and no flag's value, with its index. Refuses nothing: the command's
- * own {@link parse} does.
+ * Reads `argv` before a command parses it: the flags with a value, as `--name value` or
+ * `--name=value`, and the first word that is no flag and no flag's value, such as `release`'s
+ * subcommand or version, with its index in `argv`.
  */
 export function peek(argv: readonly string[]): {
   flags: Readonly<Record<string, string>>;
-  word: { word: string; at: number } | null;
+  firstWord: { value: string; index: number } | null;
 } {
   const options: Options = {};
   for (const command of Object.values(OPTIONS) as Options[]) {
@@ -194,7 +196,7 @@ export function peek(argv: readonly string[]): {
   const flags: Record<string, string> = {};
   for (const [name, v] of Object.entries(values)) if (typeof v === 'string') flags[name] = v;
   const first = tokens.find((t) => t.kind === 'positional');
-  return { flags, word: first ? { word: first.value, at: first.index } : null };
+  return { flags, firstWord: first ? { value: first.value, index: first.index } : null };
 }
 
 /** The refusal of a flag `command` does not take, with the closest one it does. */
