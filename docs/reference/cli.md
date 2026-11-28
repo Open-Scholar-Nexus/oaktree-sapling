@@ -1,7 +1,7 @@
 (ref-cli)=
 # CLI reference
 
-`oak --help` lists every command and its flags. This page says what each command does, with the flags that need more explanation than `--help` gives. Each command refuses a flag it does not take, so a mistyped flag stops the command.
+`oak --help` lists every command and its flags. This page says what each command does, with the flags that need more explanation than `--help` gives. A command stops on a flag it does not take, such as a mistyped one.
 
 ## Commands you run
 
