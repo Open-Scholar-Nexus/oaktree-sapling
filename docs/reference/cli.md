@@ -1,7 +1,7 @@
 (ref-cli)=
 # CLI reference
 
-`oak --help` lists every command and its flags. This page says what each command does, with the flags that need more explanation than `--help` gives. Each command refuses a flag it does not take, so a mistyped flag stops the command. A value that starts with a dash is written with `=`, as in `--paper=-draft`.
+`oak --help` lists every command and its flags. This page says what each command does, with the flags that need more explanation than `--help` gives. Each command refuses a flag it does not take, so a mistyped flag stops the command.
 
 ## Commands you run
 
