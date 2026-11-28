@@ -15,7 +15,7 @@ A journal engine
 
 Run a journal on GitHub, archived on Zenodo and built with MyST.
 
-![The Oaktree Sapling logo: a sapling growing from an open book.](brand/sapling.svg)
+![The Oaktree Sapling logo: a sapling growing from a book.](brand/sapling.svg)
 
 {button}`Create a journal <start/setup.md>`
 
