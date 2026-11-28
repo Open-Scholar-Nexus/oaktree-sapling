@@ -65,7 +65,7 @@ export interface ConformanceGh {
   workflowRunsForCommit(repo: string, sha: string): WorkflowRun[];
   /** Check Runs on commit `sha`, such as the Journal checks one post-checks posts. */
   checkRunsForCommit(repo: string, sha: string): CheckRunRef[];
-  /** The newest commit status per context on `sha`; post-checks posts one with context `Journal checks`. */
+  /** The commit statuses on `sha`, the newest per context, such as the `Journal checks` one post-checks posts. */
   commitStatuses(repo: string, sha: string): CommitStatusRef[];
 
   // --- a same-repo pull request and its preview ---
@@ -143,7 +143,7 @@ export interface CheckRunRef {
 
 export interface CommitStatusRef {
   context: string;
-  state: string; // error | failure | pending | success
+  state: 'error' | 'failure' | 'pending' | 'success';
 }
 
 /** A `project.id` the test journal's `id_pattern` rejects, so `id-shape` fails. */
@@ -395,11 +395,11 @@ function extractPreviewUrl(commentBody: string): string | null {
 }
 
 /**
- * Tests a release: moves the test repo onto it through an upgrade pull request, lets the
- * required Journal checks pass before merging (which also tests check-paper and post-checks), then
- * checks each result itself, not only run conclusions: Build paper passed, Pages serves 200, and
- * the Journal checks Check Run and commit status were posted on main. The same-repo preview,
- * deposit, failing checks and fork phases follow.
+ * Tests a release. `oak upgrade` moves the test repo onto it through a pull request, merged once
+ * its required Journal checks pass; those also test check-paper and post-checks. On main, it
+ * checks results, not only run conclusions: Build paper passed, Pages serves 200, and the Journal
+ * checks are posted both as a Check Run and as a commit status. Then come the same-repo preview,
+ * deposit, failing-checks and fork phases.
  */
 export async function cmdConformanceRun(input: RunInput, deps: ConformanceDeps): Promise<Outcome> {
   const { gh, log, sleep, probe, installEngine, fork } = deps;
