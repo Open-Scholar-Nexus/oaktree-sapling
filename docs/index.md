@@ -57,7 +57,7 @@ Write in Markdown, review in pull requests.
 ```
 **Beautiful**
 
-Each paper is a website and a PDF.
+A website with interactive figures, and a PDF.
 :::
 
 :::{card}
