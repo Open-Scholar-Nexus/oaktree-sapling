@@ -1297,6 +1297,23 @@ describe('a failing setup step', () => {
     expect(runbook).toContain('re-run');
   });
 
+  it('an organisation that blocks Actions pull requests is named, with the setting to change', async () => {
+    const { prov } = fakeProv({ ownerType: 'Organization' });
+    prov.allowActionsApprovePrs = () => {
+      throw new Error(
+        'gh api failed (exit 1): gh: The organization does not allow GitHub Actions to create or approve pull requests (Conflict)',
+      );
+    };
+    const out = await cmdBootstrapPaper(paperInput({ repo: 'org/paper' }), deps(prov));
+    const actions = out.result.actions as Record<string, string>;
+    expect(actions.actions_pull_requests).toContain(
+      'https://github.com/organizations/org/settings/actions',
+    );
+    expect(actions.actions_pull_requests).toContain(
+      'Allow GitHub Actions to create and approve pull requests',
+    );
+  });
+
   it('a repo that cannot be created stops the run, with the usual result and no stack', async () => {
     const { prov, calls } = fakeProv();
     prov.createRepo = () => {

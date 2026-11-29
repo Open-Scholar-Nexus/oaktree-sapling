@@ -802,7 +802,14 @@ function applyProvisioning(
       actions.actions_pull_requests = 'already allowed';
       log(msg.bootstrap.logActionsPrsExists);
     } else {
-      prov.allowActionsApprovePrs(repo);
+      try {
+        prov.allowActionsApprovePrs(repo);
+      } catch (e) {
+        // An organisation's own setting overrides the repo's, and only an org owner can change it.
+        if (owner.ownerType === 'Organization' && /organization does not allow/i.test(firstLine(e)))
+          throw new Error(msg.bootstrap.actionsPrsOrgBlocked(repoOwner(repo)));
+        throw e;
+      }
       actions.actions_pull_requests = 'allowed';
       log(msg.bootstrap.logActionsPrsAllowed);
     }

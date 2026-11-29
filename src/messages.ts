@@ -499,10 +499,15 @@ export const bootstrap = {
     `(unique in the journal, in the shape its id_pattern asks for), the title and the authors. ` +
     `Until the id is set the Journal checks fail and GitHub Pages is not deployed.`,
 
+  actionsPrsOrgBlocked: (org: string): string =>
+    `the organisation ${org} does not let GitHub Actions open pull requests; an owner of ${org} ` +
+    `turns on "Allow GitHub Actions to create and approve pull requests" at ` +
+    `https://github.com/organizations/${org}/settings/actions`,
+
   runbookForkApproval:
-    `The first time someone opens a pull request from their own fork, GitHub asks an editor to ` +
-    `approve the workflow run before it starts: one click in the repo's Actions tab, per new ` +
-    `contributor. There is no way to switch this off.`,
+    `Until someone has had a pull request merged, GitHub asks an editor to approve the workflow ` +
+    `runs of each push to their pull requests from a fork: one click in the repo's Actions tab. ` +
+    `Members of the repo's organisation are not asked. There is no way to switch this off.`,
 
   // Authors work from a fork, so oak invites no one.
   runbookAuthorAccess: (repo: string): string =>
