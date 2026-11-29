@@ -240,7 +240,7 @@ It fails when the pull request's head is another commit (or when gh cannot post 
 (assemble)=
 ### assemble
 
-`oak assemble --builds <dir>` builds a co-located journal's website in the current directory and puts each paper `registry/papers.yml` lists at `/<paper id>/`, from its build in `<dir>/paper-build-<paper id>/`. The **Build paper** workflow runs it on every push to `main`.
+`oak assemble` builds a co-located journal's website in the current directory and puts each paper `registry/papers.yml` lists at `/<paper id>/`. The **Build paper** workflow runs it on every push to `main`, where it downloads the run's paper builds. A listed paper whose build failed keeps its copy from the website deployed last, so the other papers still update; with no copy there either, nothing is deployed. Outside GitHub Actions, `--builds <dir>` names a folder holding each build in `<dir>/paper-build-<paper id>/`.
 
 (conformance)=
 ### conformance

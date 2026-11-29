@@ -453,6 +453,16 @@ export function runOakChecks(
   for (const message of registryWarnings) {
     findings.push({ check: 'registry-entry', severity: 'warn', message, klass: 'config' });
   }
+  // In a co-located journal the registry also says which papers are drafts, whose editorial
+  // checks only warn, so an entry oak cannot read must not quietly make one.
+  if (registryWarnings.length && colocatedPaper(paperRoot)) {
+    findings.push({
+      check: 'registry-entry',
+      severity: 'error',
+      message: msg.validate.registryBrokenColocated,
+      klass: 'config',
+    });
+  }
 
   // No journal settings is not a pass: every id rule and editorial check would do nothing.
   if (loaded === null) {

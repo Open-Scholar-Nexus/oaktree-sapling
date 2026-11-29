@@ -9,6 +9,7 @@ import { ENGINE_MANAGED_PATHS, GITHUB_REPO, repoFromGithubUrl } from './schema.j
 import { clonePrefix } from './clean.js';
 import { colocatedPaper, parsePaperTag } from './projects.js';
 import { execFileSync, spawnSync } from 'node:child_process';
+import AdmZip from 'adm-zip';
 import {
   cpSync,
   existsSync,
@@ -1667,3 +1668,63 @@ export const realConformanceGh: ConformanceGh = {
     );
   },
 };
+
+/* --------------------------------------------------------------------------
+ * The artifacts oak assemble reads, from the Actions API
+ * ------------------------------------------------------------------------ */
+
+/** Downloads artifact `id` of `repo` and extracts it into `dir`. */
+function extractArtifact(repo: string, id: string, dir: string): void {
+  const r = spawnSync('gh', ['api', `repos/${repo}/actions/artifacts/${id}/zip`], {
+    maxBuffer: 4 * 1024 * 1024 * 1024,
+  });
+  if (r.error) throw r.error;
+  if (r.status !== 0) {
+    throw new Error(`gh api failed (exit ${r.status}): ${String(r.stderr).trim().split('\n')[0]}`);
+  }
+  mkdirSync(dir, { recursive: true });
+  new AdmZip(r.stdout).extractAllTo(dir, true);
+}
+
+/** The prefix of a paper build's artifact name, as the Build paper workflow uploads it. */
+const PAPER_BUILD_ARTIFACT = 'paper-build-';
+
+/** Extracts each `paper-build-<id>` artifact of workflow run `runId` into `<dir>/<name>/`, so
+ *  every build has a folder that names it, which download-artifact does not give a lone one. */
+export function downloadPaperBuilds(repo: string, runId: string, dir: string): void {
+  const jq = `.artifacts[] | select(.name | startswith("${PAPER_BUILD_ARTIFACT}")) | "\\(.id) \\(.name)"`;
+  const out = gh([
+    'api',
+    '--paginate',
+    `repos/${repo}/actions/runs/${runId}/artifacts`,
+    '--jq',
+    jq,
+  ]);
+  for (const line of out.split('\n').filter(Boolean)) {
+    const [id, name] = line.split(' ');
+    extractArtifact(repo, id!, join(dir, name!));
+  }
+}
+
+/** The newest unexpired `journal-site` artifact built on the default branch of `repo` itself,
+ *  extracted into `dir`, or null when there is none. Another branch's or a fork's run could
+ *  upload an artifact by that name, so its run must be the default branch of this repository. */
+export function previousJournalSite(repo: string, dir: string): string | null {
+  const [repoId, branch] = gh([
+    'api',
+    `repos/${repo}`,
+    '--jq',
+    '"\\(.id) \\(.default_branch)"',
+  ]).split(' ');
+  const ours = `.workflow_run.head_repository_id == ${Number(repoId)} and .workflow_run.head_branch == ${JSON.stringify(branch)}`;
+  const jq = `[.artifacts[] | select((.expired | not) and ${ours})][0].id // empty`;
+  const id = gh([
+    'api',
+    `repos/${repo}/actions/artifacts?name=journal-site&per_page=100`,
+    '--jq',
+    jq,
+  ]);
+  if (!id) return null;
+  extractArtifact(repo, id, dir);
+  return dir;
+}

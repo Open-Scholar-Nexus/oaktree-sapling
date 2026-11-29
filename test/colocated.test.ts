@@ -343,6 +343,16 @@ describe('the draft checks: editorial checks warn until the paper is listed', ()
     expect(out.checkRun.conclusion).toBe('failure');
   });
 
+  it('a registry oak cannot read blocks, rather than making every paper a draft', async () => {
+    for (const registry of ['not: a list\n', '- id: a-2026-one\n  location: 42\n']) {
+      const { out } = await validateIn(registry);
+      expect(out.checkRun.conclusion, registry).toBe('failure');
+      expect(JSON.stringify(out.checkRun), registry).toContain(
+        'every paper fails until it is fixed',
+      );
+    }
+  });
+
   it('the identity checks block an unlisted paper', async () => {
     const root = colocatedRepo(['a-2026-one']);
     const out = await runValidate(

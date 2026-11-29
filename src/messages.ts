@@ -1003,6 +1003,10 @@ export const validate = {
   registryEntrySkipped: (label: string): string =>
     `registry/papers.yml entry "${label}" is not a valid entry, so the id checks skipped it: ` +
     docsUrl(DOCS.fileRegistry),
+  registryBrokenColocated:
+    'registry/papers.yml has entries oak cannot read. In a co-located journal it decides which ' +
+    'papers are listed, and an unlisted paper is a draft whose editorial checks only warn, so ' +
+    'every paper fails until it is fixed.',
 
   // thumbnail / typst template hygiene
   thumbnailUnresolved: (thumbnail: string): string =>
@@ -1128,20 +1132,23 @@ export const addPaper = {
 // ── oak assemble ──
 
 export const assemble = {
-  usage: 'oak assemble: usage: oak assemble --builds <folder of paper builds> [--base-url <path>]',
+  usage:
+    'oak assemble: usage: oak assemble [--builds <folder of paper builds>] [--base-url <path>]; ' +
+    'without --builds it runs only in GitHub Actions, where it downloads the builds of its run.',
   badBuildFolder: (name: string): string =>
     `oak assemble: ${JSON.stringify(name.slice(0, 80))} is not a paper build; each folder is ` +
     `named paper-build-<paper id>, as the Build paper workflow uploads it.`,
-  oneBuild: (listed: number): string =>
-    `oak assemble: the builds folder holds one paper's site, but registry/papers.yml lists ` +
-    `${listed} papers here, so it cannot tell which paper it is.`,
+  kept: (id: string): string =>
+    `oak assemble: ${id} has no build in this run, so the website keeps the copy it deployed last.`,
+  previousSiteFailed: (why: string): string =>
+    `oak assemble: could not read the website deployed last (${why}).`,
   registryNotList:
     'oak assemble: registry/papers.yml is not a list of entries, so no paper could be mounted: ' +
     docsUrl(DOCS.fileRegistry),
   missingBuilds: (ids: string[]): string =>
-    `oak assemble: registry/papers.yml lists ${ids.join(', ')}, with no build; a listed paper ` +
-    `that does not build stops the deployment, and the website keeps its last one. Fix the ` +
-    `paper's build, or remove it from registry/papers.yml.`,
+    `oak assemble: registry/papers.yml lists ${ids.join(', ')}, with no build in this run and ` +
+    `none in the website deployed last, so nothing is deployed and the website stays as it is. ` +
+    `Fix the paper's build, or remove it from registry/papers.yml.`,
   unlisted: (id: string): string =>
     `oak assemble: ${id} is built but not listed in registry/papers.yml, so it is left out.`,
   noSite: (html: string): string =>

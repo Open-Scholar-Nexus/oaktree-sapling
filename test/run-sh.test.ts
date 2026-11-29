@@ -95,7 +95,7 @@ describe('ci/run.sh', () => {
     };
     expect(base(['build'], { PAPER_DIR: 'papers/a-2026-one' })).toBe('/journal/a-2026-one');
     expect(base(['build'], { PAPER_DIR: '.' })).toBe('/journal');
-    expect(base(['assemble', '--builds', 'b'], { PAPER_DIR: '.' })).toBe('/journal');
+    expect(base(['assemble'], { PAPER_DIR: '.' })).toBe('/journal');
     expect(base(['build'], { PAPER_DIR: 'papers/a', GITHUB_EVENT_NAME: 'pull_request' })).toBe('');
   });
 });

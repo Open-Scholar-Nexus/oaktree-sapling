@@ -29,18 +29,12 @@ export interface PaperBuild {
 export const BUILD_ARTIFACT_PREFIX = 'paper-build-';
 
 /**
- * The paper builds Stage 1 left in `dir`, one folder per artifact named `paper-build-<id>`. A
- * folder by any other name, or whose id is not a {@link PAPER_ID}, is refused. download-artifact
- * extracts a single artifact into `dir` itself, with no folder to name it, so it is then the
- * build of the one paper in `listed`. The id never comes from the build's own files, which the
- * paper's code wrote.
+ * The paper builds in `dir`, one folder per artifact named `paper-build-<id>`. A folder by any
+ * other name, or whose id is not a {@link PAPER_ID}, is refused. The id never comes from the
+ * build's own files, which the paper's code wrote.
  */
-export function readBuilds(dir: string, listed: string[]): PaperBuild[] {
+export function readBuilds(dir: string): PaperBuild[] {
   if (!existsSync(dir)) return [];
-  if (existsSync(join(dir, 'index.html'))) {
-    if (listed.length !== 1) throw new UserError(msg.assemble.oneBuild(listed.length));
-    return [{ id: listed[0]!, dir }];
-  }
   return readdirSync(dir)
     .sort()
     .filter((name) => statSync(join(dir, name)).isDirectory())
@@ -75,13 +69,17 @@ export interface AssembleDeps {
    *  `baseUrl`; throws a UserError naming the fault. */
   buildSite(siteRoot: string, baseUrl: string): void;
   log(line: string): void;
+  /** The website deployed last from the default branch, extracted into a folder, or null when
+   *  there is none to read. Called only when a listed paper has no build. */
+  previousSite(): string | null;
 }
 
 /**
  * Builds the journal website at `siteRoot` and mounts each listed paper's build at `/<id>/`.
- * Every listed paper needs a build, since the deploy replaces the whole site; a paper with a
- * build that the registry does not list is left out. Fails before building on a missing build,
- * and refuses a paper id that is also the name of something the site itself serves.
+ * The deploy replaces the whole site, so a listed paper whose build failed keeps its copy from
+ * the last website ({@link AssembleDeps.previousSite}), and the other papers still update. Fails
+ * before building when a listed paper has neither; a paper with a build that the registry does
+ * not list is left out. Refuses a paper id that is also the name of something the site serves.
  */
 export function assemble(
   builds: PaperBuild[],
@@ -90,7 +88,18 @@ export function assemble(
 ): Outcome {
   const { siteRoot, baseUrl } = input;
   const listed = listedFolderIds(siteRoot);
-  const byId = new Map(builds.map((b) => [b.id, b]));
+  const byId = new Map(builds.map((b) => [b.id, b.dir]));
+  const kept: string[] = [];
+  if (listed.some((id) => !byId.has(id))) {
+    const previous = deps.previousSite();
+    for (const id of listed.filter((i) => !byId.has(i))) {
+      const old = previous && join(previous, id);
+      if (!old || !existsSync(join(old, 'index.html'))) continue;
+      byId.set(id, old);
+      kept.push(id);
+      deps.log(msg.assemble.kept(id));
+    }
+  }
   const missing = listed.filter((id) => !byId.has(id));
   if (missing.length) return err(2, msg.assemble.missingBuilds(missing));
   for (const b of builds) {
@@ -104,7 +113,7 @@ export function assemble(
   for (const id of listed) {
     const target = join(html, id);
     if (existsSync(target)) return err(2, msg.assemble.clash(id));
-    cpSync(byId.get(id)!.dir, target, {
+    cpSync(byId.get(id)!, target, {
       recursive: true,
       filter: (src) => !lstatSync(src).isSymbolicLink(),
     });
@@ -113,7 +122,7 @@ export function assemble(
     for (const name of Object.values(SITE_FILES)) rmSync(join(target, name), { force: true });
     deps.log(msg.assemble.mounted(id, `${baseUrl}/${id}/`));
   }
-  return ok({ site: html, papers: listed });
+  return ok({ site: html, papers: listed, kept });
 }
 
 /**
@@ -126,7 +135,8 @@ export function npmSiteBuild(siteRoot: string, baseUrl: string): void {
     const r = spawnSync(cmd, args, {
       cwd: siteRoot,
       encoding: 'utf8',
-      env: { ...process.env, BASE_URL: baseUrl },
+      // The site's own package scripts run here, and need no GitHub token.
+      env: { ...process.env, GH_TOKEN: undefined, GITHUB_TOKEN: undefined, BASE_URL: baseUrl },
       maxBuffer: 64 * 1024 * 1024,
     });
     const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;

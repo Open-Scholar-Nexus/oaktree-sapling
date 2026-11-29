@@ -1486,23 +1486,45 @@ async function cmdPostChecks(argv: string[]): Promise<number> {
   return out.checkRunPosted ? 0 : 1;
 }
 
-/** `oak assemble --builds <dir>`: builds the journal website of a co-located repository, in the
- *  current directory, and mounts each listed paper's build at `/<id>/` ({@link assemble}). */
+/** `oak assemble [--builds <dir>]`: builds the journal website of a co-located repository, in
+ *  the current directory, and mounts each listed paper's build at `/<id>/` ({@link assemble}).
+ *  In GitHub Actions without `--builds`, it downloads its run's builds, and the website deployed
+ *  last for a paper whose build failed. */
 async function cmdAssemble(argv: string[]): Promise<number> {
   const a = parse('assemble', argv).values;
-  const builds = a.builds;
-  if (!builds) {
+  const repo = process.env.GITHUB_REPOSITORY;
+  const runId = process.env.GITHUB_RUN_ID;
+  const fromRun = !a.builds && repo && runId;
+  if (!a.builds && !fromRun) {
     process.stderr.write(msg.assemble.usage + '\n');
     return 2;
   }
-  const { assemble, listedFolderIds, npmSiteBuild, readBuilds } = await import('./assemble.js');
-  const out = assemble(
-    readBuilds(resolve(builds), listedFolderIds(resolve('.'))),
-    { siteRoot: resolve('.'), baseUrl: a['base-url'] ?? '' },
-    { buildSite: npmSiteBuild, log: (line) => process.stderr.write(line + '\n') },
-  );
-  emit(a, out.result);
-  return out.exitCode;
+  const { assemble, npmSiteBuild, readBuilds } = await import('./assemble.js');
+  const gh = await import('./gh.js');
+  const log = (line: string) => process.stderr.write(line + '\n');
+  const scratch = mkdtempSync(join(tmpdir(), 'oak-assemble-'));
+  try {
+    const builds = a.builds ? resolve(a.builds) : join(scratch, 'builds');
+    if (fromRun) gh.downloadPaperBuilds(repo, runId, builds);
+    const previousSite = () => {
+      if (!fromRun) return null;
+      try {
+        return gh.previousJournalSite(repo, join(scratch, 'previous'));
+      } catch (e) {
+        log(msg.assemble.previousSiteFailed(msg.firstLine(e)));
+        return null;
+      }
+    };
+    const out = assemble(
+      readBuilds(builds),
+      { siteRoot: resolve('.'), baseUrl: a['base-url'] ?? '' },
+      { buildSite: npmSiteBuild, log, previousSite },
+    );
+    emit(a, out.result);
+    return out.exitCode;
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
 }
 
 /** `oak add-paper --repo <owner/journal> --id <paper id>`: an author's submission to a

@@ -66,6 +66,8 @@ Depositing works as [with the GitHub workflows](publish.md#with-workflows), with
 
 Each paper has its own Zenodo record. [From the terminal](publish.md#from-terminal), an editor publishes a paper with `oak release --repo <owner>/<journal-repo> <id>/v1.0.0`, which does all of the above for that paper. It is also how a journal without a Zenodo token in the repository deposits a tagged version.
 
+oak finds a paper's Zenodo draft by its id. Ids are unique within a journal, not across journals, so two journals that deposit with the same Zenodo account should not share paper ids; give each journal its own account, or an `id_pattern` that keeps their ids apart.
+
 (co-located-versions)=
 ## Engine versions
 
