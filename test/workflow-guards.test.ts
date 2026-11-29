@@ -344,6 +344,17 @@ describe('Build paper holds the Pages deploy while the id is the template placeh
     expect(ci.jobs.build.steps.some((s: any) => s.id === 'build')).toBe(true);
   });
 
+  it('the build job uploads the Pages artifact on a push, so a deploy-pages re-run finds one', () => {
+    const ci = workflow('build-paper.yml');
+    const upload = ci.jobs.build.steps.find((s: any) =>
+      String(s.uses).startsWith('actions/upload-pages-artifact@'),
+    );
+    expect(upload.if).toBe("${{ github.event_name != 'pull_request' }}");
+    expect(ci.jobs['deploy-pages'].steps.map((s: any) => String(s.uses).split('@')[0])).toEqual([
+      'actions/deploy-pages',
+    ]);
+  });
+
   it('the deploy job reads that output', () => {
     expect(workflow('build-paper.yml').jobs['deploy-pages'].if).toContain(
       "needs.build.outputs.placeholder != 'true'",
