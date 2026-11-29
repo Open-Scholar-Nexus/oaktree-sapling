@@ -50,11 +50,11 @@ The journal's [editorial checks](../guide/checks.md) decide which of these are r
 
 ## 4. Open a pull request
 
-Commit, push to your fork, and open a pull request against the paper repository. The first time you do, its workflows wait until an editor approves them.
+Commit, push to your fork, and open a pull request against the paper repository. Until a pull request of yours has been merged, its workflows wait on each push until an editor approves them.
 
 A bot then comments on the pull request with the result of the journal's checks, including anything to fix, and a preview of the paper's website. It updates the comments on every push.
 
-Once the checks pass and an editor approves, the pull request can merge, and the paper's website at `https://<owner>.github.io/<paper-repo>/` updates. The editors then [publish it](../guide/publish.md) on Zenodo, which gives it a DOI.
+Once the checks pass, an editor can merge the pull request, and the paper's website at `https://<owner>.github.io/<paper-repo>/` updates. The editors then [publish it](../guide/publish.md) on Zenodo, which gives it a DOI.
 
 ## Building the PDF
 

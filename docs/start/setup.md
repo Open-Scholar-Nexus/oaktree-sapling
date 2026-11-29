@@ -22,6 +22,7 @@ On a personal account you are the only editor. On an organisation, the editors a
 
 - the organisation;
 - a team for the editors (for example `@my-journal/editors`). Its members can be added later, but a paper's pull requests cannot merge and its versions cannot be tagged until the team has at least one;
+- permission for GitHub Actions to open pull requests: in the organisation's **Settings** > **Actions** > **General**, under **Workflow permissions**, tick **Allow GitHub Actions to create and approve pull requests**. Publishing a paper's first version opens a pull request from a workflow;
 
 and check that the account running `oak` can create repositories in the organisation and administer them, since `oak bootstrap` sets rules and environments on each one.
 
