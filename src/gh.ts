@@ -7,7 +7,9 @@ import * as msg from './messages.js';
 import { UserError } from './messages.js';
 import { ENGINE_MANAGED_PATHS, GITHUB_REPO, repoFromGithubUrl } from './schema.js';
 import { clonePrefix } from './clean.js';
+import { colocatedPaper, parsePaperTag } from './projects.js';
 import { execFileSync, spawnSync } from 'node:child_process';
+import AdmZip from 'adm-zip';
 import {
   cpSync,
   existsSync,
@@ -22,13 +24,14 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseYaml } from './yaml-io.js';
 import type { GitContext } from './zenodo.js';
-import { COMMIT_ID, DOI_BRANCH, locationRepo, type JournalStamp } from './schema.js';
+import { COMMIT_ID, doiBranch, locationRepo, type JournalStamp } from './schema.js';
 import { LABEL_ZENODO_FAILED, type GhPr, type PagesDeployer } from './preview.js';
 import type { CheckRun } from './checks.js';
 import type { EnvironmentReviewer, Provisioner } from './bootstrap.js';
 import type { UpgradePr } from './upgrade.js';
 import type { ConformanceGh } from './conformance.js';
 import type { CiBuildSource, CiJob, CiRun, ReleaseSource } from './release.js';
+import type { AddPaperGh } from './add-paper.js';
 
 /**
  * git and gh output is captured, so oak's own lines stay apart from what the tools print
@@ -222,8 +225,9 @@ export const realGitContext: GitContext = {
   async headSha(repoRoot) {
     return git(repoRoot, ['rev-parse', 'HEAD']);
   },
-  async gitArchive(repoRoot, outZip, commit = 'HEAD') {
-    git(repoRoot, ['archive', '--format=zip', '-o', outZip, commit]);
+  async gitArchive(repoRoot, outZip, commit = 'HEAD', exclude = []) {
+    const paths = exclude.length ? ['--', '.', ...exclude.map((e) => `:(exclude)${e}`)] : [];
+    git(repoRoot, ['archive', '--format=zip', '-o', outZip, commit, ...paths]);
   },
   async fetchCommit(repoRoot, commit) {
     // Checked again here: the value comes from the build job's artifact, which the paper's code
@@ -279,7 +283,11 @@ export function journalStamp(
       return { repo: null, commit: null };
     }
     const commit = git(journalRoot, ['rev-parse', 'HEAD'], { quiet: true });
-    const dirty = git(journalRoot, ['status', '--porcelain'], { quiet: true });
+    // The engine action checks oak out at `.engine/`, inside the checkout of a co-located
+    // repository, which is its own journal.
+    const dirty = git(journalRoot, ['status', '--porcelain', '--', ':(exclude,top).engine'], {
+      quiet: true,
+    });
     return { repo: locationRepo(originRepo(journalRoot)), commit: dirty ? null : commit };
   } catch {
     return { repo: null, commit: null };
@@ -314,8 +322,10 @@ export function openDoiPr(
   opts: { conceptDoi: string },
 ): { url: string; sha: string } {
   // One branch name for every version: reserve-doi reserves the concept DOI, and the version
-  // comes from the tag at publish. Reserving again force-pushes the same branch.
-  const branch = DOI_BRANCH;
+  // comes from the tag at publish. Reserving again force-pushes the same branch. Each co-located
+  // paper has its own concept record, so its own branch.
+  const paper = colocatedPaper(repoRoot);
+  const branch = doiBranch(paper?.id ?? null);
   const repo = originRepo(repoRoot);
   const base = repo ? defaultBranch(repo) : 'main';
   // The branch starts at HEAD, so HEAD must be on the base, or the pull request would carry
@@ -328,7 +338,12 @@ export function openDoiPr(
   }
   git(repoRoot, ['checkout', '-B', branch]);
   git(repoRoot, ['add', 'myst.yml']);
-  git(repoRoot, [...BOT_ID, 'commit', '-m', msg.workflow.doiCommitMessage(opts.conceptDoi)]);
+  git(repoRoot, [
+    ...BOT_ID,
+    'commit',
+    '-m',
+    msg.workflow.doiCommitMessage(opts.conceptDoi, paper?.id),
+  ]);
   git(repoRoot, ['push', '-u', 'origin', branch, '--force']);
   const sha = git(repoRoot, ['rev-parse', 'HEAD'], { quiet: true });
   // `--repo`: the git calls use `-C repoRoot`, while `gh` would read the current directory's
@@ -341,9 +356,13 @@ export function openDoiPr(
     '--base',
     base,
     '--title',
-    msg.workflow.doiPrTitle,
+    msg.workflow.doiPrTitle(paper?.id),
     '--body',
-    msg.workflow.doiPrBody(opts.conceptDoi, Boolean(process.env.GITHUB_ACTIONS)),
+    msg.workflow.doiPrBody(
+      opts.conceptDoi,
+      Boolean(process.env.GITHUB_ACTIONS),
+      paper ? `${paper.dir}/myst.yml` : undefined,
+    ),
     '--head',
     branch,
   ];
@@ -429,6 +448,14 @@ export function postCommitComment(repoRoot: string, sha: string, body: string): 
   gh(['api', `repos/${repo}/commits/${sha}/comments`, '-f', `body=${body}`]);
 }
 
+/** The files the checked-out commit changes against its first parent: on a `pull_request` run,
+ *  the merge commit against the base, which needs a checkout with `fetch-depth: 2`. */
+export function changedFromParent(repoRoot: string): string[] {
+  // --no-renames lists a moved file at both paths, so the paper it left counts as changed.
+  const args = ['diff', '--name-only', '--no-renames', 'HEAD^1', 'HEAD'];
+  return git(repoRoot, args).split('\n').filter(Boolean);
+}
+
 /** Opens a failure issue when publishing fails, labelled for the editors. */
 export function openFailureIssue(repoRoot: string, title: string, body: string): void {
   const repo = originRepo(repoRoot);
@@ -502,8 +529,12 @@ export const realReleaseSource: ReleaseSource = {
   tagCommit: realCiBuildSource.tagCommit,
   pushRuns: realCiBuildSource.pushRuns,
   jobs: realCiBuildSource.jobs,
-  vTags(repo) {
-    return apiList(`repos/${repo}/git/matching-refs/tags/v`, '.[].ref | ltrimstr("refs/tags/")');
+  versionTags(repo) {
+    const tags = apiList(
+      `repos/${repo}/git/matching-refs/tags/`,
+      '.[].ref | ltrimstr("refs/tags/")',
+    );
+    return tags.filter((tag) => parsePaperTag(tag) !== null);
   },
   clone(repo, tag) {
     const dir = mkdtempSync(join(tmpdir(), clonePrefix(repo, tag)));
@@ -757,7 +788,9 @@ export const COMPARE_FILES_MAX = 300;
  */
 export function changedFiles(repo: string, base: string, head: string): string[] | null {
   try {
-    const out = gh(['api', `repos/${repo}/compare/${base}...${head}`, '--jq', '.files[].filename']);
+    // A renamed file lists its old path too: moving a file out of a folder changes that folder.
+    const jq = '.files[] | .filename, (.previous_filename // empty)';
+    const out = gh(['api', `repos/${repo}/compare/${base}...${head}`, '--jq', jq]);
     const files = out ? out.split('\n').filter(Boolean) : [];
     return files.length < COMPARE_FILES_MAX ? files : null;
   } catch {
@@ -1195,6 +1228,58 @@ function sameTreeAsRemote(repoRoot: string, branch: string): boolean {
   );
 }
 
+/** The git and gh calls of `oak add-paper`, with the author's own gh login. */
+export const realAddPaperGh: AddPaperGh = {
+  authedUser,
+  checkout(repo, branch) {
+    const tmp = mkdtempSync(join(tmpdir(), 'oak-add-paper-'));
+    gh(['repo', 'clone', assertRepoName(repo, '--repo'), tmp, '--', '--depth', '1']);
+    gitRaw(['checkout', '-b', branch], tmp);
+    return tmp;
+  },
+  discard(dir) {
+    rmSync(dir, { recursive: true, force: true });
+  },
+  fork(repo) {
+    // Returns the existing fork when there is one; a new one may get another name.
+    const args = ['api', '-X', 'POST', `repos/${assertRepoName(repo, '--repo')}/forks`];
+    const name = gh([...args, '-F', 'default_branch_only=true', '--jq', '.full_name']);
+    return assertRepoName(name, 'fork');
+  },
+  branchExists(repo, branch) {
+    try {
+      gh(['api', `repos/${assertRepoName(repo, 'fork')}/branches/${branch}`], { quiet: true });
+      return true;
+    } catch {
+      return false;
+    }
+  },
+  commitAndPush(dir, forkRepo, branch, paths, message) {
+    gitRaw(['add', '--', ...paths], dir);
+    gitRaw(['commit', '-m', message], dir);
+    gitRaw(
+      ['push', `https://github.com/${assertRepoName(forkRepo, 'fork')}.git`, `${branch}:${branch}`],
+      dir,
+    );
+  },
+  openPr(repo, opts) {
+    return gh([
+      'pr',
+      'create',
+      '--repo',
+      repo,
+      '--base',
+      defaultBranch(repo),
+      '--head',
+      opts.head,
+      '--title',
+      opts.title,
+      '--body',
+      opts.body,
+    ]);
+  },
+};
+
 /** A value from a YAML file in the test repo on the default branch, read through the
  *  Contents API, so no clone is needed. null when the file or the value is absent, or the
  *  token cannot read it; a YAML error throws (`parseYaml`). */
@@ -1583,3 +1668,63 @@ export const realConformanceGh: ConformanceGh = {
     );
   },
 };
+
+/* --------------------------------------------------------------------------
+ * The artifacts oak assemble reads, from the Actions API
+ * ------------------------------------------------------------------------ */
+
+/** Downloads artifact `id` of `repo` and extracts it into `dir`. */
+function extractArtifact(repo: string, id: string, dir: string): void {
+  const r = spawnSync('gh', ['api', `repos/${repo}/actions/artifacts/${id}/zip`], {
+    maxBuffer: 4 * 1024 * 1024 * 1024,
+  });
+  if (r.error) throw r.error;
+  if (r.status !== 0) {
+    throw new Error(`gh api failed (exit ${r.status}): ${String(r.stderr).trim().split('\n')[0]}`);
+  }
+  mkdirSync(dir, { recursive: true });
+  new AdmZip(r.stdout).extractAllTo(dir, true);
+}
+
+/** The prefix of a paper build's artifact name, as the Build paper workflow uploads it. */
+const PAPER_BUILD_ARTIFACT = 'paper-build-';
+
+/** Extracts each `paper-build-<id>` artifact of workflow run `runId` into `<dir>/<name>/`, so
+ *  every build has a folder that names it, which download-artifact does not give a lone one. */
+export function downloadPaperBuilds(repo: string, runId: string, dir: string): void {
+  const jq = `.artifacts[] | select(.name | startswith("${PAPER_BUILD_ARTIFACT}")) | "\\(.id) \\(.name)"`;
+  const out = gh([
+    'api',
+    '--paginate',
+    `repos/${repo}/actions/runs/${runId}/artifacts`,
+    '--jq',
+    jq,
+  ]);
+  for (const line of out.split('\n').filter(Boolean)) {
+    const [id, name] = line.split(' ');
+    extractArtifact(repo, id!, join(dir, name!));
+  }
+}
+
+/** The newest unexpired `journal-site` artifact built on the default branch of `repo` itself,
+ *  extracted into `dir`, or null when there is none. Another branch's or a fork's run could
+ *  upload an artifact by that name, so its run must be the default branch of this repository. */
+export function previousJournalSite(repo: string, dir: string): string | null {
+  const [repoId, branch] = gh([
+    'api',
+    `repos/${repo}`,
+    '--jq',
+    '"\\(.id) \\(.default_branch)"',
+  ]).split(' ');
+  const ours = `.workflow_run.head_repository_id == ${Number(repoId)} and .workflow_run.head_branch == ${JSON.stringify(branch)}`;
+  const jq = `[.artifacts[] | select((.expired | not) and ${ours})][0].id // empty`;
+  const id = gh([
+    'api',
+    `repos/${repo}/actions/artifacts?name=journal-site&per_page=100`,
+    '--jq',
+    jq,
+  ]);
+  if (!id) return null;
+  extractArtifact(repo, id, dir);
+  return dir;
+}

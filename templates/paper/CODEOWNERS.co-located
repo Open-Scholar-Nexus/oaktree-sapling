@@ -1,0 +1,5 @@
+# A co-located repository: editors review every file outside papers/ (the journal's settings, its registry and website, the launchers and the pins); each paper's folder stays with its author, except its environment. The last line that matches a file wins.
+# https://scholar.nexus/oaktree-sapling/design/paper-ci#design-paper-ci-codeowners
+*                                 @ghost
+/papers/
+/papers/*/paper-environment.yml   @ghost
