@@ -78,7 +78,7 @@ So each flow that needs a token is two workflows, as the figure shows: `build-pa
 
 (design-paper-ci-journal-checks)=
 
-`post-checks.yml` posts the result of the editorial checks twice, both named `Journal checks`: as a Check Run, which shows the report and marks failing lines, and as a commit status. `protect-main` requires a passing `Journal checks`, and the Check Run alone does not always satisfy it. When a workflow opens a pull request, GitHub waits for approval before it runs the workflows on that pull request, and it creates a check suite for each waiting run. GitHub then adds the Check Run to one of those suites, and `protect-main` does not see it there. A commit status belongs to no check suite, so `protect-main` sees it on every pull request.
+`protect-main` lets a pull request merge only once it finds a passing result named `Journal checks`. A Check Run of that name is not always found. When a workflow opens a pull request, such as the DOI pull request from `reserve-doi.yml`, GitHub waits for approval before it runs the workflows on that pull request, and it creates a check suite for each waiting run. GitHub then adds the Check Run to one of those suites, where `protect-main` does not look, and the pull request cannot merge without a bypass. So `post-checks.yml` posts the result of the editorial checks twice, both named `Journal checks`. A commit status belongs to no check suite, so `protect-main` finds it on every pull request. A Check Run shows the report and marks failing lines.
 
 (r13)=
 

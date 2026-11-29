@@ -10,7 +10,7 @@ Build it from your working tree with `npm run bundle` and run `dist/cli.cjs`. Ou
 
 ## Testing a change in CI
 
-Running `dist/cli.cjs` locally does not test the composite action's `if:` and `hashFiles` conditions, secrets passed through a step's `env:`, or previews on fork PRs. To test those, make a pre-release named `vX.Y.Z-dev.N` and pin it in the test paper repository, the one the `CONFORMANCE_TEST_REPO` variable names (see [Conformance](#conformance)). A version with a `-` in it becomes a GitHub pre-release, which keeps it out of `releases/latest`. The release script, `conformance.yml` and a paper's CI accept no suffix other than `-dev.N`.
+Some behaviour shows only on a GitHub runner ([which, and why](https://scholar.nexus/oaktree-sapling/design/testing#design-testing-conformance)). To test it, make a pre-release named `vX.Y.Z-dev.N` and pin it in the test paper repository, the one the `CONFORMANCE_TEST_REPO` variable names (see [Conformance](#conformance)). The release script, `conformance.yml` and a paper's CI accept no suffix other than `-dev.N`.
 
 ```bash
 # builds oak and typst, tests them, commits both to a new tagged commit, pushes the tag and creates the GitHub release

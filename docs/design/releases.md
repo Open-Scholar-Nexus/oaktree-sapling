@@ -76,7 +76,9 @@ A paper repository that is its own journal (`journal_repo: "."` in `pins.yml`)[^
 
 ## Stable releases, `latest` and conformance
 
-A stable `vX.Y.Z` becomes `releases/latest` on GitHub as soon as it is released, and [conformance](#design-testing-conformance) runs on it after that. `oak upgrade` with no version moves a paper to `releases/latest`, so it can move a paper onto a release that has not passed conformance yet. A release that fails conformance stays `latest` until someone deletes it or releases a newer one. npm gets a release only once conformance passed on it. `oak bootstrap` pins the running `oak`'s version, and names the npm package's `latest` in its plan when that is newer.
+A stable `vX.Y.Z` becomes `releases/latest` on GitHub as soon as it is released, and [conformance](#design-testing-conformance) runs on it after that. `oak upgrade` with no version moves a paper to `releases/latest`, so it can move a paper onto a release that has not passed conformance yet. A release that fails conformance stays `latest` until someone deletes it or releases a newer one[^latest-untested]. npm gets a release only once conformance passed on it. `oak bootstrap` pins the running `oak`'s version, and names the npm package's `latest` in its plan when that is newer.
+
+[^latest-untested]: A known gap. One fix: the release script creates a stable release with `gh release create --latest=false`, and the conformance workflow marks it latest once the run passes.
 
 ## Dev releases
 

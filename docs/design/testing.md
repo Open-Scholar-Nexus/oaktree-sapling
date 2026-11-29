@@ -2,15 +2,13 @@
 
 # How oaktree-sapling is tested
 
-oak is tested in two layers. The fake layer is `npm test`, which runs on every pull request: it runs oak against fakes of GitHub, Zenodo and Cloudflare, offline. The real layer is a conformance run, started by `gh workflow run conformance.yml -f tag=<release>` and after each release cut from `main`: it moves a test paper repository onto a release and runs that paper's own CI on GitHub, which deploys to Cloudflare and deposits to the Zenodo sandbox. A conformance run catches what the fakes get wrong and what happens only on a GitHub runner. [`RELEASING.md`](src:RELEASING.md) has the steps for cutting a dev release and starting a conformance run, and the secrets a run reads.
+Most of what oak does is calls to GitHub, Zenodo and Cloudflare: it opens pull requests, deposits versions and deploys previews. Making those calls in a test is slow, needs tokens, and leaves repositories, deposits and deployments to clean up. So oak is tested in two layers. The fake layer is `npm test`, which runs on every pull request: it runs oak against fakes of the three services, offline. The fakes are written with an LLM's help, and a fake answers the way its author expected the service to answer, which can differ from how the service does. The real layer is a conformance run, started by `gh workflow run conformance.yml -f tag=<release>` and after each release cut from `main`: it moves a test paper repository onto a release and runs that paper's own CI on GitHub, which deploys to Cloudflare and deposits to the Zenodo sandbox. It catches what the fakes get wrong and what happens only on a GitHub runner. [`RELEASING.md`](src:RELEASING.md) has the steps for cutting a dev release and starting a conformance run, and the secrets a run reads.
 
 (design-testing-offline)=
 
 ## The fake layer: `npm test`
 
-Most of what oak does is calls to GitHub, Zenodo and Cloudflare: it opens pull requests, deposits versions and deploys previews. Making those calls for real is slow, needs tokens, and leaves repositories, deposits and deployments to clean up. So oak makes each call through an interface, and the tests pass in fakes that answer each call and record it. `npm test` then runs offline, and a test can check what oak sent. For example, [`ConformanceGh`](src:src/conformance.ts@ConformanceGh) is the GitHub that `oak conformance` calls, and the deposit tests answer Zenodo's API with a [fake transport](src:test/zenodo.test.ts@fakeTransport).
-
-The fakes are written with an LLM's help. A fake answers the way its author expected the service to answer, so a test can pass against it while the real service answers differently. A conformance run calls the services themselves.
+oak makes each call to GitHub, Zenodo and Cloudflare through an interface, and the tests pass in fakes that answer each call and record it. So `npm test` runs offline, and a test can check what oak sent. For example, [`ConformanceGh`](src:src/conformance.ts@ConformanceGh) is the GitHub that `oak conformance` calls, and the deposit tests answer Zenodo's API with a [fake transport](src:test/zenodo.test.ts@fakeTransport).
 
 A paper's workflows run the bundled CLI, `dist/cli.cjs`, from the release they pin, so a test of `src/` alone would pass with a broken bundle. Some suites run `dist/cli.cjs`, and they fail when it is older than `src/`. The PDF tests in `npm test` skip themselves unless the bundle, typst and oak's typst template are all present. `npm run build:fixture` builds the test paper in `test/fixture-paper` to a PDF with the bundle and the typst template, and the release script runs it with the typst version oak pins.
 
@@ -26,11 +24,11 @@ A run needs a release to move the paper onto. To test a change before a stable r
 
 ### What a run uses
 
-- **The test paper repository**, named by the `CONFORMANCE_TEST_REPO` variable, and the journal repository it pins. Both exist only for these runs.
-- **A fork of the test repository**, owned by a second account and named by the `CONFORMANCE_FORK_REPO` variable. With the variable unset, the fork phase is skipped.
+- **The test paper repository** and the journal repository it pins. Both exist only for these runs.
+- **A fork of the test repository**, owned by a second account, for the fork phase.
 - **Cloudflare and the Zenodo sandbox**, through the test repository's own secrets. The test repository's DOI is a sandbox DOI, which oak deposits only to the sandbox, so a run mints no real DOI.
 
-The run itself has GitHub tokens only: `CONFORMANCE_PAT` for the test repository and `CONFORMANCE_FORK_PAT` for the fork. Both are in the engine's `conformance` environment, which admits only `main` and `staging`. A change to conformance itself is tested from `staging`.
+The run itself has GitHub tokens only, one for the test repository and one for the fork, in an environment that admits only `main` and `staging`. [`RELEASING.md`](src:RELEASING.md) names the variables and secrets, and how to test a change to conformance from `staging`.
 
 Each run works on its own branches, pull requests and tag, and `oak conformance reset` removes them before and after the run, so a run that crashed does not affect the next.
 
