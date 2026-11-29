@@ -34,7 +34,7 @@ function journal(papers: string[] = []): string {
   return dir;
 }
 
-function fakeGh(dir: string) {
+function fakeGh(dir: string, branches: string[] = []) {
   const calls: string[] = [];
   const gh: AddPaperGh = {
     authedUser: () => 'ada',
@@ -48,6 +48,7 @@ function fakeGh(dir: string) {
       calls.push(`fork ${repo}`);
       return `ada/${repo.split('/')[1]}`;
     },
+    branchExists: (_repo, branch) => branches.includes(branch),
     commitAndPush: (_d, fork, branch, paths) => calls.push(`push ${fork} ${branch} ${paths}`),
     openPr: (repo, o) => {
       calls.push(`pr ${repo} ${o.head} ${o.title}`);
@@ -57,8 +58,8 @@ function fakeGh(dir: string) {
   return { gh, calls };
 }
 
-const run = (dir: string, id: string, edition?: string) => {
-  const { gh, calls } = fakeGh(dir);
+const run = (dir: string, id: string, edition?: string, branches: string[] = []) => {
+  const { gh, calls } = fakeGh(dir, branches);
   return cmdAddPaper(
     { repo: 'acme/journal', id, ...(edition ? { edition } : {}), paperTemplateRoot: roots.paper },
     { gh, log: () => {}, confirm: async () => true },
@@ -124,6 +125,15 @@ describe('cmdAddPaper', () => {
     expect(out.exitCode).toBe(2);
     expect(String(out.result.message)).toContain('editions/2027.yml');
     expect((await run(journal(), 'smith-2027-tides', '2026')).out.exitCode).toBe(0);
+  });
+
+  it('never pushes over a branch an earlier run left on the fork', async () => {
+    const dir = journal();
+    const { out, calls } = await run(dir, 'smith-2026-tides', undefined, ['add-smith-2026-tides']);
+    expect(out.exitCode).toBe(2);
+    expect(String(out.result.message)).toContain('--head ada:add-smith-2026-tides');
+    expect(calls.some((c) => c.startsWith('push'))).toBe(false);
+    expect(existsSync(join(dir, 'papers', 'smith-2026-tides'))).toBe(false);
   });
 
   it('refuses a journal that is not co-located', async () => {

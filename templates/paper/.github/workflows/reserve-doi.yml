@@ -34,6 +34,11 @@ jobs:
           args: papers --id-env
         env:
           PAPER_ID: ${{ inputs.paper }}
+      # An engine that wrote no result would leave the folder empty, which means the repository root.
+      - if: ${{ !fromJSON(steps.paper.outputs.result || '{}').paper_dir }}
+        run: |
+          echo "::error::oak papers named no paper folder"
+          exit 1
 
   reserve-doi:
     needs: paper

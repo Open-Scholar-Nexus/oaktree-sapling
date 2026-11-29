@@ -177,7 +177,7 @@ Each paper is built and checked in a job of its own, at the engine version its o
 
 Every job with no paper of its own (`paper-dir: .`), such as `papers`, `assemble` and both Stage 2 workflows, runs the engine version `engine_version` in `pins.yml` names. Stage 2 cannot take the version from the paper it posts for: a submission's paper folder is not on `main` yet. `pins.yml` is gated, the version is held to the same release-tag rule and `min_engine_version` as a paper's, and `oak upgrade` moves it together with the papers.
 
-Authors work from forks and have no write access, and only editors merge. A pull request from a fork changes files in one `papers/<id>/` folder and nowhere else: [`forkPaper`](src:src/projects.ts) checks this in `post-checks`, on the changed files GitHub's API lists for the commit the `workflow_run` event names, and the Journal checks fail unless the report the artifact carries is that paper's. A pull request from a branch of the repository comes from an editor, since only editors can push one, and may change several papers or the settings; its checks cover every paper it changes, and every paper when it changes anything outside `papers/`.
+Authors work from forks and have no write access, and only editors merge. A pull request from a fork changes files in one `papers/<id>/` folder and nowhere else: [`forkPaper`](src:src/projects.ts) checks this in `post-checks`, on the changed files GitHub's API lists for the commit the `workflow_run` event names, with a moved file at both its paths, and the Journal checks fail unless the report the artifact carries is that paper's. A pull request from a branch of the repository comes from an editor, since only editors can push one, and may change several papers or the settings; its checks cover every paper it changes, and every paper when it changes anything outside `papers/`.
 
 The one-paper rule keeps a fork from changing the settings or the launchers, and nothing in it keeps one author's pull request away from another author's paper: a fork that changes only someone else's folder passes. What protects a paper from another paper's authors is the editor's review of every pull request before it merges. The checks comment names the paper each pull request changes, so the editor can see whose paper it is.
 
@@ -220,6 +220,8 @@ When the engine repository in `pins.yml` or the version in `myst.yml` is missing
 (r137)=
 
 Stage 2 rejects malformed input with a clear error. A report that is not JSON, or JSON without the `checkRun.conclusion` field, makes `post-checks` exit 1 ([code](src:src/cli.ts@cmdPostChecks)) naming the file and what is wrong with it. An absent `pr-number` file means a push build and is not an error, and an absent `paper` file means `.`. A present and malformed one is a corrupt or hostile artifact, so Stage 2 fails.
+
+Stage 1 also chooses how many artifacts there are, so Stage 2 bounds them before acting ([code](src:src/projects.ts@stage1PapersProblem)). A paper repository has one, for `.`, and `post-checks` fails without a report, since posting no report would post a pass. In a co-located repository each artifact names a `papers/<id>` folder, once, and `deploy-preview` deploys at most one for a fork's pull request, so a fork cannot spend the journal's Cloudflare account on sites it names itself.
 
 `oak validate --report` ([code](src:src/cli.ts@cmdValidate)) exits 0 whenever it wrote a report, a failing one included, because `post-checks.yml` runs only after a successful Stage 1. It exits non-zero only when no report was written.
 

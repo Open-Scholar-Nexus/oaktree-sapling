@@ -894,7 +894,7 @@ describe.skipIf(bundleState() === 'absent')(
       for (const repo of [['--repo', 'o/paper'], ['--repo=o/paper']]) {
         const r = oak(['release', 'status', ...repo, '--paper', '.']);
         expect(r.code, repo.join(' ')).toBe(2);
-        expect(r.stderr).toContain('--repo reads a clone of the repo, so it takes no --paper');
+        expect(r.stderr).toContain('--repo reads a clone of the repo, so it takes no --myst');
       }
     });
 

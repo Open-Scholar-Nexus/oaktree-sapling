@@ -12,7 +12,7 @@ import { readDoc, readEngineCoordinateRaw } from './yaml-io.js';
 import * as msg from './messages.js';
 import { UserError } from './messages.js';
 import { compareEngineVersions, ENGINE_VERSION, GITHUB_REPO } from './schema.js';
-import { findRepoRoot, PINS_REL } from './projects.js';
+import { PINS_REL, repositoryRoot } from './projects.js';
 
 export type PaperVerb = 'build' | 'validate' | 'start' | 'release';
 export type HandoffVerb = PaperVerb | 'bootstrap';
@@ -29,11 +29,11 @@ export interface PinnedEngine {
   version: string;
 }
 
-/** The nearest `pins.yml` from `paperRoot` up to the repo root, so a paper below the root
- *  (co-located) reads the repo's. Outside a git repo, only `paperRoot`'s own. */
+/** The nearest `pins.yml` from `paperRoot` up to the repository root ({@link repositoryRoot}),
+ *  so a co-located paper reads the repository's. */
 function findPins(paperRoot: string): string | undefined {
   const start = resolve(paperRoot);
-  const top = findRepoRoot(start) ?? start;
+  const top = repositoryRoot(start);
   for (let dir = start; ; dir = dirname(dir)) {
     const pins = join(dir, PINS_REL);
     if (existsSync(pins)) return pins;

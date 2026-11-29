@@ -450,7 +450,9 @@ export function postCommitComment(repoRoot: string, sha: string, body: string): 
 /** The files the checked-out commit changes against its first parent: on a `pull_request` run,
  *  the merge commit against the base, which needs a checkout with `fetch-depth: 2`. */
 export function changedFromParent(repoRoot: string): string[] {
-  return git(repoRoot, ['diff', '--name-only', 'HEAD^1', 'HEAD']).split('\n').filter(Boolean);
+  // --no-renames lists a moved file at both paths, so the paper it left counts as changed.
+  const args = ['diff', '--name-only', '--no-renames', 'HEAD^1', 'HEAD'];
+  return git(repoRoot, args).split('\n').filter(Boolean);
 }
 
 /** Opens a failure issue when publishing fails, labelled for the editors. */
@@ -785,7 +787,9 @@ export const COMPARE_FILES_MAX = 300;
  */
 export function changedFiles(repo: string, base: string, head: string): string[] | null {
   try {
-    const out = gh(['api', `repos/${repo}/compare/${base}...${head}`, '--jq', '.files[].filename']);
+    // A renamed file lists its old path too: moving a file out of a folder changes that folder.
+    const jq = '.files[] | .filename, (.previous_filename // empty)';
+    const out = gh(['api', `repos/${repo}/compare/${base}...${head}`, '--jq', jq]);
     const files = out ? out.split('\n').filter(Boolean) : [];
     return files.length < COMPARE_FILES_MAX ? files : null;
   } catch {
@@ -1236,9 +1240,18 @@ export const realAddPaperGh: AddPaperGh = {
     rmSync(dir, { recursive: true, force: true });
   },
   fork(repo) {
-    // Prints nothing on success; an existing fork is reused.
-    gh(['repo', 'fork', repo, '--clone=false', '--default-branch-only']);
-    return `${authedUser()}/${repo.split('/')[1]}`;
+    // Returns the existing fork when there is one; a new one may get another name.
+    const args = ['api', '-X', 'POST', `repos/${assertRepoName(repo, '--repo')}/forks`];
+    const name = gh([...args, '-F', 'default_branch_only=true', '--jq', '.full_name']);
+    return assertRepoName(name, 'fork');
+  },
+  branchExists(repo, branch) {
+    try {
+      gh(['api', `repos/${assertRepoName(repo, 'fork')}/branches/${branch}`], { quiet: true });
+      return true;
+    } catch {
+      return false;
+    }
   },
   commitAndPush(dir, forkRepo, branch, paths, message) {
     gitRaw(['add', '--', ...paths], dir);

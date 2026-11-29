@@ -69,4 +69,4 @@ Each paper has its own Zenodo record. [From the terminal](publish.md#from-termin
 (co-located-versions)=
 ## Engine versions
 
-Each paper pins the engine in its own `myst.yml`, so a published paper keeps building with the engine it was published with. `engine_version` in `.github/actions/engine/pins.yml` is the engine the website build and the workflows that post checks and previews run. `oak upgrade --repo <owner>/<journal-repo>` moves all of them in one pull request; with `--files-only` it updates the workflows and leaves every pin.
+Each paper pins the engine in its own `myst.yml`, so papers can run different versions, each at or above `min_engine_version` in `pins.yml`. Every listed paper is rebuilt on each push to `main`, so a published paper builds with the engine it pins now, not the one it was published with. `engine_version` in `.github/actions/engine/pins.yml` is the engine the website build and the workflows that post checks and previews run. `oak upgrade --repo <owner>/<journal-repo>` moves all of them in one pull request; with `--files-only` it updates the workflows and leaves every pin.

@@ -546,6 +546,11 @@ export const upgrade = {
 
   notAPaperRepo: (pinsRel: string): string => `no engine_repo in ${pinsRel}. Is this a paper repo?`,
 
+  ownJournalPaper:
+    'oak upgrade: pins.yml has journal_repo: ".", which now marks a co-located journal, with its ' +
+    'papers in papers/<id>/, but this repository has a paper at its root. Set journal_repo to the ' +
+    'journal repository (owner/name), then upgrade.',
+
   upToDate: (target: string, engineRepo: string, targetGiven: boolean): string =>
     `up to date at ${target}${targetGiven ? '' : ` (the newest release of ${engineRepo}; no --to given)`}; no pull request.`,
 
@@ -1085,6 +1090,10 @@ export const addPaper = {
   idRefused: (why: string): string => `oak add-paper: ${why}`,
   idTaken: (id: string, repo: string): string =>
     `oak add-paper: ${repo} already has papers/${id}; pick another id.`,
+  branchExists: (fork: string, branch: string, repo: string, user: string): string =>
+    `oak add-paper: ${fork} already has a branch ${branch}, from an earlier run, and oak does not ` +
+    `push over it. If it holds your paper, open the pull request from it: gh pr create --repo ${repo} ` +
+    `--head ${user}:${branch}. Otherwise delete the branch and run oak add-paper again.`,
   unknownEdition: (edition: string, repo: string, given: boolean): string =>
     `oak add-paper: ${repo} has no editions/${edition}.yml` +
     (given ? '' : ', the edition the year in the id names') +
@@ -1306,6 +1315,15 @@ export const workflow = {
     `${path} is not a checks report (no checkRun.conclusion). It comes from the ` +
     `pull_request job's artifact, which is truncated, corrupt or hostile; nothing was posted.`,
 
+  paperFoldersAlike: (a: string, b: string): string =>
+    `papers/${a} and papers/${b} differ only in case or in _ and -, so their previews would share ` +
+    `one address. Rename one folder and its project.id.`,
+  stage1PaperRepo: (papers: string[]): string =>
+    `The pull_request job's artifacts name ${papers.length ? papers.map((p) => `\`${p}\``).join(', ') : 'no paper'}, ` +
+    `but this paper repository has one paper, at its root. They are corrupt or hostile; nothing was posted or deployed.`,
+  stage1Colocated: (papers: string[]): string =>
+    `The pull_request job's artifacts name ${papers.map((p) => `\`${p}\``).join(', ')}: each must be a ` +
+    `papers/<id> folder, named once, and a fork's pull request has one. They are corrupt or hostile; nothing was posted or deployed.`,
   previewNoSite: (dir: string): string =>
     `oak deploy-preview: no built site in ${dir}; this pull request builds no paper, so there is no preview.`,
   previewBadPrNumber: (got: string): string =>
@@ -1595,7 +1613,8 @@ export const workflow = {
     'oak release status: --repo clones the repo with gh, which is not logged in; run gh auth ' +
     'login, or run it in a clone of the paper repo without --repo.',
   releaseStatusRepoAndPaper:
-    'oak release status: --repo reads a clone of the repo, so it takes no --paper or --myst.',
+    'oak release status: --repo reads a clone of the repo, so it takes no --myst, and --paper ' +
+    'only as a co-located paper folder, papers/<id>.',
   releaseNeedsGh:
     'oak release: gh is not logged in. oak release pushes, merges and tags on GitHub as you; ' +
     'run gh auth login, then run this again.',

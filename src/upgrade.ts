@@ -30,10 +30,11 @@ import {
   ENGINE_VERSION_KEY,
   isColocated,
   MIN_ENGINE_KEY,
+  PAPERS_DIR,
   PINS_REL,
 } from './projects.js';
 import * as msg from './messages.js';
-import { firstLine } from './messages.js';
+import { firstLine, UserError } from './messages.js';
 import { err, type Outcome } from './result.js';
 import {
   compareEngineVersions,
@@ -91,6 +92,11 @@ export function readAnswers(repoRoot: string): TemplateAnswers {
     const doc = readDoc(myst);
     version = String(doc.getIn(['project', 'options', 'oaktree-sapling', 'version']) ?? '');
     edition = String(doc.getIn(['project', 'options', 'oaktree-sapling', 'edition']) ?? '');
+  }
+  // Before co-located repositories, `.` named a paper repository holding its own journal. The
+  // website's myst.yml at a co-located root pins no engine; a paper's does.
+  if (journalRepo === '.' && version && !existsSync(join(repoRoot, PAPERS_DIR))) {
+    throw new UserError(msg.upgrade.ownJournalPaper);
   }
   const repoEngineVersion = pins?.get(ENGINE_VERSION_KEY);
   return {

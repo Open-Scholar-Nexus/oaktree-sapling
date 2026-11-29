@@ -24,7 +24,11 @@ import {
   parsePaperTag,
   colocatedPaper,
   findSelf,
+  repositoryRoot,
+  stage1PapersProblem,
 } from '../src/projects.js';
+import { changedFromParent } from '../src/gh.js';
+import { readPinsValue } from '../src/pinned.js';
 import { runOakChecks, runValidate, type FsProbes } from '../src/validate.js';
 import { selectPapers } from '../src/papers.js';
 import { combineReports, refusedReport, checksComment, type ChecksReport } from '../src/checks.js';
@@ -118,6 +122,15 @@ describe('discoverProjects', () => {
     expect(isColocated(root)).toBe(false);
     writeFileSync(pins, 'engine_repo: me/engine\njournal_repo: .\n');
     expect(isColocated(root)).toBe(true);
+  });
+
+  it('refuses two folders whose preview addresses would be the same', () => {
+    for (const [a, b] of [
+      ['a_b-2026', 'a-b-2026'],
+      ['Foo-2026', 'foo-2026'],
+    ]) {
+      expect(() => discoverProjects(colocatedRepo([a!, b!])), a).toThrow(/share one address/);
+    }
   });
 
   it('ignores a folder without a myst.yml and a file', () => {
@@ -353,6 +366,58 @@ describe('the draft checks: editorial checks warn until the paper is listed', ()
   });
 });
 
+describe('the repository root of a paper, with or without git', () => {
+  it('finds a co-located root from a paper folder in an unzipped deposit', () => {
+    const root = colocatedRepo(['a-2026-one']);
+    const paper = join(root, 'papers', 'a-2026-one');
+    expect(repositoryRoot(paper)).toBe(root);
+    expect(readPinsValue(paper, 'journal_repo').value).toBe('.');
+    const lone = mkdtempSync(join(tmpdir(), 'oak-lone-'));
+    expect(repositoryRoot(lone)).toBe(lone);
+  });
+});
+
+describe('a renamed file changes the folder it left', () => {
+  it('changedFromParent lists both paths of a move', () => {
+    const root = colocatedRepo(['a-2026-one', 'b-2026-two']);
+    writeFileSync(join(root, 'papers', 'b-2026-two', 'main.md'), 'b\n'.repeat(20));
+    const git = (...args: string[]) =>
+      spawnSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@x', ...args]);
+    git('init', '-q');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'one');
+    git('mv', 'papers/b-2026-two/main.md', 'papers/a-2026-one/main.md');
+    git('commit', '-q', '-m', 'move');
+    const changed = changedFromParent(root);
+    expect(changed).toContain('papers/b-2026-two/main.md');
+    expect('refused' in forkPaper(changed)).toBe(true);
+  });
+});
+
+describe("Stage 2 bounds the papers Stage 1's artifacts name", () => {
+  const paperRepo = () => mkdtempSync(join(tmpdir(), 'oak-paper-'));
+  const any = { fromFork: false, required: false };
+
+  it('a paper repository has one, at its root, and its checks report is required', () => {
+    expect(stage1PapersProblem(paperRepo(), ['.'], any)).toBeNull();
+    expect(stage1PapersProblem(paperRepo(), [], any)).toBeNull();
+    expect(stage1PapersProblem(paperRepo(), [], { ...any, required: true })).toMatch(/no paper/);
+    expect(stage1PapersProblem(paperRepo(), ['.', '.'], any)).toMatch(/one paper/);
+    expect(stage1PapersProblem(paperRepo(), ['papers/a-2026-one'], any)).toMatch(/one paper/);
+  });
+
+  it('a co-located repository has paper folders, each once, and one from a fork', () => {
+    const root = colocatedRepo(['a-2026-one', 'b-2026-two']);
+    const two = ['papers/a-2026-one', 'papers/b-2026-two'];
+    expect(stage1PapersProblem(root, two, any)).toBeNull();
+    // A new submission's folder is not on the base branch yet.
+    expect(stage1PapersProblem(root, ['papers/new-2026-x'], { ...any, fromFork: true })).toBeNull();
+    expect(stage1PapersProblem(root, two, { ...any, fromFork: true })).toMatch(/has one/);
+    expect(stage1PapersProblem(root, ['papers/a-2026-one', 'papers/a-2026-one'], any)).toBeTruthy();
+    expect(stage1PapersProblem(root, ['.'], any)).toBeTruthy();
+  });
+});
+
 describe('several papers post one Journal checks result', () => {
   const report = (conclusion: 'success' | 'failure', title: string): ChecksReport => ({
     checkRun: { conclusion, title, summary: `table ${title}`, annotations: [] },
@@ -566,6 +631,20 @@ describe.skipIf(bundleState() === 'absent')(
       // Past the journal lookup, it stops at the paper's missing DOI.
       expect(r.status).toBe(2);
       expect(r.stderr).toContain('project.doi missing');
+    });
+
+    it('oak release reserve-doi and status refuse the root, which is the website', () => {
+      const root = colocatedRepo(['a-2026-one']);
+      spawnSync('git', ['init', '-q', root]);
+      for (const verb of ['reserve-doi', 'status']) {
+        const r = spawnSync('node', [bundlePath, 'release', verb, '--token', 'x'], {
+          cwd: root,
+          encoding: 'utf8',
+          env: { ...process.env, OAK_USE_RUNNING: '1', GITHUB_ACTIONS: '' },
+        });
+        expect(r.status, verb).toBe(2);
+        expect(r.stderr, verb).toContain(". is not one of this repository's papers");
+      }
     });
 
     it('oak release deposit refuses a tag naming another paper than --paper', () => {

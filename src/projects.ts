@@ -64,6 +64,13 @@ export function discoverProjects(root: string): string[] {
   const bad = papers.find((name) => !PAPER_ID.test(name));
   if (bad !== undefined)
     throw new UserError(msg.workflow.badPaperFolder(posix.join(PAPERS_DIR, bad)));
+  // A preview alias is lowercase with `-` for `_`, so `a_b` and `A-b` would share one.
+  const alias = (name: string) => name.toLowerCase().replace(/_/g, '-');
+  const twin = papers.find((name, i) => papers.findIndex((o) => alias(o) === alias(name)) !== i);
+  if (twin !== undefined) {
+    const first = papers.find((o) => alias(o) === alias(twin))!;
+    throw new UserError(msg.workflow.paperFoldersAlike(first, twin));
+  }
   return papers.map((name) => posix.join(PAPERS_DIR, name));
 }
 
@@ -79,6 +86,13 @@ export function findRepoRoot(dir: string): string | undefined {
     if (existsSync(join(d, '.git'))) return d;
     if (dirname(d) === d) return undefined;
   }
+}
+
+/** The root of the repository holding `paperRoot`: the nearest `.git` up, else the co-located
+ *  repository it is a paper folder of, as in a deposit unzipped with no git, else `paperRoot`. */
+export function repositoryRoot(paperRoot: string): string {
+  const abs = resolve(paperRoot);
+  return findRepoRoot(abs) ?? (colocatedPaper(abs) ? dirname(dirname(abs)) : abs);
 }
 
 /** `paperRoot` relative to `repoRoot`, posix, `.` for the root itself. */
@@ -122,6 +136,27 @@ export function findSelf(
     }
     return !inFolder && !!repo && sameRepo(location.repo, repo);
   });
+}
+
+/**
+ * Why the papers named by Stage 1's artifacts cannot be this run's, or null. Stage 1 runs the
+ * pull request's code, which chooses its artifacts, so Stage 2 bounds them before acting: a
+ * paper repository has one report or site, for `.`; a co-located repository's are `papers/<id>`
+ * folders, each once, and a fork's pull request has at most one. `required` refuses none, for
+ * the checks report a paper repository always has.
+ */
+export function stage1PapersProblem(
+  root: string,
+  papers: string[],
+  opts: { fromFork: boolean; required: boolean },
+): string | null {
+  if (!isColocated(root)) {
+    const ok = papers.length === 1 ? papers[0] === '.' : papers.length === 0 && !opts.required;
+    return ok ? null : msg.workflow.stage1PaperRepo(papers);
+  }
+  const bad = papers.length !== new Set(papers).size || papers.some((p) => folderId(p) === null);
+  if (bad || (opts.fromFork && papers.length > 1)) return msg.workflow.stage1Colocated(papers);
+  return null;
 }
 
 /** A version tag: `vX.Y.Z` for the paper at a repository root, `<id>/vX.Y.Z` for

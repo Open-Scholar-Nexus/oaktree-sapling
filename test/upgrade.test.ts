@@ -169,6 +169,22 @@ function deps(pr: UpgradePr, target: string, materialize: () => string): Upgrade
  * cmdUpgrade
  * ------------------------------------------------------------------------ */
 
+describe('readAnswers', () => {
+  it('refuses a paper at the root whose pins.yml names journal_repo: "."', () => {
+    // `.` once named a paper repository holding its own journal; it now marks a co-located one.
+    const repo = mkdtempSync(join(tmpdir(), 'oak-own-journal-'));
+    mkdirSync(join(repo, '.github', 'actions', 'engine'), { recursive: true });
+    const pins = join(repo, '.github', 'actions', 'engine', 'pins.yml');
+    writeFileSync(pins, 'engine_repo: me/engine\njournal_repo: .\n');
+    const pin = 'version: 1\nproject:\n  options:\n    oaktree-sapling:\n      version: v1.0.0\n';
+    writeFileSync(join(repo, 'myst.yml'), pin);
+    expect(() => readAnswers(repo)).toThrow(/now marks a co-located journal/);
+    // A co-located root: its papers/ folder, and a website myst.yml with no engine pin.
+    mkdirSync(join(repo, 'papers'));
+    expect(readAnswers(repo).journalRepo).toBe('.');
+  });
+});
+
 describe('an engine-managed file the target no longer ships', () => {
   const withRetired = () => {
     const repo = makeRepo();

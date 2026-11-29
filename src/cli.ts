@@ -34,6 +34,8 @@ import {
   isColocated,
   paperDirIn,
   parsePaperTag,
+  repositoryRoot,
+  stage1PapersProblem,
 } from './projects.js';
 
 // oak only runs as the CJS bundle (ci/run.sh and local runs both call dist/cli.cjs), so
@@ -113,7 +115,7 @@ async function resolveJournalRoot(
   if (explicit === '') throw new UserError(msg.flagNeedsValue('journal'));
   const { cachedJournal, journalStamp } = await import('./gh.js');
   const found = (root: string) => ({ root, stamp: journalStamp(root, paperRoot) });
-  const repoRoot = findRepoRoot(paperRoot) ?? paperRoot;
+  const repoRoot = repositoryRoot(paperRoot);
   if (explicit) return found(explicit === '.' ? repoRoot : resolve(explicit));
   let journalRepo: string | undefined;
   try {
@@ -126,9 +128,8 @@ async function resolveJournalRoot(
   }
   if (!journalRepo) return { error: msg.build.noJournal(verb, paperRoot) };
   if (journalRepo === '.') {
-    for (const root of [paperRoot, repoRoot]) {
-      if (existsSync(join(root, 'journal.yml'))) return found(root);
-    }
+    // The repository root only: a paper folder's own journal.yml would be the author's.
+    if (existsSync(join(repoRoot, 'journal.yml'))) return found(repoRoot);
     return { error: msg.build.noJournal(verb, paperRoot) };
   }
   try {
@@ -513,6 +514,13 @@ async function zenodoSetup(
 ): Promise<{ api: ZenodoApi; mystPath: string; journalRoot: string | null } | number> {
   const z = await import('./zenodo.js');
   const mystPath = mystPathOf(a);
+  // A co-located repository's root is its website, not a paper.
+  const root = repositoryRoot(dirname(mystPath));
+  const dir = paperDirIn(root, dirname(mystPath));
+  if (isColocated(root) && !discoverProjects(root).includes(dir)) {
+    process.stderr.write(msg.workflow.releaseUnknownPaper(verb, dir) + '\n');
+    return 2;
+  }
   const sandbox = a.sandbox === true;
   const token = zenodoToken(a, sandbox);
   if (!token) {
@@ -536,16 +544,6 @@ async function zenodoSetup(
  *  DOCS.releaseReserveDoi. */
 async function cmdReleaseReserveDoi(argv: string[]): Promise<number> {
   const a = parse('release reserve-doi', argv).values;
-  // A co-located paper is one of the repository's papers: the workflow takes its id as input.
-  const paperFlag = a.paper;
-  if (paperFlag) {
-    const root = findRepoRoot(resolve(paperFlag)) ?? resolve('.');
-    const dir = paperDirIn(root, resolve(paperFlag));
-    if (isColocated(root) && !discoverProjects(root).includes(dir)) {
-      process.stderr.write(msg.workflow.releaseUnknownPaper('release reserve-doi', dir) + '\n');
-      return 2;
-    }
-  }
   const setup = await zenodoSetup(a, 'release reserve-doi');
   if (typeof setup === 'number') return setup;
   const { api, mystPath, journalRoot } = setup;
@@ -595,7 +593,8 @@ async function cmdReleaseReserveDoi(argv: string[]): Promise<number> {
 async function releaseStatusOfRepo(repo: string, argv: string[]): Promise<number> {
   // The one word is `status`, which `main` found.
   const a = parse('release status', argv, 1).values;
-  if (a.paper !== undefined || a.myst !== undefined) {
+  // In the clone, --paper can only name a co-located paper's folder.
+  if ((a.paper !== undefined && folderId(a.paper) === null) || a.myst !== undefined) {
     throw new UserError(msg.workflow.releaseStatusRepoAndPaper);
   }
   const gh = await import('./gh.js');
@@ -612,9 +611,9 @@ async function releaseStatusOfRepo(repo: string, argv: string[]): Promise<number
   } catch (e) {
     throw new UserError(msg.workflow.releaseGitHubFailed(msg.firstLine(e)));
   }
-  const rest = argv.filter(
-    (x, i) => x !== '--repo' && argv[i - 1] !== '--repo' && !x.startsWith('--repo='),
-  );
+  const dropped = (x: string, prev: string | undefined) =>
+    ['--repo', '--paper'].some((f) => x === f || prev === f || x.startsWith(`${f}=`));
+  const rest = argv.filter((x, i) => !dropped(x, argv[i - 1]));
   const remove = () => rmSync(dir, { recursive: true, force: true });
   // Ctrl-C removes the clone, then ends oak as it would with no listener.
   const onInterrupt = () => {
@@ -623,7 +622,7 @@ async function releaseStatusOfRepo(repo: string, argv: string[]): Promise<number
   };
   process.once('SIGINT', onInterrupt);
   try {
-    return await main(['release', ...rest, '--paper', dir]);
+    return await main(['release', ...rest, '--paper', join(dir, a.paper ?? '.')]);
   } finally {
     process.off('SIGINT', onInterrupt);
     remove();
@@ -1108,6 +1107,22 @@ async function cmdDeployPreview(argv: string[]): Promise<number> {
     emit(a, { status: 'ok', preview: 'skipped', reason: msg.workflow.previewNoSite(siteArg) });
     return 0;
   }
+  const repo = gh.currentRepo(a.repo);
+  const headRepo = artifact.eventHeadRepo(process.env);
+  const { sameRepo } = await import('./schema.js');
+  const sitePapers = sites.map((d) =>
+    artifact.resolvePaperDir(
+      sites.length === 1 ? paper : undefined,
+      artifact.readPaperDir(d, artifact.SITE_FILES.paper),
+    ),
+  );
+  // Without the event (a run by hand), the fork's bound applies.
+  const fromFork = !headRepo || !repo || !sameRepo(headRepo, repo);
+  const bounds = stage1PapersProblem(resolve('.'), sitePapers, { fromFork, required: false });
+  if (bounds) {
+    process.stderr.write(annotate('error', bounds) + '\n');
+    return 1;
+  }
   const results: Array<Record<string, unknown>> = [];
   let exitCode = 0;
   for (const siteDir of sites) {
@@ -1116,7 +1131,7 @@ async function cmdDeployPreview(argv: string[]): Promise<number> {
         siteDir,
         repoRoot: resolve('.'),
         journalRoot: 'error' in journal ? { problem: journal.error } : journal.root,
-        repo: gh.currentRepo(a.repo),
+        repo,
         serverUrl: process.env.GITHUB_SERVER_URL ?? 'https://github.com',
         artifactRunId: process.env.PAPER_BUILD_RUN_ID,
         cf: {
@@ -1420,6 +1435,16 @@ async function cmdPostChecks(argv: string[]): Promise<number> {
     reports.push({ paper, report });
   }
   if (prs.size > 1) throw new UserError(msg.workflow.postChecksPrsDiffer([...prs]));
+  // A fork's one paper is held below against the changed files, with a posted refusal.
+  const bounds = stage1PapersProblem(
+    resolve('.'),
+    reports.map((r) => r.paper),
+    { fromFork: false, required: true },
+  );
+  if (bounds) {
+    process.stderr.write(annotate('error', bounds) + '\n');
+    return 1;
+  }
   const pr = [...prs][0];
   if (pr) artifact.verifyPrHead(repo, pr, verifiedHead, (r, n) => gh.realGhPr.prHead(r, n));
 

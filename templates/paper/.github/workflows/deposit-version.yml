@@ -23,6 +23,11 @@ jobs:
         uses: ./.github/actions/engine
         with:
           args: papers --tag ${{ github.ref_name }}
+      # An engine that wrote no result would leave the folder empty, which means the repository root.
+      - if: ${{ !fromJSON(steps.paper.outputs.result || '{}').paper_dir }}
+        run: |
+          echo "::error::oak papers named no paper folder"
+          exit 1
 
   build: # no secrets: the paper's code runs here, never beside the token
     needs: paper

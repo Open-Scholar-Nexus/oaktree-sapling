@@ -29,8 +29,11 @@ export interface AddPaperGh {
   checkout(repo: string, branch: string): string;
   /** Removes the clone {@link AddPaperGh.checkout} made, once the run is done with it. */
   discard(dir: string): void;
-  /** Forks `repo` to the user's account, or finds the fork already there; returns its name. */
+  /** Forks `repo` to the user's account, or finds the fork already there; returns its name,
+   *  which GitHub changes when the user already has a repository by that name. */
   fork(repo: string): string;
+  /** Whether `repo` has a branch named `branch`. */
+  branchExists(repo: string, branch: string): boolean;
   /** Commits everything under `paths` in the clone and pushes `branch` to `forkRepo`. */
   commitAndPush(
     dir: string,
@@ -151,8 +154,12 @@ async function submit(
     return { exitCode: 0, result: { status: 'aborted', repo, id, reason: msg.addPaper.aborted } };
   }
 
-  const written = seedPaper(input.paperTemplateRoot, dir, { id, edition, version, repo });
   const forkRepo = gh.fork(repo);
+  // A branch left by an earlier run may hold the author's work, so it is never pushed over.
+  if (gh.branchExists(forkRepo, branch)) {
+    return err(2, msg.addPaper.branchExists(forkRepo, branch, repo, user));
+  }
+  const written = seedPaper(input.paperTemplateRoot, dir, { id, edition, version, repo });
   gh.commitAndPush(dir, forkRepo, branch, [paperDir], msg.addPaper.commitMessage(id));
   deps.log(msg.addPaper.logPushed(forkRepo, branch));
   const pr = gh.openPr(repo, {
