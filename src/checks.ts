@@ -8,7 +8,7 @@ import { DERIVED_CONFIG_FILE } from './yaml-io.js';
 import * as messages from './messages.js';
 import { annotate, firstLine, UserError } from './messages.js';
 import { isCheckFile, runCheckFile, type PaperData } from './journal-checks.js';
-import { GATED_PATHS, underPaths } from './schema.js';
+import { COLOCATED_REGATED, GATED_PATHS, isGated } from './schema.js';
 import { folderId } from './projects.js';
 import type { ISession } from 'myst-cli';
 import {
@@ -313,7 +313,8 @@ export function refusedReport(report: ChecksReport, reason: string): ChecksRepor
 /**
  * The sticky comment for a report: the sticky marker, a headline from the Check Run's
  * conclusion and title, in a co-located repository the papers the pull request changes
- * (`papers`, their ids), the same table, and a footer.
+ * (`papers`, their ids), the same table, and a footer. `papers` is given only for a co-located
+ * repository, so it also picks that repository's gated files.
  */
 export function checksComment(
   report: ChecksReport,
@@ -321,7 +322,9 @@ export function checksComment(
   papers?: string[],
 ): string {
   const { conclusion, title, summary } = report.checkRun;
-  const banner = gatedFlagged(gatedTouched) ? [gatedWarning(gatedTouched), ''] : [];
+  const banner = gatedFlagged(gatedTouched)
+    ? [gatedWarning(gatedTouched, papers !== undefined), '']
+    : [];
   const named = papers
     ? [papers.length ? messages.pr.checksPapers(papers) : messages.pr.checksNoPaper, '']
     : [];
@@ -337,12 +340,12 @@ export function checksComment(
   ].join('\n');
 }
 
-/** The changed files under {@link GATED_PATHS}, or null when the list of changed
- *  files is null. A gated file is one listed in CODEOWNERS, so changing it needs an editor's
+/** The changed files that are gated ({@link isGated}), or null when the list of changed files
+ *  is null. A gated file is one CODEOWNERS gives an owner, so changing it needs an editor's
  *  review. It can also change how the checks run, so post-checks warns that the report cannot be
  *  fully trusted [R83]. */
-export function gatedPathsTouched(changed: string[] | null): string[] | null {
-  return changed && changed.filter((p) => underPaths(GATED_PATHS, p));
+export function gatedPathsTouched(changed: string[] | null, colocated: boolean): string[] | null {
+  return changed && changed.filter((p) => isGated(p, colocated));
 }
 
 /** Whether post-checks warns: a gated file changed, or the changed files are unknown (null). */
@@ -353,8 +356,13 @@ function gatedFlagged(touched: string[] | null): boolean {
 /** The warning for a pull request that changes a gated file, or whose changed files could not
  *  all be listed (null). It never changes the conclusion, since upgrade pull requests edit these
  *  files too. Shown in the comment and the Check Run. */
-export function gatedWarning(touched: string[] | null): string {
-  if (touched === null) return messages.pr.gatedWarningUnlisted(GATED_PATHS.map((p) => `\`${p}\``));
+export function gatedWarning(touched: string[] | null, colocated: boolean): string {
+  if (touched === null) {
+    const paths = colocated
+      ? [messages.pr.gatedOutsidePapers, ...COLOCATED_REGATED.map((p) => `\`${p}\``)]
+      : GATED_PATHS.map((p) => `\`${p}\``);
+    return messages.pr.gatedWarningUnlisted(paths);
+  }
   const shown = touched
     .slice(0, 5)
     .map((f) => `\`${f}\``)
@@ -409,7 +417,7 @@ export function cmdPostChecks(
           gatedTouched === null
             ? messages.pr.checkRunTitleGatedUnlisted(report.checkRun.title)
             : messages.pr.checkRunTitleGatedTouched(report.checkRun.title),
-        summary: `${gatedWarning(gatedTouched)}\n\n${report.checkRun.summary}`,
+        summary: `${gatedWarning(gatedTouched, papers !== undefined)}\n\n${report.checkRun.summary}`,
       }
     : report.checkRun;
 

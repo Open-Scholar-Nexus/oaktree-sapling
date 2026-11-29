@@ -96,18 +96,32 @@ export const COMMIT_ID = /^([0-9a-f]{40}|[0-9a-f]{64})$/;
 
 /**
  * The paths in a paper repo that need an editor's review to change [R92], written as in
- * `CODEOWNERS` without the leading `/`; a trailing `/` is a folder and a `*` one path segment,
- * for each co-located paper's environment. `templates/paper/CODEOWNERS` keeps a copy, held to
- * this one by `editor paths parity` in `test/checks.test.ts`.
+ * `CODEOWNERS` without the leading `/`; a trailing `/` is a folder. `templates/paper/CODEOWNERS`
+ * keeps a copy, held to this one by `editor paths parity` in `test/checks.test.ts`.
  */
 export const GATED_PATHS = [
   '.github/',
   'CODEOWNERS',
   'paper-environment.yml',
-  'papers/*/paper-environment.yml',
   'node_modules/',
   '.engine/',
 ] as const;
+
+/**
+ * A co-located repository gates every path except the paper folders, and gates each paper's
+ * environment again: the journal's settings, registry and website live at its root.
+ * `templates/paper/CODEOWNERS.co-located` keeps a copy, held to these by `editor paths parity`.
+ * A `*` matches one path segment.
+ */
+export const COLOCATED_UNGATED = ['papers/'] as const;
+export const COLOCATED_REGATED = ['papers/*/paper-environment.yml'] as const;
+
+/** Whether changing the repo-relative `path` needs an editor's review, in a paper repo or a
+ *  co-located one. */
+export function isGated(path: string, colocated: boolean): boolean {
+  if (!colocated) return underPaths(GATED_PATHS, path);
+  return !underPaths(COLOCATED_UNGATED, path) || underPaths(COLOCATED_REGATED, path);
+}
 
 /** The {@link GATED_PATHS} oak writes and resets in a paper repo. `paper-environment.yml` is the
  *  author's file and is not listed. */

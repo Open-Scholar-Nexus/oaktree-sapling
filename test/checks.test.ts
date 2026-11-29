@@ -12,7 +12,14 @@ import {
   type PostChecksDeps,
 } from '../src/checks.js';
 import { codeownersColumns } from '../src/bootstrap.js';
-import { ENGINE_MANAGED_PATHS, GATED_PATHS, underPaths } from '../src/schema.js';
+import {
+  COLOCATED_REGATED,
+  COLOCATED_UNGATED,
+  ENGINE_MANAGED_PATHS,
+  GATED_PATHS,
+  isGated,
+  underPaths,
+} from '../src/schema.js';
 import { readFileSync } from 'node:fs';
 
 // The editorial checks read myst's processed project, so they run only in a real session, in
@@ -311,7 +318,7 @@ describe('gatedPathsTouched: the changed files listed in CODEOWNERS', () => {
       'node_modules/bufferutil/index.js',
       '.engine/dist/cli.cjs',
     ];
-    expect(gatedPathsTouched(changed)).toEqual([
+    expect(gatedPathsTouched(changed, false)).toEqual([
       '.github/workflows/check-paper.yml',
       'CODEOWNERS',
       'paper-environment.yml',
@@ -321,10 +328,11 @@ describe('gatedPathsTouched: the changed files listed in CODEOWNERS', () => {
     ]);
   });
   it('a change to content only touches no gated file', () => {
-    expect(gatedPathsTouched(['index.md', 'myst.yml', 'figures/f1.png'])).toEqual([]);
+    expect(gatedPathsTouched(['index.md', 'myst.yml', 'figures/f1.png'], false)).toEqual([]);
   });
   it('keeps an unknown list unknown, so the warning still shows', () => {
-    expect(gatedPathsTouched(null)).toBeNull();
+    expect(gatedPathsTouched(null, false)).toBeNull();
+    expect(gatedPathsTouched(null, true)).toBeNull();
   });
   it('matches whole names only', () => {
     for (const p of ['.github', './.github/x', '/CODEOWNERS'])
@@ -340,12 +348,56 @@ describe('gatedPathsTouched: the changed files listed in CODEOWNERS', () => {
   });
 });
 
+describe('gatedPathsTouched in a co-located repository: everything outside papers/', () => {
+  it("gates the journal's settings, registry and website, and each paper's environment", () => {
+    const changed = [
+      'journal.yml',
+      'editions/2026.yml',
+      'brand/brand.yml',
+      'registry/papers.yml',
+      'checks/word-limit.mjs',
+      'myst.yml',
+      'pages/index.md',
+      'package.json',
+      '.github/actions/engine/pins.yml',
+      'CODEOWNERS',
+      'papers/a-1/index.md',
+      'papers/a-1/myst.yml',
+      'papers/a-1/paper-environment.yml',
+      'papers/a-1/data/paper-environment.yml',
+    ];
+    expect(gatedPathsTouched(changed, true)).toEqual([
+      ...changed.slice(0, 10),
+      'papers/a-1/paper-environment.yml',
+    ]);
+  });
+  it("a change inside one paper's folder touches no gated file", () => {
+    expect(gatedPathsTouched(['papers/a-1/index.md', 'papers/a-1/myst.yml'], true)).toEqual([]);
+  });
+  it('a paper repo leaves its own myst.yml and content ungated', () => {
+    expect(isGated('myst.yml', false)).toBe(false);
+    expect(isGated('index.md', false)).toBe(false);
+  });
+});
+
 describe('editor paths parity', () => {
   // GitHub reads CODEOWNERS itself, so the template keeps its own copy of GATED_PATHS.
   it('templates/paper/CODEOWNERS names exactly the gated paths', () => {
     const src = readFileSync('templates/paper/CODEOWNERS', 'utf8');
     const named = Object.keys(codeownersColumns(src)).map((p) => p.replace(/^\//, ''));
     expect(named.sort()).toEqual([...GATED_PATHS].sort());
+  });
+  it('templates/paper/CODEOWNERS.co-located gates everything, then frees papers/ but its environments', () => {
+    const lines = readFileSync('templates/paper/CODEOWNERS.co-located', 'utf8')
+      .split('\n')
+      .filter((l) => l.trim() && !l.startsWith('#'))
+      .map((l) => l.trim().split(/\s+/));
+    // Order matters: GitHub applies the last line that matches.
+    expect(lines.map(([path, ...owners]) => [path, owners.length > 0])).toEqual([
+      ['*', true],
+      ...COLOCATED_UNGATED.map((p) => [`/${p}`, false]),
+      ...COLOCATED_REGATED.map((p) => [`/${p}`, true]),
+    ]);
   });
   it('every engine-managed path is gated', () => {
     for (const p of ENGINE_MANAGED_PATHS) expect(GATED_PATHS).toContain(p);
@@ -368,9 +420,9 @@ describe('cmdPostChecks: the gated-files warning', () => {
     expect(out.checkRunPosted).toBe(true);
     // a warning only: the conclusion stays, since upgrades edit these files too
     expect(runs[0]!.run.conclusion).toBe(report().checkRun.conclusion);
-    expect(runs[0]!.run.title).toContain('CI workflows modified');
-    expect(runs[0]!.run.summary).toContain('changes the files that run the checks');
-    expect(stickies[0]!.body).toContain('changes the files that run the checks');
+    expect(runs[0]!.run.title).toContain("Needs an editor's review");
+    expect(runs[0]!.run.summary).toContain('changes files an editor must review');
+    expect(stickies[0]!.body).toContain('changes files an editor must review');
     expect(stickies[0]!.body).toContain('`.github/workflows/check-paper.yml`');
   });
 
@@ -378,15 +430,26 @@ describe('cmdPostChecks: the gated-files warning', () => {
     const { deps, runs, stickies } = fakePost();
     cmdPostChecks({ report: report(), repo: 'o/r', sha: 'abc', pr: '7', gatedTouched: null }, deps);
     expect(runs[0]!.run.conclusion).toBe(report().checkRun.conclusion);
-    expect(runs[0]!.run.title).toContain('CI workflows may be modified');
+    expect(runs[0]!.run.title).toContain("May need an editor's review");
     expect(stickies[0]!.body).toContain('GitHub did not list every file');
     expect(stickies[0]!.body).toContain('`paper-environment.yml`');
+  });
+
+  it('in a co-located repository, with the changed files unknown: names everything outside papers/', () => {
+    const { deps, stickies } = fakePost();
+    cmdPostChecks(
+      { report: report(), repo: 'o/r', sha: 'abc', pr: '7', gatedTouched: null, papers: [] },
+      deps,
+    );
+    expect(stickies[0]!.body).toContain('every file outside `papers/`');
+    expect(stickies[0]!.body).toContain('`papers/*/paper-environment.yml`');
+    expect(stickies[0]!.body).not.toContain('`.engine/`');
   });
 
   it('with no gated files touched: posts the report as it is, with no warning', () => {
     const { deps, runs, stickies } = fakePost();
     cmdPostChecks({ report: report(), repo: 'o/r', sha: 'abc', pr: '7' }, deps);
     expect(runs[0]!.run.title).toBe(report().checkRun.title);
-    expect(stickies[0]!.body).not.toContain('changes the files that run the checks');
+    expect(stickies[0]!.body).not.toContain('changes files an editor must review');
   });
 });

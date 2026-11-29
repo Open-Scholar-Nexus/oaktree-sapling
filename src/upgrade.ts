@@ -22,6 +22,7 @@ import { readDoc, writeDoc } from './yaml-io.js';
 import {
   renderPins,
   renderCodeowners,
+  codeownersTemplate,
   codeownersColumns,
   type TemplateAnswers,
 } from './bootstrap.js';
@@ -163,7 +164,7 @@ export function renderEngineManagedFile(
   if (rel === PINS_REL) return renderPins(templateAtTarget, answers);
   if (rel === CODEOWNERS_REL)
     return renderCodeowners(
-      readFileSync(join(templateAtTarget, rel), 'utf8'),
+      readFileSync(join(templateAtTarget, codeownersTemplate(answers)), 'utf8'),
       answers.owner,
       owners,
     );

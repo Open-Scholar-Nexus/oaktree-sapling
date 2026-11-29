@@ -561,6 +561,22 @@ describe('a co-located repository', () => {
     expect(pin(repo, 'a-1')).toBe('v1.0.0');
   });
 
+  it("--files-only puts back the co-located CODEOWNERS over a paper repo's", async () => {
+    const repo = colocated({ 'a-1': 'v1.0.0' });
+    writeFileSync(
+      join(repo, 'CODEOWNERS'),
+      renderCodeowners(readFileSync(join(TEMPLATE_ROOT, 'CODEOWNERS'), 'utf8'), '@alice'),
+    );
+    const { pr, opened } = fakePr();
+    const out = await cmdUpgrade(
+      { repoRoot: repo, to: 'v2.0.0', filesOnly: true },
+      deps(pr, 'v2.0.0', () => TEMPLATE_ROOT),
+    );
+    expect(out.exitCode).toBe(0);
+    expect(opened[0]!.paths).toEqual(['CODEOWNERS']);
+    expect(readFileSync(join(repo, 'CODEOWNERS'), 'utf8')).toMatch(/^\*\s+@alice$/m);
+  });
+
   it('--files-only checks every paper against the minimum the workflows need', async () => {
     const repo = colocated({ 'a-1': 'v3.0.0', 'b-2': 'v1.0.0' });
     const target = tmp('oak-tmpl-');

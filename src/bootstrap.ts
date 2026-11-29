@@ -58,6 +58,8 @@ const JOURNAL_NAME_PLACEHOLDER = 'Acorn Annals';
 
 const RENDER_PINS = posix.join('.github', 'actions', 'engine', 'pins.yml');
 const RENDER_CODEOWNERS = 'CODEOWNERS';
+/** The paper template's CODEOWNERS for a co-located repository, written as `CODEOWNERS`. */
+export const CODEOWNERS_COLOCATED = 'CODEOWNERS.co-located';
 const RENDER_MYST = 'myst.yml';
 const RENDER_SITE_INDEX = posix.join('pages', 'index.md');
 const RENDER_SITE_PKG = 'package.json';
@@ -206,9 +208,16 @@ export function renderMyst(templateRoot: string, answers: TemplateAnswers): stri
   return doc.toString();
 }
 
+/** The paper template file a repository's `CODEOWNERS` comes from: a co-located repository
+ *  (`journal_repo: .`) gates everything outside its paper folders. */
+export function codeownersTemplate(answers: Pick<TemplateAnswers, 'journalRepo'>): string {
+  return answers.journalRepo === '.' ? CODEOWNERS_COLOCATED : RENDER_CODEOWNERS;
+}
+
 /**
- * Renders the paper template into `destRoot`: `pins.yml`, `CODEOWNERS` and `myst.yml` from the
- * settings, every other file copied, the README left out. Returns the written paths (posix).
+ * Renders the paper template into `destRoot`: `pins.yml`, `CODEOWNERS` (from
+ * {@link codeownersTemplate}) and `myst.yml` from the settings, every other file copied, the
+ * README left out. Returns the written paths (posix).
  */
 export function renderPaperTemplate(
   paperRoot: string,
@@ -218,13 +227,17 @@ export function renderPaperTemplate(
 ): string[] {
   const written: string[] = [];
   for (const rel of listFiles(paperRoot)) {
-    if (EXCLUDE_FROM_STAMP.has(rel.split('/')[0]!) || !keep(rel)) continue;
+    if (EXCLUDE_FROM_STAMP.has(rel.split('/')[0]!) || rel === CODEOWNERS_COLOCATED || !keep(rel))
+      continue;
     if (rel === RENDER_PINS) writeRel(destRoot, rel, renderPins(paperRoot, answers));
     else if (rel === RENDER_CODEOWNERS)
       writeRel(
         destRoot,
         rel,
-        renderCodeowners(readFileSync(join(paperRoot, rel), 'utf8'), answers.owner),
+        renderCodeowners(
+          readFileSync(join(paperRoot, codeownersTemplate(answers)), 'utf8'),
+          answers.owner,
+        ),
       );
     else if (rel === RENDER_MYST) writeRel(destRoot, rel, renderMyst(paperRoot, answers));
     else copyRel(paperRoot, destRoot, rel);

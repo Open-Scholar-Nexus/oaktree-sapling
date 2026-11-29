@@ -12,14 +12,14 @@ journal.yml  brand/  editions/   the journal's settings
 registry/papers.yml              the papers the website lists
 myst.yml  pages/  package.json   the journal website
 papers/                          one folder per paper; none at first
-.github/  CODEOWNERS             the workflows that build, check and publish each paper
+.github/  CODEOWNERS             the workflows that build, check and publish each paper, and who reviews what
 ```
 
 Bootstrap sets up the branch and tag rules, the environments, the secrets you pass (the same flags as `oak bootstrap paper`) and GitHub Pages. Editing the settings and the website is as in [a journal repository](../start/journal.md).
 
 ## Who does what
 
-Authors have no write access. An author works in a fork and sends every change as a pull request; editors review and merge. A pull request from a fork changes files in one `papers/<id>/` folder and nowhere else, or its Journal checks fail. An editor's own branches can change several papers and the settings.
+Authors have no write access. An author works in a fork and sends every change as a pull request; editors review and merge. A pull request from a fork changes files in one `papers/<id>/` folder and nowhere else, or its Journal checks fail. An editor's own branches can change several papers and the settings. Every file outside `papers/`, and each paper's `paper-environment.yml`, needs an editor's review to change ([who can change what](../design/paper-ci.md#design-paper-ci-codeowners)), so an editor's change to the settings or the website needs a second editor's approval; on a personal account, the admin can merge it alone.
 
 A pull request from a fork that changes another author's paper still passes that rule. The checks comment names the paper each pull request changes: check that it is the author's own before merging.
 

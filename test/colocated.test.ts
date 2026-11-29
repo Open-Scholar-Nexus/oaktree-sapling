@@ -32,7 +32,7 @@ import { readPinsValue } from '../src/pinned.js';
 import { runOakChecks, runValidate, type FsProbes } from '../src/validate.js';
 import { selectPapers } from '../src/papers.js';
 import { combineReports, refusedReport, checksComment, type ChecksReport } from '../src/checks.js';
-import { underPaths, GATED_PATHS } from '../src/schema.js';
+import { isGated } from '../src/schema.js';
 import { previewBranch } from '../src/preview.js';
 import type { MystEdge } from '../src/build.js';
 import { bundleState, assertBundleNotStale, bundlePath } from './bundle-state.js';
@@ -222,10 +222,10 @@ describe('forkPaper: a fork pull request changes one paper folder', () => {
 
 describe('the gated paths cover each co-located paper environment', () => {
   it('papers/<id>/paper-environment.yml is gated, one segment deep', () => {
-    expect(underPaths(GATED_PATHS, 'papers/a-1/paper-environment.yml')).toBe(true);
-    expect(underPaths(GATED_PATHS, 'paper-environment.yml')).toBe(true);
-    expect(underPaths(GATED_PATHS, 'papers/a-1/index.md')).toBe(false);
-    expect(underPaths(GATED_PATHS, 'papers/a/b/paper-environment.yml')).toBe(false);
+    expect(isGated('papers/a-1/paper-environment.yml', true)).toBe(true);
+    expect(isGated('paper-environment.yml', true)).toBe(true);
+    expect(isGated('papers/a-1/index.md', true)).toBe(false);
+    expect(isGated('papers/a/b/paper-environment.yml', true)).toBe(false);
   });
 });
 

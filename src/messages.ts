@@ -1199,9 +1199,8 @@ export const pr = {
   checkRunTitle: (passed: number, failed: number, warnings: number): string =>
     `${passed} passed, ${failed} failed` +
     (warnings ? `, ${warnings} warning${warnings === 1 ? '' : 's'}` : ''),
-  checkRunTitleGatedTouched: (title: string): string => `⚠️ CI workflows modified: ${title}`,
-  checkRunTitleGatedUnlisted: (title: string): string =>
-    `⚠️ CI workflows may be modified: ${title}`,
+  checkRunTitleGatedTouched: (title: string): string => `⚠️ Needs an editor's review: ${title}`,
+  checkRunTitleGatedUnlisted: (title: string): string => `⚠️ May need an editor's review: ${title}`,
   unknownCheckId: (id: string): string =>
     id.endsWith('.mjs')
       ? `unknown check id "${id}"; a check file's path starts with ./, as in ` +
@@ -1284,17 +1283,20 @@ export const pr = {
     `${got.length ? got.map((p) => `\`${p}\``).join(', ') : 'no paper'}; the report was not ` +
     `made for this change.`,
 
-  /** A pull request that edits the files the checks run from. A warning, never a failure:
-   *  upgrade pull requests edit them too. */
+  /** A pull request that edits the files CODEOWNERS gives to editors. A warning, never a
+   *  failure: upgrade pull requests edit them too. */
   gatedWarning: (shown: string, more: string): string =>
-    `> ⚠️ **This pull request changes the files that run the checks** (${shown}${more}). ` +
-    `The results below come from its own copy of them, so they may not be the journal's ` +
-    `checks. Unless this is an oak upgrade, an editor should read those changes before ` +
-    `trusting the report.`,
+    `> ⚠️ **This pull request changes files an editor must review** (${shown}${more}). ` +
+    `Such files can change how the checks run, and the results below come from this pull ` +
+    `request's own copy of them, so they may not be the journal's checks. Unless this is an oak ` +
+    `upgrade, an editor should read those changes before trusting the report.`,
+  /** How the unlisted warning names a co-located repository's gated files, before the
+   *  paper environments. */
+  gatedOutsidePapers: 'every file outside `papers/`',
   /** A pull request whose changed files GitHub did not list in full, so gated ones may hide. */
   gatedWarningUnlisted: (paths: string[]): string =>
-    `> ⚠️ **GitHub did not list every file this pull request changes**, so it may change the ` +
-    `files that run the checks (${paths.join(', ')}). An editor should read its changes to ` +
+    `> ⚠️ **GitHub did not list every file this pull request changes**, so it may change ` +
+    `files an editor must review (${paths.join(', ')}). An editor should read its changes to ` +
     `those files before trusting the report.`,
 };
 

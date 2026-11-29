@@ -53,8 +53,10 @@ The author changes the content and `myst.yml`, including the engine version, wit
 
 - `.github/`, so an editor approves any change to the launchers or to `pins.yml`, which could otherwise name a different engine repository, or a journal repository whose MyST plugins run at build time.
 - `CODEOWNERS` itself, so a pull request cannot remove the gate in the same change.
-- `paper-environment.yml`, and `papers/<id>/paper-environment.yml` in a [co-located](#design-paper-ci-colocated) repository. Installing a conda package runs its install scripts, so the file decides code that runs in every build. The action installs it only in jobs that hold no secret, as [below](#r207).
+- `paper-environment.yml`. Installing a conda package runs its install scripts, so the file decides code that runs in every build. The action installs it only in jobs that hold no secret, as [below](#r207).
 - `node_modules/` and `.engine/`. The engine runs from `.engine/` in the paper checkout, so Node looks up any package the bundle does not contain in those two folders, including in the jobs that hold a token.
+
+A [co-located](#design-paper-ci-colocated) repository also holds the journal's settings, its registry and its website, and a change to any of them alters what every paper's checks report or what the website shows. Its [`CODEOWNERS`](src:templates/paper/CODEOWNERS.co-located) therefore gives editors every file outside `papers/`, and each paper's `papers/<id>/paper-environment.yml` again; the rest of a paper's folder stays with its author. An editor's own pull request that changes the settings or the website needs a second editor's review, or on a personal account the admin's bypass, as an upgrade pull request does.
 
 (design-paper-ci-upgrade)=
 A paper moves to a new release when an editor runs `oak upgrade` with their own login. It opens one pull request that sets the version in `myst.yml` and replaces the launchers with the release's own, and that pull request goes through the code-owner review like any other change under `.github/`.[^why-no-scheduled-upgrade]

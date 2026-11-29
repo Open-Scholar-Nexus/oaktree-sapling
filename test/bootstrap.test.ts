@@ -63,6 +63,10 @@ describe('renderPaperTemplate', () => {
     expect(co).toMatch(/\/\.github\/\s+@alice/);
     expect(co).toMatch(/\/CODEOWNERS\s+@alice/);
     expect(co).not.toContain('@ghost');
+    // The co-located variant is rendered as CODEOWNERS in a co-located repository only.
+    expect(co).not.toMatch(/^\*\s/m);
+    expect(written).not.toContain('CODEOWNERS.co-located');
+    expect(existsSync(join(dest, 'CODEOWNERS.co-located'))).toBe(false);
 
     const myst = parseDocument(readFileSync(join(dest, 'myst.yml'), 'utf8'));
     expect(myst.getIn(['project', 'options', 'oaktree-sapling', 'version'])).toBe('v1.2.3');
@@ -1199,6 +1203,12 @@ describe('cmdBootstrapJournal', () => {
     const pins = parseDocument(readFileSync(join(seed, '.github/actions/engine/pins.yml'), 'utf8'));
     expect(pins.get('journal_repo')).toBe('.');
     expect(pins.get('engine_version')).toBe('v9');
+    // Editors review every file outside papers/: the settings, the registry and the website too.
+    const co = readFileSync(join(seed, 'CODEOWNERS'), 'utf8');
+    expect(co).toMatch(/^\*\s+@alice$/m);
+    expect(co).toMatch(/^\/papers\/$/m);
+    expect(co).toMatch(/^\/papers\/\*\/paper-environment\.yml\s+@alice$/m);
+    expect(existsSync(join(seed, 'CODEOWNERS.co-located'))).toBe(false);
     const site = parseDocument(readFileSync(join(seed, 'myst.yml'), 'utf8'));
     expect(site.getIn(['project', 'title'])).toBe('J');
     expect(site.getIn(['project', 'options', 'oaktree-sapling'])).toBeUndefined();

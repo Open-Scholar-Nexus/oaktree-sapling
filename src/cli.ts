@@ -1450,10 +1450,10 @@ async function cmdPostChecks(argv: string[]): Promise<number> {
 
   const { cmdPostChecks: run, gatedPathsTouched } = await import('./checks.js');
   const changed = gh.changedFiles(repo, base, verifiedHead);
-  const gatedTouched = gatedPathsTouched(changed);
+  const colocated = isColocated(resolve('.'));
+  const gatedTouched = gatedPathsTouched(changed, colocated);
   let report = combineReports(reports);
   const papers = reports.map((r) => r.paper);
-  const colocated = isColocated(resolve('.'));
   // Only editors can push a branch here, so only a pull request from a fork must change one paper
   // folder. Without the event (a run by hand), the rule applies.
   const headRepo = artifact.eventHeadRepo(process.env);
