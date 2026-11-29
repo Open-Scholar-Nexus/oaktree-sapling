@@ -78,7 +78,17 @@ So each flow that needs a token is two workflows, as the figure shows: `build-pa
 
 (design-paper-ci-journal-checks)=
 
-`protect-main` lets a pull request merge only once it finds a passing result named `Journal checks`. A Check Run of that name is not always found. When a workflow opens a pull request, such as the DOI pull request from `reserve-doi.yml`, GitHub waits for approval before it runs the workflows on that pull request, and it creates a check suite for each waiting run. GitHub then adds the Check Run to one of those suites, where `protect-main` does not look, and the pull request cannot merge without a bypass. So `post-checks.yml` posts the result of the editorial checks twice, both named `Journal checks`. A commit status belongs to no check suite, so `protect-main` finds it on every pull request. A Check Run shows the report and marks failing lines.
+`protect-main` requires a status check[^required-check] named `Journal checks`: GitHub lets a pull request merge only once its head commit has a Check Run[^check-run] or a commit status[^commit-status] of that name whose result is success. `post-checks.yml` posts a Check Run, because a Check Run shows the checks' report on the pull request and marks the failing lines. On a pull request that a workflow opens, such as the DOI pull request from `reserve-doi.yml`, that Check Run alone does not let the pull request merge. GitHub creates the workflow runs on such a pull request in a waiting state, to start once someone approves them, and gives each waiting run its own check suite[^check-suite] on the pull request's head commit. When the checks do run on that commit, for example after an editor closes and reopens the pull request, GitHub adds the `Journal checks` Check Run to the first check suite on the commit, which belongs to a waiting run, and `protect-main` ignores a Check Run there[^observed]. The pull request then shows `Journal checks` as "Expected, waiting for status to be reported", and `protect-main` blocks the merge. So `post-checks.yml` also posts the same result as a commit status named `Journal checks`. A commit status belongs to no check suite, so `protect-main` finds it on every pull request.
+
+[^required-check]: A required status check is a condition in a branch rule: GitHub blocks a merge into the branch until the pull request's head commit has a passing result with the name the rule gives. `protectMainBody` ([code](src:src/bootstrap.ts@protectMainBody)) names `Journal checks` and no app that must post it, so GitHub accepts a result of that name from any source.
+
+[^check-run]: A Check Run is a result that a GitHub App, such as GitHub Actions, posts on a commit. Besides a pass or fail conclusion, it contains a report, which GitHub shows in the pull request's Checks tab, and annotations, which GitHub shows next to the lines they name in the pull request's changed files.
+
+[^commit-status]: A commit status is a result posted on a commit: a name, a state such as success or failure, a one-line description and an optional link. Anyone with write access to the repository can post one.
+
+[^check-suite]: A check suite groups the Check Runs that one GitHub App posts on one commit. GitHub Actions creates one check suite per workflow run, and each job of the run appears in it as a Check Run.
+
+[^observed]: This is how GitHub behaved on the DOI pull request when the commit status was added ([#47](https://github.com/Open-Scholar-Nexus/oaktree-sapling/pull/47)). GitHub's documentation does not describe it.
 
 (r13)=
 
