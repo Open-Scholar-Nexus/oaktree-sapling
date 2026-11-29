@@ -56,6 +56,7 @@ project:
         - file: design/checks.md
         - file: design/myst.md
         - file: design/releases.md
+        - file: design/testing.md
 
 site:
   # doc template. pinned in src/assets.ts

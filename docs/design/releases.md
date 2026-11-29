@@ -74,14 +74,9 @@ A paper repository that is its own journal (`journal_repo: "."` in `pins.yml`)[^
 
 (r114)=
 
-## A stable release is `latest` before it is tested
+## Stable releases, `latest` and conformance
 
-A stable `vX.Y.Z` enters `releases/latest` as soon as it is released, and `latest` is what `oak upgrade` resolves when no version is given. `oak bootstrap` pins the running `oak`'s version and names the npm package's `latest` in its plan when it is newer, and npm gets a release only once conformance passed on it. Conformance runs after the release, so a journal can pick up a release that has not passed it, and a release that fails stays `latest` until someone deletes it or makes a newer one.
-
-## Conformance runs on releases
-
-(r111)=
-A conformance run goes through several real CI runs on the test paper repository, so it tests releases rather than pull requests and is not a required check. It uses a personal access token because `GITHUB_TOKEN` does not reach another repository, and events it causes start no workflows. A run where a third party timed out exits 3 and stays green, so a red run points at oak rather than at GitHub, Cloudflare or Zenodo being slow. A run on a release the test repository already pins has no upgrade to test: it exits 4, stays green and uploads nothing, so the release keeps the `conformance.json` that `npm-publish` checks before publishing a stable tag.
+A stable `vX.Y.Z` becomes `releases/latest` on GitHub as soon as it is released, and [conformance](#design-testing-conformance) runs on it after that. `oak upgrade` with no version moves a paper to `releases/latest`, so it can move a paper onto a release that has not passed conformance yet. A release that fails conformance stays `latest` until someone deletes it or releases a newer one ([#101](https://github.com/Open-Scholar-Nexus/oaktree-sapling/issues/101)). npm gets a release only once conformance passed on it. `oak bootstrap` pins the running `oak`'s version, and names the npm package's `latest` in its plan when that is newer.
 
 ## Dev releases
 
