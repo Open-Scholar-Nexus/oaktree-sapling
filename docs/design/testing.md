@@ -2,7 +2,7 @@
 
 # How oaktree-sapling is tested
 
-Most of what oak does is calls to GitHub, Zenodo and Cloudflare: it opens pull requests, deposits versions and deploys previews. Making those calls in a test is slow, needs tokens, and leaves repositories, deposits and deployments to clean up. So oak is tested in two layers. The fake layer is `npm test`, which runs on every pull request: it runs oak against fakes of the three services, offline. The fakes are written with an LLM's help[^fakes]. The real layer is a conformance run, started by `gh workflow run conformance.yml -f tag=<release>` and after each release cut from `main`: it runs `oak upgrade` in a test paper repository to move it onto a release, then runs that paper's own CI on GitHub, which deploys to Cloudflare and deposits to the Zenodo sandbox. [`RELEASING.md`](src:RELEASING.md) has the steps for cutting a dev release and starting a conformance run, and the secrets a run reads.
+Most of what oak does is calls to GitHub, Zenodo and Cloudflare: it opens pull requests, deposits versions and deploys previews. Making those calls in a test is slow, needs tokens, and leaves repositories, deposits and deployments to clean up. So oak is tested in two layers. The fake layer is `npm test`, which runs on every pull request: it runs oak against fakes of the three services, offline. The fakes are written with an LLM's help[^fakes]. The real layer is a conformance run, started by `gh workflow run conformance.yml -f tag=<release>` and after each release from `main`: it runs `oak upgrade` in a test paper repository to move it onto a release, then runs that paper's CI on GitHub, which deploys to Cloudflare and deposits to the Zenodo sandbox. [`RELEASING.md`](src:RELEASING.md) has the steps for making a dev release and starting a conformance run, and the secrets a run reads.
 
 [^fakes]: Each fake is modeled on the real service's API, but the service can change and the model can be wrong, so a fake can drift from what the service does. The fakes are used only for fast tests of oak's own logic, and a conformance run shows whether oak works with the real services.
 
@@ -20,9 +20,9 @@ The workflow files' `run:` scripts guard what a paper's CI does with its tokens,
 
 ## The real layer: conformance
 
-Some behaviour exists only on a GitHub runner: a composite action's `if:` and `hashFiles` conditions, secrets passed through a step's `env:`, and previews on pull requests from forks. `oak conformance run` ([reference](#conformance)) tests a release there, the way a journal uses it. It moves the test paper repository onto the release with `oak upgrade`, opens pull requests and pushes a tag there, and waits for the paper's own CI. Each phase checks what that CI produced, such as a page that serves, a comment or a file on the release, because a workflow can pass without producing it.
+Some behaviour exists only on a GitHub runner: a composite action's `if:` and `hashFiles` conditions, secrets passed through a step's `env:`, and previews on pull requests from forks. `oak conformance run` ([reference](#conformance)) tests a release there, the way a journal uses it. It moves the test paper repository onto the release with `oak upgrade`, opens pull requests and pushes a tag there, and waits for the paper's CI. Each phase checks what that CI produced, such as a page that serves, a comment or a file on the release, because a workflow can pass without producing it.
 
-A run needs a release to move the paper onto. To test a change before a stable release, cut a dev release, a pre-release named `vX.Y.Z-dev.N`. A version with a `-` becomes a GitHub pre-release, which `releases/latest` skips, so `oak upgrade` with no version never picks it.
+A run needs a release to move the paper onto. To test a change before a stable release, make a dev release, a pre-release named `vX.Y.Z-dev.N`. A version with a `-` becomes a GitHub pre-release, which `releases/latest` skips, so `oak upgrade` with no version never picks it.
 
 ### What a run uses
 
