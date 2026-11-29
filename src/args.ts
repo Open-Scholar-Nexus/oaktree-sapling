@@ -124,6 +124,9 @@ export const OPTIONS = {
   'deploy-preview': { 'verified-head': S, ...journal, repo: S, paper: S },
   'conformance reset': { repo: S },
   'conformance run': { repo: S, tag: S, 'fork-repo': S, 'run-id': S, record: S },
+  assemble: { builds: S, 'base-url': S },
+  'add-paper': { repo: S, id: S, edition: S, yes: B },
+  papers: { for: S, tag: S, id: S, 'id-env': B },
 } as const;
 
 export type Command = keyof typeof OPTIONS;
