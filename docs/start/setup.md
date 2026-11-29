@@ -25,7 +25,7 @@ On a personal account you are the only editor. On an organisation, the editors a
 
 and check that the account running `oak` can create repositories in the organisation and administer them, since `oak bootstrap` sets rules and environments on each one.
 
-Then pass the team with `--owner @my-journal/editors` when you create each paper repository. The team gets write access, owns the repository's workflows and settings in `CODEOWNERS`, and is the only one allowed to create the tags that publish a version. `--owner` applies to paper repositories only: the journal repository belongs to the account that created it, and editors who should change the journal's settings need access to it granted on GitHub.
+Then pass the team with `--owner @my-journal/editors` when you create each paper repository. The team gets write access, owns the repository's workflows and settings in `CODEOWNERS`, and is the only one allowed to create the tags that publish a version. `--owner` applies to paper repositories only, so the team gets no access to the journal repository from `oak`. To let editors change the journal's settings, add the team to the journal repository on GitHub, under **Settings** > **Collaborators and teams**.
 
 ## Create the journal
 
