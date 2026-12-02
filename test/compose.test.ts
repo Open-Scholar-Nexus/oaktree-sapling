@@ -9,7 +9,6 @@ import { themeZipUrl } from '../src/assets.js';
 
 const ENGINE = '.engine';
 const JOURNAL = '.journal';
-const VERSION = 'v0.3.0';
 const EDITION = 'fixture-edition';
 
 /** What loadConfig().project returns after `extends` resolves paper-base and the edition: the
@@ -20,7 +19,7 @@ const resolvedProject: ResolvedProject = {
   title: 'A Fixture Paper',
   options: {
     youtube: 'https://youtu.be/x',
-    'oaktree-sapling': { version: VERSION, edition: EDITION },
+    'oaktree-sapling': { edition: EDITION },
   },
   exports: [{ id: 'typst-pdf', format: 'typst', articles: [{ file: 'index.md', level: 0 }] }],
 };
@@ -30,7 +29,6 @@ const base = (over: Partial<ComposeInput> = {}): ComposeInput => ({
   engineRoot: ENGINE,
   journalRoot: JOURNAL,
   resolvedProject,
-  engineVersion: VERSION,
   edition: EDITION,
   baseUrl: '/fixture-sample-paper',
   ...over,
@@ -54,11 +52,10 @@ describe('compose: extends chain', () => {
 });
 
 describe('compose: the journal stamp [R66]', () => {
-  it('writes the whole oaktree-sapling object, coordinates included', () => {
+  it('writes the whole oaktree-sapling object, the edition included', () => {
     const journal = { repo: 'o/journal', commit: 'a'.repeat(40) };
     const r = compose(base({ journal }));
     expect(r.ownOverride.project!.options!['oaktree-sapling']).toEqual({
-      version: VERSION,
       edition: EDITION,
       journal,
     });
@@ -263,8 +260,16 @@ describe('compose: BASE_URL', () => {
   });
 });
 
-describe('compose: the version key read from myst.yml and after extends must agree', () => {
-  it('throws when an extended config overrides project.options.oaktree-sapling', () => {
+describe('compose: the edition read from myst.yml and after extends must agree', () => {
+  it('throws when an extended config overrides the edition', () => {
+    const skewed: ResolvedProject = {
+      ...resolvedProject,
+      options: { 'oaktree-sapling': { edition: 'other-edition' } },
+    };
+    expect(() => compose(base({ resolvedProject: skewed }))).toThrow(/mismatch/);
+  });
+
+  it('throws when an extended config names an engine version, which only pins.yml sets', () => {
     const skewed: ResolvedProject = {
       ...resolvedProject,
       options: { 'oaktree-sapling': { version: 'v9.9.9', edition: EDITION } },

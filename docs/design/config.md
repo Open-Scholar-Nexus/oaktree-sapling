@@ -21,7 +21,6 @@ project:
         family: Lovelace
   options:
     oaktree-sapling:
-      version: v0.4.0
       edition: seedling
     logo: .../_build/journal/acme/journal/brand/watermark.svg
   exports:
@@ -46,15 +45,15 @@ site:
     favicon: .../_build/journal/acme/journal/brand/favicon.svg
 ```
 
-:::{scroll-step} 23-26
-Lines 23 to 26 list oak's `paper-base.yml` and the journal's files; [Processing MyST markdown](#processing-myst) says what each one sets.
+:::{scroll-step} 24-27
+Lines 24 to 27 list oak's `paper-base.yml` and the journal's files; [Processing MyST markdown](#processing-myst) says what each one sets.
 :::
 
-:::{scroll-step} 1-10
-Lines 1 to 10 are the paper's own `myst.yml`.
+:::{scroll-step} 1-11
+Lines 1 to 11 are the paper's own `myst.yml`.
 :::
 
-:::{scroll-step} 11-22, 27-31
+:::{scroll-step} 12-23, 28-32
 oak adds the rest.
 :::
 ::::
@@ -74,7 +73,7 @@ MyST loads the files under `extends:` in parallel, so when two of them set the s
 (r62)=
 ## Paths in the brand
 
-A path in `brand/brand.yml`, such as `logo` or `favicon`, starts at the journal repository's root, and MyST resolves it against the paper. oak reads these fields from `brand/brand.yml` and writes them into `myst.oak.yml` as absolute paths under the journal repository, as on lines 11, 30 and 31. A relative path in the paper's own `myst.yml` stays as it is.
+A path in `brand/brand.yml`, such as `logo` or `favicon`, starts at the journal repository's root, and MyST resolves it against the paper. oak reads these fields from `brand/brand.yml` and writes them into `myst.oak.yml` as absolute paths under the journal repository, as on lines 12, 31 and 32. A relative path in the paper's own `myst.yml` stays as it is.
 
 (r76)=
 ## The PDF template

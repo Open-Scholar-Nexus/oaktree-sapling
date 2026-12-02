@@ -1,8 +1,8 @@
 /**
  * `oak upgrade`: renders a paper's engine-managed files at a target version from the repo's own
  * settings (`pins.yml`, `CODEOWNERS`), compares them with the files on disk, and opens a pull
- * request that sets the target in `myst.yml` and overwrites the files that differ (CODEOWNERS
- * review applies). `--files-only` leaves the version in `myst.yml` as it is. Engine-managed files
+ * request that sets the target and its commit in `pins.yml` and overwrites the files that differ
+ * (CODEOWNERS review applies). `--files-only` leaves the pin as it is. Engine-managed files
  * are never edited by hand, so every difference is reset to the template; a deliberate edit still
  * shows in the pull request. Nothing records a template version, so the differences come from
  * rendering the template again.
@@ -27,6 +27,7 @@ import { firstLine } from './messages.js';
 import { err, type Outcome } from './result.js';
 import {
   compareEngineVersions,
+  ENGINE_COMMIT,
   ENGINE_MANAGED_PATHS,
   ENGINE_VERSION,
   underPaths,
@@ -70,23 +71,31 @@ function codeownersOnDisk(repoRoot: string): Record<string, string> {
   return existsSync(co) ? codeownersColumns(readFileSync(co, 'utf8')) : {};
 }
 
-export function readAnswers(repoRoot: string): TemplateAnswers {
+/** Where a paper pinned the engine version before pins.yml held it. */
+const LEGACY_VERSION_KEY = ['project', 'options', 'oaktree-sapling', 'version'];
+
+/** The repo's settings, and `legacyPin` when `myst.yml` still names the version, which the
+ *  upgrade moves into pins.yml. */
+export function readAnswers(repoRoot: string): TemplateAnswers & { legacyPin: boolean } {
   // A missing pins.yml means no oak pin here; cmdUpgrade reports that in a sentence.
   const pinsPath = join(repoRoot, PINS_REL);
   const pins = existsSync(pinsPath) ? readDoc(pinsPath) : null;
   const engineRepo = String(pins?.get('engine_repo') ?? '');
   const journalRepo = String(pins?.get('journal_repo') ?? '.');
+  let version = String(pins?.get('engine_version') ?? '');
+  const commit = String(pins?.get('engine_commit') ?? '');
   const coPath = join(repoRoot, CODEOWNERS_REL);
   const owner = existsSync(coPath) ? ownerFromCodeowners(readFileSync(coPath, 'utf8')) : '@ghost';
   const myst = join(repoRoot, 'myst.yml');
-  let version = '';
   let edition = '';
+  let legacyPin = false;
   if (existsSync(myst)) {
     const doc = readDoc(myst);
-    version = String(doc.getIn(['project', 'options', 'oaktree-sapling', 'version']) ?? '');
     edition = String(doc.getIn(['project', 'options', 'oaktree-sapling', 'edition']) ?? '');
+    legacyPin = doc.hasIn(LEGACY_VERSION_KEY);
+    if (!version && legacyPin) version = String(doc.getIn(LEGACY_VERSION_KEY) ?? '');
   }
-  return { engineRepo, journalRepo, owner, version, edition };
+  return { engineRepo, journalRepo, owner, version, commit, edition, legacyPin };
 }
 
 /* --------------------------------------------------------------------------
@@ -186,8 +195,8 @@ export interface UpgradeDeps {
   /** The latest stable release tag of `engineRepo`, used when `--to` is absent; null when there
    *  is none. Throws when the lookup fails. */
   resolveTarget(engineRepo: string): string | null;
-  /** Gets `templates/paper/` of `engineRepo` at `tag`; returns its path. */
-  materializeTemplate(engineRepo: string, tag: string): string;
+  /** Gets `templates/paper/` of `engineRepo` at `tag`; returns its path and the tag's commit. */
+  materializeTemplate(engineRepo: string, tag: string): { root: string; commit: string };
   pr: UpgradePr;
   log(msg: string): void;
   confirm(plan: string[]): Promise<boolean>;
@@ -196,14 +205,23 @@ export interface UpgradeDeps {
 export interface UpgradeInput {
   repoRoot: string;
   to?: string; // target tag; else latest release
-  filesOnly?: boolean; // leave the version in myst.yml as it is
+  filesOnly?: boolean; // leave the pin in pins.yml as it is
 }
 
-/** Writes the target version into `myst.yml`. */
-function bumpVersion(repoRoot: string, target: string): void {
+/** Writes the target version and its commit into `pins.yml`. */
+function bumpVersion(repoRoot: string, target: string, commit: string): void {
+  const pins = join(repoRoot, PINS_REL);
+  const doc = readDoc(pins);
+  doc.set('engine_version', target);
+  doc.set('engine_commit', commit);
+  writeDoc(pins, doc);
+}
+
+/** Deletes the version an older paper kept in `myst.yml`. */
+function dropLegacyPin(repoRoot: string): void {
   const myst = join(repoRoot, 'myst.yml');
   const doc = readDoc(myst);
-  doc.setIn(['project', 'options', 'oaktree-sapling', 'version'], target);
+  doc.deleteIn(LEGACY_VERSION_KEY);
   writeDoc(myst, doc);
 }
 
@@ -247,22 +265,37 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
   if (!ENGINE_VERSION.test(target)) {
     return err(2, msg.upgrade.badTarget(target, answers.engineRepo, targetGiven));
   }
-  if (filesOnly && !ENGINE_VERSION.test(answers.version)) {
-    return err(2, msg.upgrade.badPin(answers.version));
+  if (filesOnly && (!ENGINE_VERSION.test(answers.version) || !ENGINE_COMMIT.test(answers.commit))) {
+    return err(2, msg.upgrade.badPin(answers.version, answers.commit));
   }
 
   // The newest release leaves a newer pin alone. A pin that is not an engine version runs
-  // nowhere, so it moves.
-  if (!targetGiven && (compareEngineVersions(answers.version, target) ?? 0) > 0) {
+  // nowhere, so it moves, and so does one still in myst.yml, which no build accepts.
+  if (
+    !targetGiven &&
+    !answers.legacyPin &&
+    (compareEngineVersions(answers.version, target) ?? 0) > 0
+  ) {
     deps.log(msg.upgrade.pinAhead(answers.version, target, answers.engineRepo));
     return {
       exitCode: 0,
       result: { status: 'ok', target, pin: answers.version, pr: null, pin_ahead: true },
     };
   }
-  const versionChanged = !filesOnly && answers.version !== target;
-
-  const templateAtTarget = deps.materializeTemplate(answers.engineRepo, target);
+  const { root: templateAtTarget, commit: targetCommit } = deps.materializeTemplate(
+    answers.engineRepo,
+    target,
+  );
+  // Same version, new commit: the tag moved since the pin was written, which the pull request
+  // shows.
+  const commitMoved =
+    !filesOnly &&
+    answers.version === target &&
+    answers.commit !== '' &&
+    answers.commit !== targetCommit;
+  const versionChanged =
+    !filesOnly && (answers.version !== target || answers.commit !== targetCommit);
+  const legacyChanged = !filesOnly && answers.legacyPin;
   const drift = computeDrift(repoRoot, templateAtTarget, answers);
   const extra = extraEngineManagedFiles(repoRoot, templateAtTarget);
   const filesChanged = drift.length > 0;
@@ -282,7 +315,7 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
     if (why) return err(2, why, { target, pin: pinAfter, min_engine_version: minEngine });
   }
 
-  if (!versionChanged && !filesChanged) {
+  if (!versionChanged && !filesChanged && !legacyChanged) {
     deps.log(msg.upgrade.upToDate(target, answers.engineRepo, targetGiven));
     // Report files the target no longer ships even when up to date: a retired workflow may
     // still be running.
@@ -296,7 +329,12 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
   const plan = [
     msg.upgrade.planHeader(repoRoot, target),
     msg.upgrade.planTarget(target, answers.engineRepo, targetGiven),
-    ...(versionChanged ? [msg.upgrade.planBumpVersion(answers.version, target)] : []),
+    ...(commitMoved
+      ? [msg.upgrade.planCommitMoved(target, answers.commit, targetCommit)]
+      : versionChanged
+        ? [msg.upgrade.planBumpVersion(answers.version, target)]
+        : []),
+    ...(legacyChanged ? [msg.upgrade.planDropLegacyPin] : []),
     filesChanged
       ? msg.upgrade.planResync(drift.length, target, drift.join(', '))
       : msg.upgrade.planFilesMatch(target),
@@ -314,19 +352,23 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
     };
 
   const paths: string[] = [];
-  if (versionChanged) {
-    bumpVersion(repoRoot, target);
-    paths.push('myst.yml');
-  }
   if (filesChanged) {
     resyncFiles(repoRoot, templateAtTarget, answers, drift);
     paths.push(...drift);
+  }
+  if (versionChanged) {
+    bumpVersion(repoRoot, target, targetCommit);
+    if (!paths.includes(PINS_REL)) paths.push(PINS_REL);
+  }
+  if (legacyChanged) {
+    dropLegacyPin(repoRoot);
+    paths.push('myst.yml');
   }
 
   const { url, action } = deps.pr.open(repoRoot, {
     branch: `${UPGRADE_BRANCH_PREFIX}${target}`,
     title: msg.upgrade.prTitle(target),
-    body: upgradeBody(target, versionChanged, drift, extra),
+    body: upgradeBody(target, versionChanged ? targetCommit : null, legacyChanged, drift, extra),
     paths,
   });
   const logs = {
@@ -352,12 +394,14 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
 
 function upgradeBody(
   target: string,
-  versionChanged: boolean,
+  newCommit: string | null,
+  legacyChanged: boolean,
   drift: string[],
   extra: string[],
 ): string {
   const lines = [msg.upgrade.prBodyHeader(target), ''];
-  if (versionChanged) lines.push(msg.upgrade.prBodyVersion(target));
+  if (newCommit) lines.push(msg.upgrade.prBodyVersion(target, newCommit));
+  if (legacyChanged) lines.push(msg.upgrade.prBodyLegacyPin);
   if (drift.length) {
     lines.push(msg.upgrade.prBodyFiles(target));
     for (const d of drift) lines.push(`  - \`${d}\``);

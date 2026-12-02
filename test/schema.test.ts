@@ -32,8 +32,12 @@ describe('OaktreeSaplingOptions', () => {
     expect(opt).toEqual({ version: 'v0.3.0', edition: 'e' });
   });
 
-  it('rejects a missing version', () => {
-    expect(() => OaktreeSaplingOptions.parse({ edition: 'e' })).toThrow();
+  it('takes no version, which pins.yml holds', () => {
+    expect(OaktreeSaplingOptions.parse({ edition: 'e' })).toEqual({ edition: 'e' });
+  });
+
+  it('rejects a missing edition', () => {
+    expect(() => OaktreeSaplingOptions.parse({ version: 'v1.0.0' })).toThrow();
   });
 
   it('tolerates a future engine option key (additive-only)', () => {
@@ -110,10 +114,7 @@ describe('fixtures parse against the schemas', () => {
 
   it('fixture paper options round-trip through readEngineOptions', () => {
     const paper = read('./fixture-paper/myst.yml');
-    expect(readEngineOptions(paper.project.options)).toEqual({
-      version: 'v0.3.0',
-      edition: 'fixture-edition',
-    });
+    expect(readEngineOptions(paper.project.options)).toEqual({ edition: 'fixture-edition' });
   });
 });
 

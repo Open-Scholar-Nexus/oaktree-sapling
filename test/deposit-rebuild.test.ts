@@ -131,9 +131,7 @@ describe.skipIf(!runnable)('rebuilding the PDF from a deposit', () => {
     cpSync(join(engineDir, 'test', 'fixture-journal'), journal, { recursive: true });
     commitAll(journal, 'journal');
     repoOf(paper);
-    for (const f of ['myst.yml', 'index.md', 'bib.bib']) {
-      copyFileSync(join(engineDir, 'test', 'fixture-paper', f), join(paper, f));
-    }
+    cpSync(join(engineDir, 'test', 'fixture-paper'), paper, { recursive: true });
     // An author's own stamp, which the build drops.
     const myst = parseDocument(readFileSync(join(paper, 'myst.yml'), 'utf8'));
     myst.setIn(['project', 'options', 'oaktree-sapling', 'journal'], { repo: 'o/x', commit: null });
@@ -146,7 +144,6 @@ describe.skipIf(!runnable)('rebuilding the PDF from a deposit', () => {
     build(engine, paper, journal);
     expect(readJournalStamp(paper)).toEqual({ repo: null, commit: journalHead });
     const derived = parseDocument(readFileSync(join(paper, DERIVED_CONFIG_FILE), 'utf8'));
-    expect(derived.getIn(['project', 'options', 'oaktree-sapling', 'version'])).toBe('v0.3.0');
     expect(derived.getIn(['project', 'options', 'oaktree-sapling', 'edition'])).toBe(
       'fixture-edition',
     );

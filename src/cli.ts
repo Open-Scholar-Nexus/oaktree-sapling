@@ -131,7 +131,7 @@ async function resolveJournalRoot(
 }
 
 /**
- * Whether this directory is a journal repo. Decided by the version key: a journal's
+ * Whether this directory is a journal repo. Decided by the edition key: a journal's
  * `myst.yml` is its website and has no `project.options.oaktree-sapling`, while a repo
  * that is both journal and paper has one. A `--no-site` journal has no myst.yml at all. An
  * unparseable myst.yml returns false and fails later with its own error.
@@ -141,7 +141,7 @@ function isJournalRepo(root: string): boolean {
   const mystPath = join(root, 'myst.yml');
   if (!existsSync(mystPath)) return true;
   try {
-    const v = readDoc(mystPath).getIn(['project', 'options', 'oaktree-sapling', 'version']);
+    const v = readDoc(mystPath).getIn(['project', 'options', 'oaktree-sapling', 'edition']);
     return !(typeof v === 'string' && v);
   } catch {
     return false;
@@ -1454,6 +1454,7 @@ async function cmdBootstrap(argv: string[]): Promise<number> {
   gh.assertRepoName(engineRepo, '--engine-repo');
   gh.assertGhReady();
   const { engineVersion } = pinned;
+  const engineCommit = gh.remoteTagCommit(engineRepo, engineVersion);
   const resolved = {
     ...pinned.resolved,
     // The npm package is oaktree-sapling's own, so another --engine-repo gets no notice.
@@ -1483,6 +1484,7 @@ async function cmdBootstrap(argv: string[]): Promise<number> {
         // No default: the edition must be one the journal already has.
         edition: a.edition,
         engineVersion,
+        engineCommit,
         engineRepo,
         owner: a.owner,
         authedUser: gh.authedUser(),
@@ -1507,6 +1509,7 @@ async function cmdBootstrap(argv: string[]): Promise<number> {
         // value, so the two agree. The journal can rename it.
         edition: a.edition,
         engineVersion,
+        engineCommit,
         engineRepo,
         owner: a.owner,
         authedUser: gh.authedUser(),
@@ -1669,9 +1672,10 @@ async function handoffContext(verb: HandoffVerb, argv: string[]): Promise<Handof
 }
 
 async function handoffDeps(): Promise<HandoffDeps> {
-  const { cloneEngineTag } = await import('./gh.js');
+  const { cloneEngineTag, headCommit } = await import('./gh.js');
   return {
     clone: cloneEngineTag,
+    headCommit,
     typstRuns: (bin) => {
       try {
         execFileSync(join(bin, 'typst'), ['--version'], { stdio: 'ignore' });

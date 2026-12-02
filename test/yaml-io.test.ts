@@ -9,7 +9,7 @@ import {
   parseYaml,
   setExtends,
   applyOwnOverride,
-  readEngineCoordinateRaw,
+  readEditionRaw,
   readBrandAssetOptions,
   readJournalTypstTemplate,
   readJournalStamp,
@@ -26,21 +26,28 @@ import { loadJournalPreview } from '../src/preview.js';
 const fixturePaper = fileURLToPath(new URL('./fixture-paper/myst.yml', import.meta.url));
 const fixtureJournal = fileURLToPath(new URL('./fixture-journal', import.meta.url));
 
-describe('readEngineCoordinateRaw', () => {
-  it("reads version and edition from the paper's own myst.yml, before extends", () => {
-    const c = readEngineCoordinateRaw(readDoc(fixturePaper));
-    expect(c).toEqual({ version: 'v0.3.0', edition: 'fixture-edition' });
+describe('readEditionRaw', () => {
+  it("reads the edition from the paper's own myst.yml, before extends", () => {
+    expect(readEditionRaw(readDoc(fixturePaper))).toBe('fixture-edition');
   });
 
-  it('throws clearly when the coordinate is absent, naming the file and the fix', () => {
+  it('throws clearly when the edition is absent, naming the file and the fix', () => {
     const doc = parseDocument('version: 1\nproject:\n  id: x\n');
     // A UserError, printed as a sentence without a stack.
-    expect(() => readEngineCoordinateRaw(doc, '/papers/one/myst.yml')).toThrow(
-      /\/papers\/one\/myst\.yml has no engine version/,
+    expect(() => readEditionRaw(doc, '/papers/one/myst.yml')).toThrow(
+      /\/papers\/one\/myst\.yml has no edition/,
     );
-    expect(() => readEngineCoordinateRaw(doc, '/papers/one/myst.yml')).toThrow(
+    expect(() => readEditionRaw(doc, '/papers/one/myst.yml')).toThrow(
       /project\.options\.oaktree-sapling/,
     );
+  });
+
+  it('refuses a myst.yml that still names the engine version, pointing at pins.yml', () => {
+    const doc = parseDocument(
+      'version: 1\nproject:\n  options:\n    oaktree-sapling:\n      version: v1.0.0\n      edition: e\n',
+    );
+    expect(() => readEditionRaw(doc, '/p/myst.yml')).toThrow(UserError);
+    expect(() => readEditionRaw(doc, '/p/myst.yml')).toThrow(/pins\.yml.*oak upgrade/s);
   });
 
   it('refuses an edition holding a path before it reaches the extends chain', () => {
@@ -48,9 +55,9 @@ describe('readEngineCoordinateRaw', () => {
     // would come too late to stop a path in the edition.
     for (const bad of ['../../secret/loot', './x', 'a/b']) {
       const doc = parseDocument(
-        `version: 1\nproject:\n  options:\n    oaktree-sapling:\n      version: v1\n      edition: ${bad}\n`,
+        `version: 1\nproject:\n  options:\n    oaktree-sapling:\n      edition: ${bad}\n`,
       );
-      expect(() => readEngineCoordinateRaw(doc, '/p/myst.yml'), bad).toThrow(/plain name/);
+      expect(() => readEditionRaw(doc, '/p/myst.yml'), bad).toThrow(/plain name/);
     }
   });
 });
@@ -81,11 +88,8 @@ describe("setExtends and applyOwnOverride keep the author's content", () => {
     expect(out.getIn(['site', 'template'])).toBe('https://example.org/book-theme.zip');
     // the author's `youtube` option is kept
     expect(out.getIn(['project', 'options', 'youtube'])).toBe('https://youtu.be/dQw4w9WgXcQ');
-    // and the version key the engine action reads is still there
-    expect(readEngineCoordinateRaw(out)).toEqual({
-      version: 'v0.3.0',
-      edition: 'fixture-edition',
-    });
+    // and the edition is still there
+    expect(readEditionRaw(out)).toBe('fixture-edition');
     // a comment from the original file is kept
     expect(doc.toString()).toContain('# Fixture paper');
   });
@@ -108,7 +112,7 @@ describe("setExtends and applyOwnOverride keep the author's content", () => {
     expect(out.getIn(['project', 'options', 'logo'])).toBe('/abs/journal/brand/logo-watermark.svg');
     // the author's other project options are kept
     expect(out.getIn(['project', 'options', 'youtube'])).toBe('https://youtu.be/dQw4w9WgXcQ');
-    expect(out.getIn(['project', 'options', 'oaktree-sapling', 'version'])).toBe('v0.3.0');
+    expect(out.getIn(['project', 'options', 'oaktree-sapling', 'edition'])).toBe('fixture-edition');
   });
 });
 

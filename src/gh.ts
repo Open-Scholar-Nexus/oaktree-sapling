@@ -1142,19 +1142,51 @@ export function latestEngineRelease(engineRepo: string): string | null {
   }
 }
 
-/** Shallow-clones `engineRepo` at `tag` into the empty directory `dest`, for {@link handOff} in
- *  pinned.ts. Plain git, as {@link cachedJournal}: an author may have no gh login. */
-export function cloneEngineTag(engineRepo: string, tag: string, dest: string): void {
-  const url = `https://github.com/${assertRepoName(engineRepo, 'engine_repo')}.git`;
-  run('git', ['clone', '--depth', '1', '--quiet', '--branch', tag, '--', url, dest]);
+/** Fetches only `refs/tags/<tag>` of `url` into the empty directory `dest` and checks it out.
+ *  Naming the tag's full ref keeps a branch of the same name from standing in for the release. */
+function fetchTag(url: string, tag: string, dest: string): void {
+  run('git', ['-c', 'init.defaultBranch=main', 'init', '--quiet', dest]);
+  const ref = `refs/tags/${tag}`;
+  run('git', ['-C', dest, 'fetch', '--depth', '1', '--quiet', url, `${ref}:${ref}`]);
+  run('git', ['-C', dest, 'checkout', '--quiet', ref]);
 }
 
-/** Shallow-clones `engineRepo` at `tag` and returns its `templates/paper/` path, from which
- *  `oak upgrade` renders the paper's engine-managed files. */
-export function materializeTemplate(engineRepo: string, tag: string): string {
+/** Fetches `engineRepo` at `tag` into the empty directory `dest`, for {@link handOff} in
+ *  pinned.ts. Plain git, as {@link cachedJournal}: an author may have no gh login. */
+export function cloneEngineTag(engineRepo: string, tag: string, dest: string): void {
+  fetchTag(`https://github.com/${assertRepoName(engineRepo, 'engine_repo')}.git`, tag, dest);
+}
+
+/** The commit `tag` points at in `engineRepo` (an annotated tag peeled), for pins.yml's
+ *  `engine_commit`. Throws a {@link UserError} when the tag does not exist. */
+export function remoteTagCommit(engineRepo: string, tag: string): string {
+  const url = `https://github.com/${assertRepoName(engineRepo, 'engine_repo')}.git`;
+  const ref = `refs/tags/${tag}`;
+  const shas = new Map<string, string>();
+  for (const line of run('git', ['ls-remote', '--tags', url, ref, `${ref}^{}`]).split('\n')) {
+    const [sha, name] = line.split('\t');
+    if (sha && name) shas.set(name, sha);
+  }
+  const commit = shas.get(`${ref}^{}`) ?? shas.get(ref);
+  if (!commit) throw new UserError(msg.bootstrap.noEngineTag(engineRepo, tag));
+  return commit;
+}
+
+/** The commit checked out in `dir`. */
+export function headCommit(dir: string): string {
+  return git(dir, ['rev-parse', 'HEAD']);
+}
+
+/** Fetches `engineRepo` at `tag` and returns its `templates/paper/` path, from which `oak
+ *  upgrade` renders the paper's engine-managed files, and the commit the tag points at, which
+ *  becomes the paper's `engine_commit`. */
+export function materializeTemplate(
+  engineRepo: string,
+  tag: string,
+): { root: string; commit: string } {
   const tmp = mkdtempSync(join(tmpdir(), 'oak-tmpl-'));
-  gh(['repo', 'clone', engineRepo, tmp, '--', '--depth', '1', '--branch', tag]);
-  return join(tmp, 'templates', 'paper');
+  cloneEngineTag(engineRepo, tag, tmp);
+  return { root: join(tmp, 'templates', 'paper'), commit: headCommit(tmp) };
 }
 
 /** The upgrade pull request: branch, commit as the bot, push, then open one or update the
@@ -1280,6 +1312,9 @@ function openOneFilePr(
   const headSha = gh(['api', `repos/${repo}/git/ref/heads/${branch}`, '--jq', '.object.sha']);
   return { number, headSha };
 }
+
+/** The paper's engine pin, read and edited by {@link realConformanceGh}. */
+const PAPER_PINS_FILE = '.github/actions/engine/pins.yml';
 
 /** The real GitHub calls for `oak conformance`, run with the test repo's token (gh reads
  *  GH_TOKEN). Deleting something already gone is fine. */
@@ -1430,15 +1465,10 @@ export const realConformanceGh: ConformanceGh = {
     return committedYamlValue(repo, 'myst.yml', ['project', 'doi']);
   },
   committedEngineVersion(repo) {
-    return committedYamlValue(repo, 'myst.yml', [
-      'project',
-      'options',
-      'oaktree-sapling',
-      'version',
-    ]);
+    return committedYamlValue(repo, PAPER_PINS_FILE, ['engine_version']);
   },
   committedJournalRepo(repo) {
-    return committedYamlValue(repo, '.github/actions/engine/pins.yml', ['journal_repo']);
+    return committedYamlValue(repo, PAPER_PINS_FILE, ['journal_repo']);
   },
   commitComments(repo, sha) {
     const out = gh(['api', `repos/${repo}/commits/${sha}/comments`, '--jq', '[.[].body]']);
@@ -1514,22 +1544,22 @@ export const realConformanceGh: ConformanceGh = {
     const meta = JSON.parse(
       ghAs(forkToken, [
         'api',
-        `repos/${forkRepo}/contents/myst.yml?ref=${branch}`,
+        `repos/${forkRepo}/contents/${PAPER_PINS_FILE}?ref=${branch}`,
         '--jq',
         '{content: .content, sha: .sha}',
       ]),
     ) as { content: string; sha: string };
     const doc = parseYaml(
       Buffer.from(meta.content, 'base64').toString('utf8'),
-      `${forkRepo}:myst.yml@${branch}`,
+      `${forkRepo}:${PAPER_PINS_FILE}@${branch}`,
     );
-    doc.setIn(['project', 'options', 'oaktree-sapling', 'version'], tag);
+    doc.set('engine_version', tag);
     const updated = Buffer.from(String(doc), 'utf8').toString('base64');
     ghAs(forkToken, [
       'api',
       '-X',
       'PUT',
-      `repos/${forkRepo}/contents/myst.yml`,
+      `repos/${forkRepo}/contents/${PAPER_PINS_FILE}`,
       '-f',
       `message=${msg.conformance.forkPreviewCommit(marker, tag)}`,
       '-f',

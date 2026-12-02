@@ -40,6 +40,10 @@ export function repoFromGithubUrl(url: string): string | null {
  *  in `test/workflow-guards.test.ts`. */
 export const ENGINE_VERSION = /^v([0-9]+)\.([0-9]+)\.([0-9]+)(?:-dev\.([0-9]+))?$/;
 
+/** The commit an {@link ENGINE_VERSION} tags, as pins.yml's `engine_commit` stores it: a full
+ *  lowercase SHA-1, as the engine action checks it. */
+export const ENGINE_COMMIT = /^[0-9a-f]{40}$/;
+
 /** An {@link ENGINE_VERSION} without `-dev.N`: what `releases/latest` and npm carry. */
 export function isStableEngineVersion(tag: string): boolean {
   return ENGINE_VERSION.test(tag) && !tag.includes('-');
@@ -151,9 +155,10 @@ export type JournalStamp = z.infer<typeof JournalStamp>;
  */
 export const OaktreeSaplingOptions = z
   .object({
-    /** An {@link ENGINE_VERSION}, at or above pins.yml's `min_engine_version`. The engine
-     *  action's `ref` step refuses anything else [R41]. */
-    version: z.string().regex(ENGINE_VERSION, msg.schema.engineVersion),
+    /** Refused: the engine version lives in pins.yml (`engine_version`). An author's
+     *  `myst.yml` setting it is refused before the merge, and a merged config that sets it by
+     *  `compose`. Kept here so the refusal names the key. */
+    version: z.string().regex(ENGINE_VERSION, msg.schema.engineVersion).optional(),
     /** Selects `editions/<edition>.yml`. */
     edition: EDITION_ID,
     /** Written by oak into `myst.oak.yml` only ({@link JournalStamp}). */

@@ -32,6 +32,11 @@ cpSync(join(engineDir, 'test', 'fixture-paper'), fixturePaper, {
   filter: (src) => !src.endsWith('myst.oak.yml'),
 });
 const fixtureJournal = join(engineDir, 'test', 'fixture-journal');
+
+/** Copies the fixture paper's `.github/actions/engine/pins.yml`, its engine pin, into `dir`. */
+function copyPins(dir: string): void {
+  cpSync(join(fixturePaper, '.github'), join(dir, '.github'), { recursive: true });
+}
 const repo = 'open-scholar-nexus/fixture-sample-paper';
 
 /** Runs `oak validate --json`, capturing stdout and stderr separately. */
@@ -88,6 +93,7 @@ describe.skipIf(bundleState() === 'absent')(
     function failingPaper(): string {
       const tmp = mkdtempSync(join(tmpdir(), 'oak-val-'));
       copyFileSync(join(fixturePaper, 'bib.bib'), join(tmp, 'bib.bib'));
+      copyPins(tmp);
       // index.md without the abstract part
       writeFileSync(
         join(tmp, 'index.md'),
@@ -280,6 +286,7 @@ describe.skipIf(bundleState() === 'absent')(
       const dir = mkdtempSync(join(tmpdir(), 'oak-val-colo-'));
       for (const f of ['bib.bib', 'index.md', 'myst.yml'])
         copyFileSync(join(fixturePaper, f), join(dir, f));
+      copyPins(dir);
       cpSync(fixtureJournal, dir, { recursive: true });
       const report = join(dir, 'report.json');
       const r = spawnSync(
@@ -360,6 +367,7 @@ describe.skipIf(bundleState() === 'absent')("oak validate, the journal's check f
     const dir = join(mkdtempSync(join(tmpdir(), 'oak-val-checkfiles-')), 'paper');
     mkdirSync(dir);
     for (const f of ['bib.bib', 'myst.yml']) copyFileSync(join(fixturePaper, f), join(dir, f));
+    copyPins(dir);
     writeFileSync(join(dir, 'index.md'), failingIndex);
     return dir;
   }

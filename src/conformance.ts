@@ -88,7 +88,7 @@ export interface ConformanceGh {
   /** `project.doi` from the test repo's `myst.yml` on the default branch, or null. The
    *  deposit test needs a sandbox DOI there. */
   committedDoi(repo: string): string | null;
-  /** The oak version pinned in the test repo's `myst.yml`, or null. */
+  /** The oak version pinned in the test repo's `pins.yml`, or null. */
   committedEngineVersion(repo: string): string | null;
   /** `journal_repo` from the test repo's `pins.yml`, or null. */
   committedJournalRepo(repo: string): string | null;
@@ -108,7 +108,8 @@ export interface ConformanceGh {
    *  Returns their names. */
   sweepForkBranches(forkRepo: string, forkToken: string, prefix: string): string[];
   /** Opens a pull request from the fork: branches off the test repo's `main` on the fork
-   *  (fork token) and pins the oak version to `tag`, so the build really uses the release, then
+   *  (fork token) and sets `engine_version` in pins.yml to `tag`, which main already pins, so the
+   *  pull request has a commit, then
    *  opens the pull request on the test repo (main token). Returns its number and the
    *  fork branch's head commit. */
   openForkPr(

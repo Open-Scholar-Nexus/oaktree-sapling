@@ -114,27 +114,24 @@ export function writeDerivedDoc(path: string, doc: Document): void {
   writeFileSync(path, doc.toString());
 }
 
-/** Reads the version and edition from the author's myst.yml before any merge, as the engine
- *  action does, so it works before the journal is resolved. A missing value is the
- *  author's to fix, so it throws a {@link UserError} naming the file. */
-export function readEngineCoordinateRaw(
-  doc: Document,
-  mystPath = 'myst.yml',
-): { version: string; edition: string } {
-  const version = doc.getIn(['project', 'options', 'oaktree-sapling', 'version']);
-  const edition = doc.getIn(['project', 'options', 'oaktree-sapling', 'edition']);
-  if (typeof version !== 'string' || !version) {
-    throw new UserError(msg.build.missingEngineCoordinate('version', mystPath));
+/** Reads the edition from the author's myst.yml before any merge, so it works before the
+ *  journal is resolved. A missing value is the author's to fix, so it throws a
+ *  {@link UserError} naming the file, as it does for an engine version, which lives in
+ *  pins.yml. */
+export function readEditionRaw(doc: Document, mystPath = 'myst.yml'): string {
+  if (doc.hasIn(['project', 'options', 'oaktree-sapling', 'version'])) {
+    throw new UserError(msg.build.versionInMyst(mystPath));
   }
+  const edition = doc.getIn(['project', 'options', 'oaktree-sapling', 'edition']);
   if (typeof edition !== 'string' || !edition) {
-    throw new UserError(msg.build.missingEngineCoordinate('edition', mystPath));
+    throw new UserError(msg.build.missingEdition(mystPath));
   }
   // Checked here too: this value picks a file in `extendsChainFor` before anything validates the
   // merged config.
   if (!EDITION_ID.safeParse(edition).success) {
     throw new UserError(msg.build.badEdition(edition, mystPath));
   }
-  return { version, edition };
+  return edition;
 }
 
 /** Reads the asset fields from `<journalRoot>/brand/brand.yml` itself, not the merged config,

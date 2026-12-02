@@ -9,7 +9,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import {
   mkdtempSync,
-  copyFileSync,
+  cpSync,
   existsSync,
   readdirSync,
   mkdirSync,
@@ -36,9 +36,7 @@ describe.skipIf(!runnable)('fixture build through the bundled CLI', () => {
   beforeAll(assertBundleNotStale);
   it("renders a real PDF with the articles and oak's template", () => {
     const tmp = mkdtempSync(join(tmpdir(), 'oak-int-'));
-    for (const f of ['myst.yml', 'index.md', 'bib.bib']) {
-      copyFileSync(join(engineDir, 'test', 'fixture-paper', f), join(tmp, f));
-    }
+    cpSync(join(engineDir, 'test', 'fixture-paper'), tmp, { recursive: true });
 
     const authorBefore = readFileSync(join(tmp, 'myst.yml')); // the bytes before the build
 
@@ -83,9 +81,7 @@ describe.skipIf(!runnable)('what oak build leaves for Stage 2', () => {
     const repo = mkdtempSync(join(tmpdir(), 'oak-int-repo-'));
     const paper = join(repo, 'papers', 'one');
     mkdirSync(paper, { recursive: true });
-    for (const f of ['myst.yml', 'index.md', 'bib.bib']) {
-      copyFileSync(join(engineDir, 'test', 'fixture-paper', f), join(paper, f));
-    }
+    cpSync(join(engineDir, 'test', 'fixture-paper'), paper, { recursive: true });
     const myst = join(paper, 'myst.yml');
     const doc = parseDocument(readFileSync(myst, 'utf8'));
     doc.setIn(['project', 'id'], ENGINE_ID_SENTINEL);
