@@ -87,7 +87,7 @@ A release is a draft until [conformance](#design-testing-conformance) passes on 
 
 Conformance publishes with `make_latest` set to `legacy`, so a release published after a newer one, such as a patch to an older version, does not become `latest`. It decides from the `conformance.json` attached to the release, not from its own run, so re-running a run whose publish step failed publishes the release.
 
-Publishing is not limited to conformance: anyone with write access can publish a draft by hand. So `npm-publish` and `oak upgrade` with no version check for themselves: each refuses a release whose `conformance.json` does not say `ok` ([code](src:src/gh.ts@latestEngineRelease)). On an immutable release, that file cannot change after publishing. `oak bootstrap` pins the running `oak`'s version, and names the npm package's `latest` in its plan when that is newer.
+Anyone with write access can also publish a draft by hand, so `npm-publish` and `oak upgrade` with no version check for themselves: each refuses a release whose `conformance.json` does not say `ok` ([code](src:src/gh.ts@latestEngineRelease)). On an immutable release, that file cannot change after publishing. `oak bootstrap` pins the running `oak`'s version, and names the npm package's `latest` in its plan when that is newer.
 
 ## Dev releases
 
@@ -99,13 +99,13 @@ The release script refuses a tag that already exists, pre-releases included, bec
 
 The npm package is a second way to get oak, and papers do not use it: their CI runs oak from a checkout, as above.
 
-`npm-publish.yml` publishes a published stable release with npm trusted publishing, once its `conformance.json` says `ok`, and sets the package version to the tag. It runs on the tag, so the package's provenance names the tag. It refuses a dev tag: npm versions stay published for good once the 72 hour unpublish window closes, and a dev tag is deleted when pruned.
+`npm-publish.yml` adds a published stable release to npm with trusted publishing, once its `conformance.json` says `ok`, and sets the package version to the tag. It runs on the tag, so the package's provenance names the tag. It refuses a dev tag: npm versions stay published for good once the 72 hour unpublish window closes, and a dev tag is deleted when pruned.
 
 The package contains the `dist/cli.cjs` committed at the tag: the workflow packs the tag's checkout with `--ignore-scripts`, which skips `prepack`. A paper's CI, a local hand-off and an npm install then run the same file, the one the release's attestation covers.
 
 `repository` in `package.json` has to name the repository whose Actions run publishes, because provenance checks it. The workflow sets it to the repository it runs in.
 
-`files` in `package.json` is an allowlist. It carries what the CLI reads at runtime, plus all of `ci/` and `plugins/`: papers run `ci/` from the checkout and the journal website loads `plugins/` from a raw URL pinned to a commit, but they are small, and shipping them keeps the tarball a subset of the checkout. Outside a release, `prepack` runs the typecheck and the bundle: `dist/` is gitignored, and `npm pack` leaves out a missing file without an error, so a local `npm pack` needs a hook that builds it, which `prepublishOnly` would not be.
+`files` in `package.json` is an allowlist. It carries what the CLI reads at runtime, plus all of `ci/` and `plugins/`: papers run `ci/` from the checkout and the journal website loads `plugins/` from a raw URL pinned to a commit, but they are small, and shipping them keeps the tarball a subset of the checkout. Outside a release, `prepack` runs the typecheck and the bundle: `dist/` is gitignored, and `npm pack` leaves out a missing file without an error, so a local `npm pack` needs a hook that builds it, and `prepublishOnly` does not run on `npm pack`.
 
 `oak bootstrap` and `upgrade` run from the package. `validate`, `build` and `start` run the version the paper pins, from a clone of its tag when the package is another version ([](#design-paper-ci-local-ref)), and so does `bootstrap --engine-version` naming another version. `oak release` and its subcommands, such as `oak release deposit`, always run from a clone of the pinned tag, and the workflow commands from a checkout of it, which carries two things the tarball leaves out:
 

@@ -49,7 +49,7 @@ The release script starts it after every cut: from `main`, or from `staging` for
 
 It reads two secrets from the `conformance` environment: `CONFORMANCE_PAT`, a fine-grained token for the test repository, and `CONFORMANCE_FORK_PAT`, for the account that owns the fork named by the `CONFORMANCE_FORK_REPO` variable. The fork preview is one of the paths a release must pass, so a run without the fork fails. The environment admits only `main` and `staging`, with no required reviewer. The test repository keeps its own Cloudflare and Zenodo (sandbox only) secrets.
 
-To test a change to conformance before merging it, push its branch to `staging` and cut a dev release from `staging`; the release script then starts conformance on `staging`.
+To test a change to conformance before merging it, push its branch to `staging` and cut a dev release from `staging`.
 
 ```bash
 git push -f origin my-branch:staging
@@ -71,11 +71,11 @@ gh workflow run conformance.yml --ref main -f tag=v1.0.0
 
 A release that never passes stays a draft. Delete it with `gh release delete vX.Y.Z --cleanup-tag --yes` when it is no longer needed.
 
-As a last resort, a maintainer can publish a draft by hand with `gh release edit vX.Y.Z --draft=false`. Neither `npm-publish` nor `oak upgrade` with no version will use it until its `conformance.json` says `ok`.
+As a last resort, a maintainer can publish a draft by hand with `gh release edit vX.Y.Z --draft=false`; the check above still applies.
 
 ## The npm package
 
-The package is a second way to get oak; papers run oak from a checkout of the tag. `npm-publish.yml` publishes a published stable release whose `conformance.json` says `ok`, and refuses anything else. Run it on the release's tag, which the `npm` environment admits: `gh workflow run npm-publish.yml --ref v1.0.0`, or Actions > npm-publish > Run workflow, with "Use workflow from" set to the tag.
+The package is a second way to get oak; papers run oak from a checkout of the tag. `npm-publish.yml` adds a published stable release to npm when its `conformance.json` says `ok`, and refuses anything else. Run it on the release's tag, which the `npm` environment admits: `gh workflow run npm-publish.yml --ref v1.0.0`, or Actions > npm-publish > Run workflow, with "Use workflow from" set to the tag.
 
 It publishes to the `latest` dist-tag, with npm trusted publishing and provenance. Dev releases stay on GitHub. The package version is the tag without the `v`. It packs the checkout of the tag with `--ignore-scripts`, so the package contains the `dist/cli.cjs` committed at the tag, the file the release's attestation covers.
 

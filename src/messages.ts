@@ -744,9 +744,8 @@ export const build = {
 
   /** An author's `myst.yml` still names the engine version, which lives in pins.yml. */
   versionInMyst: (mystPath: string): string =>
-    `oak: ${mystPath} sets project.options.oaktree-sapling.version, and the engine version now ` +
-    `lives in .github/actions/engine/pins.yml with its commit. Run oak upgrade, which moves it, ` +
-    `or delete the \`version:\` line and set engine_version and engine_commit in pins.yml.`,
+    `oak: ${mystPath} sets project.options.oaktree-sapling.version; the engine version belongs ` +
+    `in .github/actions/engine/pins.yml. Run oak upgrade to move it.`,
 
   badEdition: (got: string, mystPath: string): string =>
     `project.options.oaktree-sapling.edition is ${JSON.stringify(got.slice(0, 40))} in ${mystPath}. ` +
@@ -910,7 +909,7 @@ export const pinned = {
   commitMismatch: (verb: HandoffVerb, pin: PinnedEngine, head: string, dir: string): string =>
     `oak ${verb}: ${pin.engineRepo} ${pin.version} is commit ${head.slice(0, 12)} in ${dir}, and ` +
     `pins.yml pins ${String(pin.commit).slice(0, 12)}: the tag moved after the pin was written, ` +
-    `or the cached copy is out of date. Delete ${dir} and run again. If it still differs, tell ` +
+    `or the cached copy is out of date. Delete ${dir} and run again; if it still differs, tell ` +
     `the journal's editors.`,
 
   belowDepositMin: (verb: HandoffVerb, got: string, min: string): string =>

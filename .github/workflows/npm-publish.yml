@@ -1,9 +1,7 @@
 name: npm-publish
 
 # Publishes a stable release to npm with trusted publishing (no token), once conformance passed on
-# it and published it. Run it on the release's tag: Actions > npm-publish > Run workflow, with
-# "Use workflow from" set to the tag, or `gh workflow run npm-publish.yml --ref vX.Y.Z`. The
-# package ships the build committed at the tag. See RELEASING.md.
+# it and published it. Run it on the release's tag (RELEASING.md).
 
 on:
   workflow_dispatch:

@@ -140,13 +140,13 @@ The artifact's files are untrusted in the same way its values are. A paper previ
 
 ### Which engine code runs
 
-The composite action [checks the engine out](src:templates/paper/.github/actions/engine/action.yml#L68-L72) from three settings in `pins.yml`, which is gated (see [Who can change what](#design-paper-ci-codeowners)):
+The composite action [checks the engine out](src:templates/paper/.github/actions/engine/action.yml#L68-L72) from these settings in `pins.yml`, which is gated (see [Who can change what](#design-paper-ci-codeowners)):
 
 - `engine_repo`, the engine repository.
 - `engine_version`, the release tag.
 - `engine_commit`, the commit that tag pointed at when the pin was written. `oak bootstrap` and `oak upgrade` write it with the version.
 
-An author can still try another engine in a pull request, whose checks run with the pull request's own `pins.yml`, but it reaches `main` only with an editor's review.
+A pull request's checks run with its own `pins.yml`, so an author can try another engine there.
 
 (r196)=
 

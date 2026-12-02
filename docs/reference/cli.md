@@ -217,7 +217,7 @@ It fails when the pull request's head is another commit (or when gh cannot post 
 : Moves the test repository to the release with `oak upgrade`, then checks each path its CI takes: the build and GitHub Pages, the Journal checks passing and failing, a preview from a branch, the Zenodo deposit and a preview from the fork. It exits 0 when all pass, 1 when one fails, 3 when GitHub, Cloudflare or Zenodo did not finish in time, and 4 when the test repository already uses the release, so nothing was tested.
 
 `--fork-repo <owner/name>`
-: The fork to open the fork pull request from, else `CONFORMANCE_FORK_REPO`. `CONFORMANCE_FORK_PAT` holds a token for the fork's owner. A run refuses to start without both, since the fork preview is one of the paths a release must pass.
+: The fork to open the fork pull request from, else `CONFORMANCE_FORK_REPO`. `CONFORMANCE_FORK_PAT` holds a token for the fork's owner. A run refuses to start without both.
 
 `--record <path>`
 : Writes the result as JSON to `<path>`. The workflow attaches it to the draft release as `conformance.json`.

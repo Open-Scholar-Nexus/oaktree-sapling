@@ -48,7 +48,7 @@ Wherever post-checks posts the Journal checks result, the run waits for both the
 
 ### When it runs
 
-A run starts after each successful `cut-engine-release` run from `main`, and by hand from Actions with a tag.
+The release script starts a run after every cut it makes, and a run can be started by hand from Actions with a tag.
 
 (r111)=
 A conformance run goes through several real CI runs on the test paper repository, so it tests releases rather than pull requests and is not a required check. It uses a personal access token because `GITHUB_TOKEN` does not reach another repository, and events caused with `GITHUB_TOKEN` start no workflows. A run where a third party timed out exits 3 and stays green, so a red run points at oak rather than at GitHub, Cloudflare or Zenodo being slow. A run on a release the test repository already pins has no upgrade to test: it exits 4, stays green and attaches nothing, so the release keeps the `conformance.json` it has. To test a draft again after a failure outside oak, revert the test paper's upgrade pull request first ([how](src:RELEASING.md)).

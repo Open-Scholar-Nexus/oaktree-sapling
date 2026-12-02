@@ -140,7 +140,7 @@ export async function materializeDerived(
   const doc = readDoc(authorPath);
 
   // The edition, read before the merge. The version is checked as the engine action checks it,
-  // also when OAK_USE_RUNNING skips `handOff`.
+  // also when OAK_USE_RUNNING skips `handOff` in pinned.ts.
   const edition = readEditionRaw(doc, authorPath);
   readEngineVersion(paperRoot);
 

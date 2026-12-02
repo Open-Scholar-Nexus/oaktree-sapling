@@ -114,10 +114,8 @@ export function writeDerivedDoc(path: string, doc: Document): void {
   writeFileSync(path, doc.toString());
 }
 
-/** Reads the edition from the author's myst.yml before any merge, so it works before the
- *  journal is resolved. A missing value is the author's to fix, so it throws a
- *  {@link UserError} naming the file, as it does for an engine version, which lives in
- *  pins.yml. */
+/** Reads the edition from the author's myst.yml before any merge. Throws a {@link UserError}
+ *  naming the file when the edition is missing or the file sets an engine version. */
 export function readEditionRaw(doc: Document, mystPath = 'myst.yml'): string {
   if (doc.hasIn(['project', 'options', 'oaktree-sapling', 'version'])) {
     throw new UserError(msg.build.versionInMyst(mystPath));
