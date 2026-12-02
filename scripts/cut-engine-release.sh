@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Cuts a release: builds oak and typst, tests them, commits both to a new commit off HEAD,
-# tags it and creates the GitHub release. Branches never move. Runs locally or from the
-# cut-engine-release workflow [R57].
+# tags it, creates the GitHub release as a draft and starts conformance on it, which publishes
+# it if it passes. Branches never move. Runs locally or from the cut-engine-release workflow
+# [R57].
 #
 #   scripts/cut-engine-release.sh v0.3.0-dev.4   # pre-release
 #   scripts/cut-engine-release.sh v1.2.0
@@ -32,14 +33,21 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
 fi
 src_sha="$(git rev-parse HEAD)"
 
-# The tests render with the typst binary that ships in the release [R34] [R66].
+# The tests render with the typst binary that ships in the release [R34] [R66]. The archive must
+# match typst.sha256, the digest typst's release lists for it.
 typst_version="$(tr -d '[:space:]' < typst.version)"
+typst_sha256="$(tr -d '[:space:]' < typst.sha256)"
 typst_asset="typst-x86_64-unknown-linux-musl"
 echo "fetching typst ${typst_version} (${typst_asset})"
 mkdir -p bin
 tmp_typst="$(mktemp -d)"
-curl -fsSL "https://github.com/typst/typst/releases/download/v${typst_version}/${typst_asset}.tar.xz" \
-  | tar -xJ -C "$tmp_typst"
+curl -fsSL -o "$tmp_typst/typst.tar.xz" \
+  "https://github.com/typst/typst/releases/download/v${typst_version}/${typst_asset}.tar.xz"
+if ! echo "${typst_sha256}  $tmp_typst/typst.tar.xz" | sha256sum -c --quiet; then
+  echo "::error::typst ${typst_version} does not match typst.sha256; update both together" >&2
+  exit 1
+fi
+tar -xJf "$tmp_typst/typst.tar.xz" -C "$tmp_typst"
 install -m 0755 "$tmp_typst/${typst_asset}/typst" bin/typst
 rm -rf "$tmp_typst"
 export PATH="$PWD/bin:$PATH"
@@ -69,9 +77,11 @@ git reset -q
 git tag -a "$version" -m "$version" "$leaf"
 git push origin "refs/tags/$version"
 
+# A draft until conformance passes: a published release refuses new files once immutable, and
+# conformance attaches its result before publishing.
 prerelease=()
 [[ "$version" == *-* ]] && prerelease=(--prerelease)
-if ! gh release create "$version" "${prerelease[@]}" \
+if ! gh release create "$version" "${prerelease[@]}" --draft --verify-tag \
   --title "$version" \
   --notes "The build (\`dist/cli.cjs\`, \`bin/typst\`) is committed at this tag."; then
   echo "release creation failed; removing the tag so $version can be cut again" >&2
@@ -80,4 +90,14 @@ if ! gh release create "$version" "${prerelease[@]}" \
   exit 1
 fi
 
-echo "cut $version at ${leaf} (source ${src_sha})"
+echo "cut $version at ${leaf} (source ${src_sha}), as a draft"
+
+# Conformance runs from main, or from staging for a cut from staging (RELEASING.md).
+source_branch="${GITHUB_REF_NAME:-$(git rev-parse --abbrev-ref HEAD)}"
+conformance_ref=main
+[ "$source_branch" = staging ] && conformance_ref=staging
+if gh workflow run conformance.yml --ref "$conformance_ref" -f tag="$version"; then
+  echo "started conformance on $version from $conformance_ref; it publishes the release if it passes"
+else
+  echo "::warning::could not start conformance; run: gh workflow run conformance.yml --ref $conformance_ref -f tag=$version" >&2
+fi

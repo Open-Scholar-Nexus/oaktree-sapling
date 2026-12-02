@@ -1129,17 +1129,32 @@ export function cachedJournal(
 }
 
 /** The newest stable release tag of `engineRepo` (`releases/latest` skips drafts and
- *  pre-releases), or null when GitHub answers 404. Any other failure throws. */
+ *  pre-releases), or null when GitHub answers 404. Throws when the release's `conformance.json`
+ *  does not say `ok`: conformance publishes a release only then, and one published by hand is
+ *  never a default target. Any other failure throws too. */
 export function latestEngineRelease(engineRepo: string): string | null {
+  let tag: string;
   try {
-    const tag = gh(['api', `repos/${engineRepo}/releases/latest`, '--jq', '.tag_name'], {
+    tag = gh(['api', `repos/${engineRepo}/releases/latest`, '--jq', '.tag_name'], {
       quiet: true,
     });
-    return tag || null;
   } catch (e) {
     if (/HTTP 404/.test((e as { stderr?: string }).stderr ?? '')) return null;
     throw e;
   }
+  if (!tag) return null;
+  let status = 'missing';
+  try {
+    const record = gh(
+      ['release', 'download', tag, '-R', engineRepo, '-p', 'conformance.json', '-O', '-'],
+      { quiet: true },
+    );
+    status = String((JSON.parse(record) as { status?: unknown }).status ?? 'missing');
+  } catch {
+    // No conformance.json, or not JSON: not a release that passed.
+  }
+  if (status !== 'ok') throw new UserError(msg.upgrade.latestNotPassed(engineRepo, tag, status));
+  return tag;
 }
 
 /** Fetches only `refs/tags/<tag>` of `url` into the empty directory `dest` and checks it out.

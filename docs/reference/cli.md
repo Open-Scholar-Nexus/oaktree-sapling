@@ -177,7 +177,7 @@ It fills in the release's `.github/` folder and `CODEOWNERS` with the repository
 The pull request goes through the Journal checks and an editor's review like any other. When nothing differs, it opens none. Running it again for the same release updates the open pull request. How to use it: [Keeping versions current](../guide/pins.md).
 
 `--to <tag>`
-: The release to move to. Defaults to the newest stable release.
+: The release to move to. Defaults to the newest stable release, once conformance passed on it.
 
 `--files-only`
 : Replaces the files and leaves the version and commit in `pins.yml`.
@@ -211,16 +211,16 @@ It fails when the pull request's head is another commit (or when gh cannot post 
 (conformance)=
 ### conformance
 
-`oak conformance` tests a release of `oak` on GitHub, with a paper repository kept for testing. The engine's **Conformance** workflow runs it after each release. [RELEASING.md](src:RELEASING.md) covers the workflow, and [How oaktree-sapling is tested](#design-testing-conformance) what a run checks.
+`oak conformance` tests a release of `oak` on GitHub, with a paper repository kept for testing. The engine's **Conformance** workflow runs it on each release, and publishes the release when it passes. [RELEASING.md](src:RELEASING.md) covers the workflow, and [How oaktree-sapling is tested](#design-testing-conformance) what a run checks.
 
 `oak conformance run --repo <owner/name> --tag <vX.Y.Z>`
-: Moves the test repository to the release with `oak upgrade`, then checks each path its CI takes: the build and GitHub Pages, the Journal checks passing and failing, a preview from a branch, the Zenodo deposit and, with a fork, a preview from the fork. It exits 0 when all pass, 1 when one fails, 3 when GitHub, Cloudflare or Zenodo did not finish in time, and 4 when the test repository already uses the release, so nothing was tested.
+: Moves the test repository to the release with `oak upgrade`, then checks each path its CI takes: the build and GitHub Pages, the Journal checks passing and failing, a preview from a branch, the Zenodo deposit and a preview from the fork. It exits 0 when all pass, 1 when one fails, 3 when GitHub, Cloudflare or Zenodo did not finish in time, and 4 when the test repository already uses the release, so nothing was tested.
 
 `--fork-repo <owner/name>`
-: The fork to open the fork pull request from, else `CONFORMANCE_FORK_REPO`. The fork preview runs only when `CONFORMANCE_FORK_PAT` holds a token for the fork's owner.
+: The fork to open the fork pull request from, else `CONFORMANCE_FORK_REPO`. `CONFORMANCE_FORK_PAT` holds a token for the fork's owner. A run refuses to start without both, since the fork preview is one of the paths a release must pass.
 
 `--record <path>`
-: Writes the result as JSON to `<path>`. The workflow uploads it to the release as `conformance.json`.
+: Writes the result as JSON to `<path>`. The workflow attaches it to the draft release as `conformance.json`.
 
 `oak conformance reset --repo <owner/name>`
 : Removes the branches, pull requests and tags earlier runs left in the test repository. Running it twice does no harm.

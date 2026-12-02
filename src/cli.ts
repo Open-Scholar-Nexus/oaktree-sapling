@@ -1587,16 +1587,20 @@ async function cmdConformance(argv: string[]): Promise<number> {
     }
     const upgrade = await import('./upgrade.js');
     gh.assertRepoName(repo, '--repo');
-    // The fork preview runs only when the fork repo and its token are both set.
+    // The fork preview is one of the paths a release must pass, so both are required.
     const forkFlag = a['fork-repo'];
     const forkRepo = forkFlag ?? process.env.CONFORMANCE_FORK_REPO;
-    if (forkRepo) gh.assertRepoName(forkRepo, forkFlag ? '--fork-repo' : 'CONFORMANCE_FORK_REPO');
     const forkToken = process.env.CONFORMANCE_FORK_PAT;
+    if (!forkRepo || !forkToken) {
+      process.stderr.write(msg.workflow.conformanceNoFork + '\n');
+      return 2;
+    }
+    gh.assertRepoName(forkRepo, forkFlag ? '--fork-repo' : 'CONFORMANCE_FORK_REPO');
     const out = await conformance.cmdConformanceRun(
       { repo, tag, runId: a['run-id'] },
       {
         ...deps,
-        fork: forkRepo && forkToken ? { repo: forkRepo, token: forkToken } : null,
+        fork: { repo: forkRepo, token: forkToken },
         sleep: (ms) => new Promise<void>((r) => setTimeout(r, ms)),
         probe: async (url) => {
           try {

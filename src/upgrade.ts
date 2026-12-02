@@ -23,7 +23,7 @@ import {
   type TemplateAnswers,
 } from './bootstrap.js';
 import * as msg from './messages.js';
-import { firstLine } from './messages.js';
+import { firstLine, UserError } from './messages.js';
 import { err, type Outcome } from './result.js';
 import {
   compareEngineVersions,
@@ -255,6 +255,7 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
     try {
       latest = deps.resolveTarget(answers.engineRepo);
     } catch (e) {
+      if (e instanceof UserError) return err(2, `oak upgrade: ${e.message}`);
       return err(2, msg.upgrade.releaseLookupFailed(answers.engineRepo, firstLine(e)));
     }
     if (latest === null) return err(2, msg.upgrade.noStableRelease(answers.engineRepo));

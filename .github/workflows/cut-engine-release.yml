@@ -1,7 +1,7 @@
 name: cut-engine-release
 
-# Builds oak, commits the build to a new tag (never to a branch) and creates the GitHub release.
-# See RELEASING.md.
+# Builds oak, commits the build to a new tag (never to a branch), creates the GitHub release as a
+# draft, starts conformance on it and attests the build. See RELEASING.md.
 
 on:
   workflow_dispatch:
@@ -15,6 +15,10 @@ on:
 
 permissions:
   contents: write
+  actions: write # start conformance
+  id-token: write # attest the build
+  attestations: write
+  artifact-metadata: write
 
 concurrency:
   group: cut-engine-release
@@ -34,7 +38,8 @@ jobs:
           node-version: 24
           cache: npm
 
-      # No typst setup: the script fetches the version in typst.version [R66].
+      # No typst setup: the script fetches the version in typst.version, checked against
+      # typst.sha256 [R66].
       - name: Cut the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -42,3 +47,9 @@ jobs:
           GIT_AUTHOR_EMAIL: '41898282+github-actions[bot]@users.noreply.github.com'
           VERSION: ${{ inputs.version }}
         run: scripts/cut-engine-release.sh "$VERSION"
+
+      # Ties dist/cli.cjs, as committed at the tag, to this workflow run; check it with
+      # `gh attestation verify dist/cli.cjs --repo <this repo>`.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/cli.cjs

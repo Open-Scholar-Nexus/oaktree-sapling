@@ -353,18 +353,18 @@ const runDeps = (
       prNumber: 7,
       prUrl: 'https://github.com/me/fixture-paper-repo/pull/7',
     })),
-  fork: 'fork' in over ? over.fork : null,
+  fork: over.fork ?? FORK,
 });
 
 describe('cmdConformanceRun', () => {
-  it('passes the push to main, the same-repo preview, the deposit and a pull request whose checks fail', async () => {
+  it('passes the push to main, the same-repo preview, the deposit, a pull request whose checks fail and the fork preview', async () => {
     const gh = fakeCertGh();
     const out = await cmdConformanceRun({ repo: REPO, tag: TAG, runId: '42' }, runDeps(gh));
 
     expect(out.exitCode).toBe(0);
     expect(out.result).toMatchObject({
       status: 'ok',
-      paths: ['push-main', 'preview-same-repo', 'deposit', 'failing-checks'],
+      paths: ['push-main', 'preview-same-repo', 'deposit', 'failing-checks', 'preview-fork'],
       tag: TAG,
       prNumber: 7,
       mergeSha: 'merge-sha',
@@ -379,24 +379,19 @@ describe('cmdConformanceRun', () => {
       [7, CONFORMANCE_LABEL],
       [21, CONFORMANCE_LABEL],
       [41, CONFORMANCE_LABEL],
+      [31, CONFORMANCE_LABEL],
     ]);
     expect(gh.merged).toEqual([7]); // only the upgrade pull request is merged (the push to main)
-    expect(gh.closed).toEqual([21, 41]); // the preview and failing-checks pull requests are closed, not merged
+    expect(gh.closed).toEqual([21, 41, 31]); // the preview, failing-checks and fork pull requests are closed, not merged
     expect(gh.pushedTags).toEqual([[CERT_DEPOSIT_TAG, 'main-sha']]); // the reserved deposit tag
     expect(gh.deletedReleases).toContain(CERT_DEPOSIT_TAG); // removed before the push and after success
     expect(gh.openedFailingPr).toEqual([
       [`${CERT_BRANCH_PREFIX}42-fail`, FAILING_ID, FAILING_EDITION],
     ]);
-    // Without a fork, the fork preview is skipped and no fork method is called.
-    expect(out.result.paths).not.toContain('preview-fork');
-    expect(out.result).not.toHaveProperty('forkPr');
-    expect(gh.openedForkPr).toEqual([]);
-    expect(gh.sweptForkBranches).toEqual([]);
-    expect(gh.approvedRuns).toEqual([]);
-    expect(gh.deletedForkBranches).toEqual([]);
+    expect(out.result).not.toHaveProperty('skipped');
   });
 
-  it('passes the fork preview when a fork is set', async () => {
+  it('runs the fork preview with the fork token', async () => {
     const gh = fakeCertGh();
     const out = await cmdConformanceRun(
       { repo: REPO, tag: TAG, runId: '42' },
@@ -721,16 +716,6 @@ describe('cmdConformanceRun', () => {
     expect(String(out.result.failure)).toContain('v0.0.0-dev.8');
   });
 
-  it('names a skipped phase in the result, not only in the log', async () => {
-    const withoutFork = await cmdConformanceRun({ repo: REPO, tag: TAG }, runDeps(fakeCertGh()));
-    expect(withoutFork.result.skipped).toEqual(['preview-fork']);
-    const withFork = await cmdConformanceRun(
-      { repo: REPO, tag: TAG },
-      runDeps(fakeCertGh(), { fork: FORK }),
-    );
-    expect(withFork.result.skipped).toEqual([]);
-  });
-
   it('fails at the deposit phase when the publish run concludes failure', async () => {
     const gh = fakeCertGh({
       workflowRuns: (sha) =>
@@ -887,6 +872,41 @@ describe('the conformance workflow cannot pass without a result', () => {
     expect(cut, 'the tag must be removed when the release does not follow').toContain(
       'git push origin --delete',
     );
+  });
+
+  it('cuts a draft and starts conformance, which publishes it only on an ok result', () => {
+    // A published release refuses new files once immutable, so the result goes on a draft.
+    const cut = read('scripts/cut-engine-release.sh');
+    expect(cut).toMatch(/gh release create "\$version" .*--draft --verify-tag/);
+    expect(cut).toContain('gh workflow run conformance.yml');
+    const wf = read('.github/workflows/conformance.yml');
+    expect(wf, 'the cut starts it; a run started otherwise cannot name its tag').not.toContain(
+      'workflow_run',
+    );
+    const publish = wf.slice(wf.indexOf('Publish the release if it passed'));
+    // The attached result, so a rerun after a failed publish still publishes.
+    expect(publish).toContain('gh release download "$TAG"');
+    expect(publish).toContain('!= ok');
+    // An older version published late must not become `latest`.
+    expect(publish).toContain('make_latest=legacy');
+  });
+
+  it('publishes to npm only a published release that passed, with the build committed at it', () => {
+    const wf = read('.github/workflows/npm-publish.yml');
+    expect(wf).toContain('--json isDraft');
+    expect(wf).toContain('conformance.json');
+    expect(wf).toContain('npm publish --tag latest --ignore-scripts');
+    expect(wf, 'a rebuild would publish other bytes than the release').not.toMatch(/npm ci/);
+  });
+
+  it('checks the typst archive against typst.sha256 before unpacking it', () => {
+    const lines = read('scripts/cut-engine-release.sh')
+      .split('\n')
+      .filter((l) => !l.trim().startsWith('#'));
+    const at = (needle: string) => lines.findIndex((l) => l.includes(needle));
+    expect(at('sha256sum -c')).toBeGreaterThan(-1);
+    expect(at('sha256sum -c')).toBeLessThan(at('tar -xJf'));
+    expect(read('typst.sha256').trim()).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it('typechecks before cutting', () => {

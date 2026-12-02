@@ -557,6 +557,12 @@ export const upgrade = {
     `oak upgrade: could not look up the newest release of ${engineRepo} (${why}); nothing was ` +
     `changed. Check the network and \`gh auth status\`, or pass --to <tag>.`,
 
+  /** The newest release's `conformance.json` does not say `ok`. */
+  latestNotPassed: (engineRepo: string, tag: string, status: string): string =>
+    `${engineRepo}'s newest release ${tag} has conformance ${JSON.stringify(status.slice(0, 40))}, ` +
+    `not ok, so oak upgrade does not pick it; nothing was changed. Pass --to <tag> to name a ` +
+    `release.`,
+
   /** `--files-only` would leave a pin the engine action refuses. */
   badPin: (pin: string, commit: string): string =>
     `oak upgrade: pins.yml pins ${JSON.stringify(pin.slice(0, 60))} at commit ` +
@@ -1667,6 +1673,10 @@ export const workflow = {
     'set per paper repo: `oak bootstrap paper` accepts the same flags, or set them in the ' +
     "paper repo's environment settings.",
   conformanceResetArgs: 'oak conformance reset: --repo <owner/name> is required',
+  conformanceNoFork:
+    'oak conformance run: the fork preview is one of the paths a release must pass, so it needs ' +
+    'the fork: pass --fork-repo <owner/name> or set CONFORMANCE_FORK_REPO, and set ' +
+    'CONFORMANCE_FORK_PAT to a token for it.',
   conformanceRunArgs: 'oak conformance run: --repo <owner/name> and --tag <vX.Y.Z> are required',
   conformanceUsage:
     'oak conformance: usage:\n' +
