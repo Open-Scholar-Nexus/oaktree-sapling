@@ -74,13 +74,12 @@ export interface ConformanceGh {
   openPreviewPr(repo: string, branch: string, marker: string): { number: number; headSha: string };
   /** Comment bodies on pull request #n, to find the preview comment. */
   listIssueComments(repo: string, prNumber: number): string[];
-  /** Opens a pull request from `branch` off `main` whose myst.yml sets `project.id` to `id` and
-   *  the edition to `edition`, through the Contents API. Returns its number and head commit. */
+  /** Opens a pull request from `branch` off `main` whose myst.yml sets the edition to `edition`,
+   *  through the Contents API. Returns its number and head commit. */
   openFailingChecksPr(
     repo: string,
     branch: string,
     marker: string,
-    id: string,
     edition: string,
   ): { number: number; headSha: string };
 
@@ -145,9 +144,6 @@ export interface CommitStatusRef {
   context: string;
   state: 'error' | 'failure' | 'pending' | 'success';
 }
-
-/** A `project.id` the test journal's `id_pattern` rejects, so `id-shape` fails. */
-export const FAILING_ID = 'Not_A_Valid_Id';
 
 /** An edition the test journal lacks, so compose fails. */
 export const FAILING_EDITION = 'conformance-no-such-edition';
@@ -352,12 +348,9 @@ function messageStart(build: (arg: string) => string): string {
   return start;
 }
 
-/** The note `oak validate` adds to the Check Run summary when compose fails. */
-const COMPOSE_NOTE_START = messageStart((arg) => msg.validate.noteComposeFailed(arg));
-
-/** The checks comment's row for a failed `id-shape`. */
-const ID_SHAPE_ROW_START = messageStart((arg) =>
-  msg.pr.checkTableRow('id-shape', CheckStatus.fail, false, arg),
+/** The checks comment's row for a failed `compose`. */
+const COMPOSE_ROW_START = messageStart((arg) =>
+  msg.pr.checkTableRow('compose', CheckStatus.fail, false, arg),
 );
 
 /** The commit comment `oak release deposit` posts for a draft. deposit-version.yml does not pass
@@ -619,23 +612,18 @@ export async function cmdConformanceRun(input: RunInput, deps: ConformanceDeps):
     log(`deposit PASSED for ${tag}`);
 
     // ---- A pull request whose checks fail ----
-    // A bad id fails `id-shape`. A missing edition fails compose, which check-paper runs only
-    // when it has the journal and oak's checkout, so the compose note shows it had both.
+    // A missing edition fails compose, which check-paper runs only when it has the journal and
+    // oak's checkout, so the `compose` row shows it had both.
     phase = 'failing-checks';
     const failBranch = `${CERT_BRANCH_PREFIX}${runId}-fail`;
-    const failPr = gh.openFailingChecksPr(repo, failBranch, runId, FAILING_ID, FAILING_EDITION);
+    const failPr = gh.openFailingChecksPr(repo, failBranch, runId, FAILING_EDITION);
     gh.labelPr(repo, failPr.number, CONFORMANCE_LABEL);
     log(`failing checks PR #${failPr.number} (${failBranch})`);
     const failLabel = `PR #${failPr.number}`;
-    const failCheckRun = await waitForJournalChecks(failLabel, failPr.headSha, 'failure');
+    await waitForJournalChecks(failLabel, failPr.headSha, 'failure');
     const failComment = await waitForChecksComment(failLabel, failPr.number, failPr.headSha);
-    if (!failComment.includes(ID_SHAPE_ROW_START)) {
-      throw new Error(`the checks comment on PR #${failPr.number} reports no id-shape failure`);
-    }
-    if (!failCheckRun.summary?.includes(COMPOSE_NOTE_START)) {
-      throw new Error(
-        `the Journal checks summary on PR #${failPr.number} contains no compose-failure note`,
-      );
+    if (!failComment.includes(COMPOSE_ROW_START)) {
+      throw new Error(`the checks comment on PR #${failPr.number} reports no compose failure`);
     }
     gh.closePr(repo, failPr.number);
     gh.deleteBranch(repo, failBranch);

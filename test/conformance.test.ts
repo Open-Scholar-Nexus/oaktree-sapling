@@ -14,7 +14,6 @@ import {
   CERT_TAG_MARKER,
   CERT_DEPOSIT_TAG,
   FAILING_EDITION,
-  FAILING_ID,
   type ConformanceGh,
   type ConformanceDeps,
   type WorkflowRun,
@@ -187,11 +186,13 @@ const ARTIFACT_COMMENT =
   '<!-- oak-sticky: oak-preview -->\n**Preview build ready** 📦\nartifact link, no live preview';
 
 // What post-checks posts on the failing-checks pull request (#41, head 'fail-head-sha').
-const FAILING_RUN = toCheckRun(
-  [{ id: 'id-shape', status: CheckStatus.fail, message: 'bad id' }],
-  undefined,
-  [validateMsg.noteComposeFailed(`Cannot find config file: editions/${FAILING_EDITION}.yml`)],
-);
+const FAILING_RUN = toCheckRun([
+  {
+    id: 'compose',
+    status: CheckStatus.fail,
+    message: validateMsg.composeFailed(`Cannot find config file: editions/${FAILING_EDITION}.yml`),
+  },
+]);
 const FAILING_CHECK: CheckRunRef[] = [{ name: 'Journal checks', ...FAILING_RUN }];
 const FAILING_STATUS: CommitStatusRef[] = [{ context: 'Journal checks', state: 'failure' }];
 const FAILING_COMMENT = checksComment({ checkRun: FAILING_RUN });
@@ -309,8 +310,8 @@ function fakeCertGh(
     commitStatuses: (_r, sha) => (over.statuses ?? defaultStatuses)(sha),
     openPreviewPr: (_r, _b, _m) => ({ number: 21, headSha: 'preview-head-sha' }),
     listIssueComments: (_r, pr) => (over.comments ?? defaultComments)(pr),
-    openFailingChecksPr: (_r, branch, _m, id, edition) => {
-      openedFailingPr.push([branch, id, edition]);
+    openFailingChecksPr: (_r, branch, _m, edition) => {
+      openedFailingPr.push([branch, edition]);
       return { number: 41, headSha: 'fail-head-sha' };
     },
     commitComments: (_r, sha) =>
@@ -384,9 +385,7 @@ describe('cmdConformanceRun', () => {
     expect(gh.closed).toEqual([21, 41]); // the preview and failing-checks pull requests are closed, not merged
     expect(gh.pushedTags).toEqual([[CERT_DEPOSIT_TAG, 'main-sha']]); // the reserved deposit tag
     expect(gh.deletedReleases).toContain(CERT_DEPOSIT_TAG); // removed before the push and after success
-    expect(gh.openedFailingPr).toEqual([
-      [`${CERT_BRANCH_PREFIX}42-fail`, FAILING_ID, FAILING_EDITION],
-    ]);
+    expect(gh.openedFailingPr).toEqual([[`${CERT_BRANCH_PREFIX}42-fail`, FAILING_EDITION]]);
     // Without a fork, the fork preview is skipped and no fork method is called.
     expect(out.result.paths).not.toContain('preview-fork');
     expect(out.result).not.toHaveProperty('forkPr');
@@ -787,7 +786,7 @@ describe('cmdConformanceRun', () => {
     expect(String(out.result.failure)).toContain('status is success, expected failure');
   });
 
-  it("fails when the failing-checks pull request's comment does not name id-shape", async () => {
+  it("fails when the failing-checks pull request's comment reports no compose failure", async () => {
     const other = checksComment({
       checkRun: toCheckRun([{ id: 'authors-exist', status: CheckStatus.fail, message: 'none' }]),
     });
@@ -795,19 +794,7 @@ describe('cmdConformanceRun', () => {
     const out = await cmdConformanceRun({ repo: REPO, tag: TAG }, runDeps(gh));
     expect(out.exitCode).toBe(1);
     expect(out.result).toMatchObject({ status: 'failed', path: 'failing-checks' });
-    expect(String(out.result.failure)).toContain('id-shape');
-  });
-
-  it("fails when the failing-checks pull request's summary contains no compose-failure note", async () => {
-    const noNote = toCheckRun([{ id: 'id-shape', status: CheckStatus.fail, message: 'bad id' }]);
-    const gh = fakeCertGh({
-      checkRuns: (sha) =>
-        sha === 'fail-head-sha' ? [{ name: 'Journal checks', ...noNote }] : defaultChecks(sha),
-    });
-    const out = await cmdConformanceRun({ repo: REPO, tag: TAG }, runDeps(gh));
-    expect(out.exitCode).toBe(1);
-    expect(out.result).toMatchObject({ status: 'failed', path: 'failing-checks' });
-    expect(String(out.result.failure)).toContain('compose-failure note');
+    expect(String(out.result.failure)).toContain('no compose failure');
   });
 
   it('fails at the fork preview when post-checks posts no checks comment on the fork pull request', async () => {

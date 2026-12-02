@@ -1408,14 +1408,13 @@ export const realConformanceGh: ConformanceGh = {
     const out = gh(['api', `repos/${repo}/issues/${prNumber}/comments`, '--jq', '[.[].body]']);
     return out ? (JSON.parse(out) as string[]) : [];
   },
-  openFailingChecksPr(repo, branch, marker, id, edition) {
+  openFailingChecksPr(repo, branch, marker, edition) {
     return openOneFilePr(
       repo,
       branch,
       'myst.yml',
       (text) => {
         const doc = parseYaml(text, `${repo}:myst.yml@${branch}`);
-        doc.setIn(['project', 'id'], id);
         doc.setIn(['project', 'options', 'oaktree-sapling', 'edition'], edition);
         return String(doc);
       },
