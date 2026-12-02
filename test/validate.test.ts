@@ -718,11 +718,11 @@ describe('runValidate: when there is nothing to compose [R82]', () => {
     // The note is in the Check Run summary as well as stdout.
     expect(out.checkRun.summary).toMatch(/⚠️ checked the paper's own myst\.yml ONLY/);
     // Nothing to compose is the user's choice (--no-journal, or a local run), so the note
-    // explains and does not block. A failed compose, below, does block.
+    // explains and does not block. A failed compose, below, blocks.
     expect(out.errors.some((e) => e.check === 'compose')).toBe(false);
   });
 
-  it('a failed compose fails the run', async () => {
+  it('a failed compose fails the run and stops it', async () => {
     // With oak's checkout and the journal repo both present, a throw means the paper's own
     // config broke compose: a mistyped `edition:`, a missing version key, an edition config
     // overriding the version.
@@ -735,29 +735,40 @@ describe('runValidate: when there is nothing to compose [R82]', () => {
       'version: 1\nproject:\n  id: fixture-2026-sample-paper\n  options:\n' +
         '    oaktree-sapling:\n      version: v0.0.0-dev.1\n      edition: typo\n',
     );
+    const loaded: Array<string | undefined> = [];
+    let sessions = 0;
     const edge: MystEdge = {
       // How myst fails on a missing `extends:` entry, such as a mistyped edition.
       loadProject: async (_dir: string, configFile?: string) => {
+        loaded.push(configFile);
         if (configFile) throw new Error('Cannot find config file: editions/typo.yml');
         return { id: 'fixture-2026-sample-paper' };
       },
       build: async () => {},
-      withProjectSession: async (_dir, fn) => fn({} as never),
+      withProjectSession: async (_dir, fn) => {
+        sessions++;
+        return fn({} as never);
+      },
     };
     const out = await runValidate(
       { paperRoot, journalRoot, edge, engineRoot: '/engine', edition: 'typo' },
       { repo: 'open-scholar-nexus/fixture-sample-paper' },
       allTrue,
     );
-    const compose = out.errors.find((e) => e.check === 'compose');
-    expect(compose?.severity).toBe('error');
-    expect(compose?.klass).toBe('config'); // a `config` finding lets the editorial checks run
-    expect(compose?.message).toMatch(/editions\/typo\.yml/);
+    // The compose error is the whole result, and it blocks the merge.
+    expect(out.errors).toHaveLength(1);
+    expect(out.errors[0]).toMatchObject({ check: 'compose', severity: 'error' });
+    expect(out.errors[0]!.message).toMatch(/editions\/typo\.yml/);
+    expect(out.warnings).toEqual([]);
+    expect(out.checks).toEqual([]);
+    expect(out.notes).toEqual([]);
     expect(out.status).toBe('error');
     expect(out.exitCode).toBe(1);
     expect(out.checkRun.conclusion).toBe('failure');
-    // The note says why the other results cover less than usual.
-    expect(out.notes.some((n) => /own myst\.yml ONLY/.test(n))).toBe(true);
+    expect(out.checkRun.summary).toMatch(/\| compose \|/);
+    // Neither the author's own myst.yml nor a project session was loaded.
+    expect(loaded.every((f) => f !== undefined)).toBe(true);
+    expect(sessions).toBe(0);
   });
 });
 

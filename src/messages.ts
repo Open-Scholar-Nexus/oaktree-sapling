@@ -1015,13 +1015,10 @@ export const validate = {
     `extends layers declare overlapping keys: ${clashes}; move each key to one layer.`,
 
   // a run that could not compose
-  noteComposeFailed: (failure: string): string =>
-    `checked the paper's own myst.yml ONLY: it could not be combined with the journal's ` +
-    `settings (${failure}), so anything the journal or its edition adds was not checked.`,
   composeFailed: (failure: string): string =>
     `myst.oak.yml could not be composed: ${failure.replace(/\.$/, '')}. The paper's own ` +
-    `config caused it, so \`oak build\` fails the same way; the checks below ran on the paper's ` +
-    `myst.yml alone, without oak's defaults, the edition or the branding.`,
+    `config caused it, so \`oak build\` fails the same way. The other checks ` +
+    `run once it is fixed.`,
 
   editorialLoadFailed: (message: string): string =>
     `could not load the paper project for editorial checks: ${message}`,

@@ -99,10 +99,9 @@ describe('toCheckRun', () => {
   });
 
   it('embeds notes above the table without touching the conclusion ([R82])', () => {
-    // An uncomposed run says so in the Check Run, but the note alone does not fail it; the
-    // compose finding does.
+    // An uncomposed run says so in the Check Run, but the note alone does not fail it.
     const r = toCheckRun([{ id: 'authors-exist', status: CheckStatus.pass }], undefined, [
-      'ran uncomposed: myst.oak.yml could not be composed (boom).',
+      'ran uncomposed (no oak checkout or journal repo)',
     ]);
     expect(r.conclusion).toBe('success');
     expect(r.summary).toMatch(/^> ⚠️ ran uncomposed/);
