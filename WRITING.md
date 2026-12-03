@@ -150,6 +150,7 @@ Where a choice is still open the text says so. A definite article is a claim.
 ### Exceptions
 
 - **[EXC-CUT]**: to "cut a release" means to run the release script, documented in `RELEASING.md`. In `docs/start/` and `docs/guide/`, avoid using "cut" and just use "create".
+- **[EXC-PAGE-TERM]**: a main concept can have a term if the page defines the term once, near the top, where the reader looks for definitions ("launchers" in `docs/design/paper-ci.md`). Everything else is said in full each time.
 
 ## Design pages
 
