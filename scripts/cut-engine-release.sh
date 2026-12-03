@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Creates a release: builds oak and typst, tests them, commits both on a new commit off HEAD and
+# Cuts a release: builds oak and typst, tests them, commits both on a new commit off HEAD and
 # tags it, then creates the GitHub release as a draft and starts conformance, which publishes the
 # release if it passes. Branches never move. Runs locally or from the cut-engine-release workflow
 # [R57].
@@ -22,7 +22,7 @@ fi
 # An existing tag is never moved, pre-releases included: a version names one build.
 if git rev-parse -q --verify "refs/tags/$version" >/dev/null 2>&1 \
    || git ls-remote --exit-code --tags origin "refs/tags/$version" >/dev/null 2>&1; then
-  echo "::error::tag $version already exists. Pick a new version." >&2
+  echo "::error::tag $version already exists. Cut a new version." >&2
   exit 1
 fi
 
@@ -85,15 +85,15 @@ prerelease=()
 if ! gh release create "$version" "${prerelease[@]}" --draft --verify-tag \
   --title "$version" \
   --notes "The build (\`dist/cli.cjs\`, \`bin/typst\`) is committed at this tag."; then
-  echo "release creation failed; removing the tag so $version can be created again" >&2
+  echo "release creation failed; removing the tag so $version can be cut again" >&2
   git push origin --delete "refs/tags/$version" || true
   git tag -d "$version" || true
   exit 1
 fi
 
-echo "created $version at ${leaf} (source ${src_sha}), as a draft"
+echo "cut $version at ${leaf} (source ${src_sha}), as a draft"
 
-# Conformance runs from main, or from staging for a release created from staging (RELEASING.md).
+# Conformance runs from main, or from staging for a cut from staging (RELEASING.md).
 source_branch="${GITHUB_REF_NAME:-$(git rev-parse --abbrev-ref HEAD)}"
 conformance_ref=main
 [ "$source_branch" = staging ] && conformance_ref=staging

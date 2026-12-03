@@ -455,7 +455,7 @@ describe.skipIf(bundleState() === 'absent')('bootstrap preflight', () => {
     expect(stderr).not.toContain('not on PATH');
   });
 
-  // The release script exports OAK_VERSION for its own test run, so its bundle may be stable.
+  // A release cut exports OAK_VERSION for its own test run, so its bundle may be stable.
   it.skipIf(process.env.OAK_VERSION)(
     'a bundle built outside a release refuses to pick a version, before any gh call',
     () => {

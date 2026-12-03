@@ -21,7 +21,7 @@ To test a change on GitHub before merging, see `RELEASING.md`: a dev release cov
 - `STYLE.md`: how the code is written.
 - `WRITING.md`: how prose reads, in the docs, comments, PR descriptions and oak's messages. Optional; see the AI policy below.
 - The header of `src/messages.ts`: what a message oak prints must contain, and which printed text lives outside that file. Read it before adding or changing a message.
-- `RELEASING.md`: how engine releases are made.
+- `RELEASING.md`: how engine releases are cut.
 
 ## Commits and pull requests
 

@@ -2,7 +2,7 @@
 
 # How oaktree-sapling is tested
 
-Most of what oak does is calls to GitHub, Zenodo and Cloudflare: it opens pull requests, deposits versions and deploys previews. Making those calls in a test is slow, needs tokens, and leaves repositories, deposits and deployments to clean up. So oak is tested in two layers. The fake layer is `npm test`, which runs on every pull request: it runs oak against fakes of the three services, offline. The fakes are written with an LLM's help[^fakes]. The real layer is a conformance run, which the release script starts on every release it creates, and which `gh workflow run conformance.yml -f tag=<release>` starts by hand: it runs `oak upgrade` in a test paper repository to move it onto a release, then runs that paper's CI on GitHub, which deploys to Cloudflare and deposits to the Zenodo sandbox. [`RELEASING.md`](src:RELEASING.md) has the steps for making a dev release and starting a conformance run, and the secrets a run reads.
+Most of what oak does is calls to GitHub, Zenodo and Cloudflare: it opens pull requests, deposits versions and deploys previews. Making those calls in a test is slow, needs tokens, and leaves repositories, deposits and deployments to clean up. So oak is tested in two layers. The fake layer is `npm test`, which runs on every pull request: it runs oak against fakes of the three services, offline. The fakes are written with an LLM's help[^fakes]. The real layer is a conformance run, which the release script starts on every release it cuts, and which `gh workflow run conformance.yml -f tag=<release>` starts by hand: it runs `oak upgrade` in a test paper repository to move it onto a release, then runs that paper's CI on GitHub, which deploys to Cloudflare and deposits to the Zenodo sandbox. [`RELEASING.md`](src:RELEASING.md) has the steps for making a dev release and starting a conformance run, and the secrets a run reads.
 
 [^fakes]: Each fake is modeled on the real service's API, but the service can change and the model can be wrong, so a fake can drift from what the service does. The fakes are used only for fast tests of oak's own logic, and a conformance run shows whether oak works with the real services.
 
@@ -48,7 +48,7 @@ Wherever post-checks posts the Journal checks result, the run waits for both the
 
 ### When it runs
 
-The release script starts a run after every release it creates, and a run can be started by hand from Actions with a tag.
+The release script starts a run after every cut it makes, and a run can be started by hand from Actions with a tag.
 
 (r111)=
 A conformance run goes through several real CI runs on the test paper repository, so it tests releases rather than pull requests and is not a required check. It uses a personal access token because `GITHUB_TOKEN` does not reach another repository, and events caused with `GITHUB_TOKEN` start no workflows. A run where a third party timed out exits 3 and stays green, so a red run points at oak rather than at GitHub, Cloudflare or Zenodo being slow. A run on a release the test repository already pins has no upgrade to test: it exits 4, stays green and attaches nothing, so the release keeps the `conformance.json` it has. To test a draft again after a failure outside oak, revert the test paper's upgrade pull request first ([how](src:RELEASING.md)).

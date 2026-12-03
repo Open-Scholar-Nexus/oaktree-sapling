@@ -11,7 +11,7 @@ This covers releasing the engine. Publishing a paper version is `oak release` ([
 
 Immutable releases are on for this repository, so once published, a release's tag cannot move and its files cannot change. Anyone with write access could still publish a draft by hand, so `npm-publish` and `oak upgrade` with no version check for themselves: they use a release only when its `conformance.json` says `ok`.
 
-A release created by the workflow has an attestation for `dist/cli.cjs`, so anyone can check that the file in a release was built by this repository's workflow:
+A release cut by the workflow has an attestation for `dist/cli.cjs`, so anyone can check that the file in a release was built by this repository's workflow:
 
 ```bash
 gh attestation verify dist/cli.cjs --repo Open-Scholar-Nexus/oaktree-sapling
@@ -39,24 +39,24 @@ Run `npm test` and `npm run build:fixture`. The release script runs both again w
 
 The script stops before pushing anything if the version is malformed, the tag already exists locally or on `origin`, tracked files have uncommitted changes, or the typst archive does not match `typst.sha256`.
 
-Create stable releases from the workflow: only a release created there gets the attestation for `dist/cli.cjs`.
+Cut stable releases from the workflow: only a cut there gets the attestation for `dist/cli.cjs`.
 
 ## Conformance
 
 `conformance.yml` tests a release on the test paper repository named by the `CONFORMANCE_TEST_REPO` variable, with `oak conformance` ([what it checks](https://scholar.nexus/oaktree-sapling/design/testing#design-testing-conformance)). It attaches the result to the draft release as `conformance.json`, then publishes the release if that result says `ok`, without making an older version `latest`. The publish step reads the attached result, not the run's, so re-running a run whose publish step failed publishes the release.
 
-The release script starts it after creating each release: from `main`, or from `staging` for a release created from `staging`. Start it by hand from Actions with a tag, or with no tag to only reset the test repository. A run on a release the test repository already pins ends green with a `NOT RUN` warning and attaches nothing. A run on a published release attaches nothing either: the release keeps the result it was published with.
+The release script starts it after every cut: from `main`, or from `staging` for a cut from `staging`. Start it by hand from Actions with a tag, or with no tag to only reset the test repository. A run on a release the test repository already pins ends green with a `NOT RUN` warning and attaches nothing. A run on a published release attaches nothing either: the release keeps the result it was published with.
 
 It reads two secrets from the `conformance` environment: `CONFORMANCE_PAT`, a fine-grained token for the test repository, and `CONFORMANCE_FORK_PAT`, for the account that owns the fork named by the `CONFORMANCE_FORK_REPO` variable. The fork preview is one of the paths a release must pass, so a run without the fork fails. The environment admits only `main` and `staging`, with no required reviewer. The test repository keeps its own Cloudflare and Zenodo (sandbox only) secrets.
 
-To test a change to conformance before merging it, push its branch to `staging` and create a dev release from `staging`.
+To test a change to conformance before merging it, push its branch to `staging` and cut a dev release from `staging`.
 
 ```bash
 git push -f origin my-branch:staging
 gh workflow run cut-engine-release.yml --ref staging -f version=v0.3.0-dev.16
 ```
 
-Runs share one concurrency group, which holds at most one waiting run, so creating two releases quickly can cancel the first one's conformance run. Start it again by hand with that tag.
+Runs share one concurrency group, which holds at most one waiting run, so cutting two releases quickly can cancel the first one's conformance run. Start it again by hand with that tag.
 
 ### When conformance fails
 
@@ -108,5 +108,5 @@ gh api repos/typst/typst/releases/tags/v0.14.2 \
 Releasing relies on these settings of this repository, which no file records:
 
 - Immutable releases are on (Settings > General > Releases).
-- A tag ruleset on `refs/tags/v*` blocks moving a tag. Deleting one stays allowed, for pruning and for the release script's cleanup after a failed release.
+- A tag ruleset on `refs/tags/v*` blocks moving a tag. Deleting one stays allowed, for pruning and for the release script's cleanup after a failed cut.
 - The `conformance` environment admits `main` and `staging`; the `npm` environment admits `v*` tags.
