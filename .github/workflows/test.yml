@@ -1,6 +1,6 @@
 name: test
 
-# Runs the checks a release cut runs, earlier [R181]. Not a required check.
+# Runs the checks the release script runs, earlier [R181]. Not a required check.
 
 on:
   pull_request:
@@ -31,5 +31,5 @@ jobs:
       # vitest does not check types.
       - run: npm run typecheck
 
-      # The PDF test skips here: typst is only fetched by a release cut [R66].
+      # The PDF test skips here: typst is only fetched by the release script [R66].
       - run: npm test

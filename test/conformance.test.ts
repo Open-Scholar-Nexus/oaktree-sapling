@@ -844,7 +844,7 @@ describe('reset sweeps what the run creates', () => {
   });
 });
 
-/** The cut script and the conformance workflow have no other test [R111]. */
+/** The release script and the conformance workflow have no other test [R111]. */
 describe('the conformance workflow cannot pass without a result', () => {
   const read = (p: string) => readFileSync(join(import.meta.dirname, '..', p), 'utf8');
 
@@ -858,31 +858,32 @@ describe('the conformance workflow cannot pass without a result', () => {
 
   it('unstages the release files however the release script exits', () => {
     // Left staged, they would go into the next local commit.
-    const cut = read('scripts/cut-engine-release.sh');
-    const trap = cut.indexOf('trap ');
-    const add = cut.indexOf('git add -f dist/cli.cjs');
-    expect(trap, 'no trap; an interrupted cut leaves them staged').toBeGreaterThan(-1);
+    const script = read('scripts/cut-engine-release.sh');
+    const trap = script.indexOf('trap ');
+    const add = script.indexOf('git add -f dist/cli.cjs');
+    expect(trap, 'no trap; an interrupted run leaves them staged').toBeGreaterThan(-1);
     expect(trap).toBeLessThan(add);
   });
 
   it('does not leave a pushed tag without its release', () => {
     // A runnable engine is a release ([R57]); a bare tag also burns the version.
-    const cut = read('scripts/cut-engine-release.sh');
-    expect(cut).toMatch(/if ! gh release create/);
-    expect(cut, 'the tag must be removed when the release does not follow').toContain(
+    const script = read('scripts/cut-engine-release.sh');
+    expect(script).toMatch(/if ! gh release create/);
+    expect(script, 'the tag must be removed when the release does not follow').toContain(
       'git push origin --delete',
     );
   });
 
-  it('cuts a draft and starts conformance, which publishes it only on an ok result', () => {
+  it('creates a draft and starts conformance, which publishes it only on an ok result', () => {
     // A published release refuses new files once immutable, so the result goes on a draft.
-    const cut = read('scripts/cut-engine-release.sh');
-    expect(cut).toMatch(/gh release create "\$version" .*--draft --verify-tag/);
-    expect(cut).toContain('gh workflow run conformance.yml');
+    const script = read('scripts/cut-engine-release.sh');
+    expect(script).toMatch(/gh release create "\$version" .*--draft --verify-tag/);
+    expect(script).toContain('gh workflow run conformance.yml');
     const wf = read('.github/workflows/conformance.yml');
-    expect(wf, 'the cut starts it; a run started otherwise cannot name its tag').not.toContain(
-      'workflow_run',
-    );
+    expect(
+      wf,
+      'the release script starts it; a run started otherwise cannot name its tag',
+    ).not.toContain('workflow_run');
     const publish = wf.slice(wf.indexOf('Publish the release if it passed'));
     // The attached result, so a rerun after a failed publish still publishes.
     expect(publish).toContain('gh release download "$TAG"');
@@ -909,7 +910,7 @@ describe('the conformance workflow cannot pass without a result', () => {
     expect(read('typst.sha256').trim()).toMatch(/^[0-9a-f]{64}$/);
   });
 
-  it('typechecks before cutting', () => {
+  it('typechecks before creating the release', () => {
     // esbuild strips types, so `npm test` does not typecheck. Comments are removed first, so a
     // commented-out line does not count.
     const code = read('scripts/cut-engine-release.sh')

@@ -460,7 +460,7 @@ export async function cmdConformanceRun(input: RunInput, deps: ConformanceDeps):
           status: 'not-run',
           tag,
           path: 'install',
-          reason: `the test repo already pins ${tag}, so there is no upgrade to test; cut a new tag to test again`,
+          reason: `the test repo already pins ${tag}, so there is no upgrade to test; make a new release to test again`,
         },
       };
     }

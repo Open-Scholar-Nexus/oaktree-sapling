@@ -7,8 +7,8 @@ import { UserError } from './messages.js';
 import { compareEngineVersions, ENGINE_VERSION, isStableEngineVersion } from './schema.js';
 import type { ResolvedFlags } from './bootstrap.js';
 
-/** Whether `running` (the bundle's `OAK_VERSION`) is a stable release. A bundle built outside a
- *  release cut reports `<version>-unreleased+<sha>`, so it never is. */
+/** Whether `running` (the bundle's `OAK_VERSION`) is a stable release. A bundle built outside the
+ *  release script reports `<version>-unreleased+<sha>`, so it never is. */
 export function isStableVersion(running: string): boolean {
   return isStableEngineVersion(`v${running}`);
 }

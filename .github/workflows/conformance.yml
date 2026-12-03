@@ -1,7 +1,7 @@
 name: conformance
 
 # Tests a release of oak on the test paper repo, attaches the result to the draft release and
-# publishes it when the result is ok. `scripts/cut-engine-release.sh` starts it after each cut.
+# publishes it when the result is ok. `scripts/cut-engine-release.sh` starts it after creating each release.
 # https://scholar.nexus/oaktree-sapling/reference/cli#conformance
 
 on:
@@ -86,7 +86,7 @@ jobs:
           # A published release keeps the result it was published with; once immutable, it
           # refuses new files anyway.
           if [ "$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" != true ]; then
-            echo "::warning::$TAG is already published, so this result is not attached; cut a new tag to test again"
+            echo "::warning::$TAG is already published, so this result is not attached; make a new release to test again"
             exit 0
           fi
           gh release upload "$TAG" conformance.json --clobber -R "$GITHUB_REPOSITORY"
@@ -125,6 +125,6 @@ jobs:
           case "$CODE" in
             0) exit 0 ;;
             3) echo "::warning::INCONCLUSIVE: a third party did not respond in time"; exit 0 ;;
-            4) echo "::warning::NOT RUN: the test repo already pins this release; cut a new tag to test again"; exit 0 ;;
+            4) echo "::warning::NOT RUN: the test repo already pins this release; make a new release to test again"; exit 0 ;;
             *) exit 1 ;;
           esac

@@ -1,6 +1,6 @@
 /**
  * Builds the fixture paper through the bundled CLI (`node dist/cli.cjs`) before a release is
- * cut.
+ * created.
  *
  * Skipped unless the bundle, typst and oak's template are all present, so `npm test` runs
  * anywhere. The release script bundles first, then this must pass.

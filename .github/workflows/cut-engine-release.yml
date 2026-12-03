@@ -40,7 +40,7 @@ jobs:
 
       # No typst setup: the script fetches the version in typst.version, checked against
       # typst.sha256 [R66].
-      - name: Cut the release
+      - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
           GIT_AUTHOR_NAME: 'github-actions[bot]'
