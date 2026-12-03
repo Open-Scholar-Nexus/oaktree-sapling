@@ -42,7 +42,7 @@ The journal's look: the header of every paper's website and of the journal websi
 
 The settings every paper in one edition shares, such as the venue and the licence. The file's name, without `.yml`, is the edition's id. A paper names its edition under `project.options.oaktree-sapling.edition` in its `myst.yml`. An id is made of letters, digits, `.`, `_` and `-`, and starts with a letter or a digit.
 
-The file is MyST frontmatter: each field under `project` applies to every paper of the edition. A field the paper's own `myst.yml` sets takes precedence. The edition file cannot set an engine version or change the paper's edition: a build where it does fails.
+The file is MyST frontmatter: each field under `project` applies to every paper of the edition. A field the paper's own `myst.yml` sets takes precedence. The edition file cannot change the paper's edition: a build where it does fails.
 
 A paper builds, and passes its Journal checks, only when its edition has a file here.
 
