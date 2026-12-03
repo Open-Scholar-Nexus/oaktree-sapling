@@ -155,10 +155,6 @@ export type JournalStamp = z.infer<typeof JournalStamp>;
  */
 export const OaktreeSaplingOptions = z
   .object({
-    /** Refused: the engine version lives in pins.yml (`engine_version`). An author's
-     *  `myst.yml` setting it is refused before the merge, and a merged config that sets it by
-     *  `compose` in compose.ts. Kept here so the refusal names the key. */
-    version: z.string().regex(ENGINE_VERSION, msg.schema.engineVersion).optional(),
     /** Selects `editions/<edition>.yml`. */
     edition: EDITION_ID,
     /** Written by oak into `myst.oak.yml` only ({@link JournalStamp}). */

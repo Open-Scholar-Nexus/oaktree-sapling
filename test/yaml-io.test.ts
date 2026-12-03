@@ -42,14 +42,6 @@ describe('readEditionRaw', () => {
     );
   });
 
-  it('refuses a myst.yml that still names the engine version, pointing at pins.yml', () => {
-    const doc = parseDocument(
-      'version: 1\nproject:\n  options:\n    oaktree-sapling:\n      version: v1.0.0\n      edition: e\n',
-    );
-    expect(() => readEditionRaw(doc, '/p/myst.yml')).toThrow(UserError);
-    expect(() => readEditionRaw(doc, '/p/myst.yml')).toThrow(/pins\.yml.*oak upgrade/s);
-  });
-
   it('refuses an edition holding a path before it reaches the extends chain', () => {
     // This is read before anything validates the merged config, so the schema check alone
     // would come too late to stop a path in the edition.

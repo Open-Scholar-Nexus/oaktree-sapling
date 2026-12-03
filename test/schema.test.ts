@@ -27,28 +27,21 @@ const read = (rel: string) =>
   parse(readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8'));
 
 describe('OaktreeSaplingOptions', () => {
-  it('parses a valid coordinate', () => {
-    const opt = OaktreeSaplingOptions.parse({ version: 'v0.3.0', edition: 'e' });
-    expect(opt).toEqual({ version: 'v0.3.0', edition: 'e' });
-  });
-
-  it('takes no version, which pins.yml holds', () => {
+  it('parses a valid edition', () => {
     expect(OaktreeSaplingOptions.parse({ edition: 'e' })).toEqual({ edition: 'e' });
   });
 
   it('rejects a missing edition', () => {
-    expect(() => OaktreeSaplingOptions.parse({ version: 'v1.0.0' })).toThrow();
+    expect(() => OaktreeSaplingOptions.parse({})).toThrow();
   });
 
   it('tolerates a future engine option key (additive-only)', () => {
-    expect(() =>
-      OaktreeSaplingOptions.parse({ version: 'v1.0.0', edition: 'e', future: true }),
-    ).not.toThrow();
+    expect(() => OaktreeSaplingOptions.parse({ edition: 'e', future: true })).not.toThrow();
   });
 
   it('takes the journal stamp oak writes, and nothing shaped otherwise', () => {
     const parse = (journal: unknown) =>
-      OaktreeSaplingOptions.safeParse({ version: 'v1.0.0', edition: 'e', journal }).success;
+      OaktreeSaplingOptions.safeParse({ edition: 'e', journal }).success;
     expect(parse({ repo: 'o/j', commit: 'a'.repeat(40) })).toBe(true);
     expect(parse({ repo: null, commit: null })).toBe(true);
     expect(parse({ repo: '.' })).toBe(true);
@@ -63,8 +56,7 @@ describe('OaktreeSaplingOptions', () => {
 });
 
 describe('the edition id cannot carry a path', () => {
-  const opts = (edition: string) => () =>
-    OaktreeSaplingOptions.parse({ version: 'v1.0.0', edition });
+  const opts = (edition: string) => () => OaktreeSaplingOptions.parse({ edition });
 
   it('refuses a path, which would point extends outside the journal repo', () => {
     for (const bad of ['../../../etc/shadow', './x', 'a/b', '..', '-lead']) {

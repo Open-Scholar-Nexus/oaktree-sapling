@@ -596,8 +596,6 @@ export const upgrade = {
   planCommitMoved: (target: string, from: string, to: string): string =>
     `  ⚠ ${target} now points at commit ${to.slice(0, 12)}, not ${from.slice(0, 12)} as pinned: ` +
     `the tag moved. Pin the new commit only if you know why it moved.`,
-  planDropLegacyPin:
-    '  ○ delete the engine version from myst.yml: it now lives in pins.yml with its commit',
   planResync: (count: number, target: string, files: string): string =>
     `  ○ restore ${count} engine-managed file(s) that no longer match the ${target} template: ${files}`,
   planFilesMatch: (target: string): string =>
@@ -614,9 +612,6 @@ export const upgrade = {
   prBodyVersion: (target: string, commit: string): string =>
     `- sets \`engine_version\` → \`${target}\` and \`engine_commit\` → \`${commit}\` in ` +
     `\`.github/actions/engine/pins.yml\``,
-  prBodyLegacyPin:
-    '- deletes `project.options.oaktree-sapling.version` from myst.yml: the version now lives in ' +
-    'pins.yml',
   prBodyFiles: (target: string): string =>
     `- restores these engine-managed files to their ${target} version (a code owner must approve changes under \`.github/\`):`,
   planExtraFiles: (extra: string[]): string =>
@@ -742,11 +737,6 @@ export const build = {
     `engine_version is ${JSON.stringify(got.slice(0, 60))} in ${pinsPath}. Pin a release tag ` +
     `like v1.2.3 or v1.2.3-dev.4, as the paper's CI does; \`oak upgrade\` sets one.`,
 
-  /** An author's `myst.yml` still names the engine version, which lives in pins.yml. */
-  versionInMyst: (mystPath: string): string =>
-    `oak: ${mystPath} sets project.options.oaktree-sapling.version; the engine version belongs ` +
-    `in .github/actions/engine/pins.yml. Run oak upgrade to move it.`,
-
   badEdition: (got: string, mystPath: string): string =>
     `project.options.oaktree-sapling.edition is ${JSON.stringify(got.slice(0, 40))} in ${mystPath}. ` +
     `It names a file (editions/<edition>.yml), so it must be a plain name: letters, digits, . _ -`,
@@ -794,16 +784,11 @@ export const build = {
   preflightFailed: (findings: string): string =>
     `oak build: pre-flight validation failed:\n${findings}`,
 
-  /** The edition the paper declares differs from the merged config's, or the merged config names
-   *  an engine version: an extended layer overrides `project.options`. */
-  coordinateMismatch: (
-    edition: string,
-    resolvedEdition: string,
-    resolvedVersion: string | undefined,
-  ): string =>
+  /** The edition the paper declares differs from the merged config's: an extended layer
+   *  overrides `project.options`. */
+  coordinateMismatch: (edition: string, resolvedEdition: string): string =>
     `options.oaktree-sapling mismatch: the paper's myst.yml has {edition:${edition}} but the ` +
-    `merged config has {edition:${resolvedEdition}` +
-    `${resolvedVersion === undefined ? '' : `, version:${resolvedVersion}`}}. ` +
+    `merged config has {edition:${resolvedEdition}}. ` +
     `An extended config is likely overriding project.options.`,
 
   coordinateMissingFromResolved:
@@ -829,7 +814,6 @@ export const build = {
 /** zod's messages for the values oak reads from myst.yml, journal.yml and pins.yml (schema.ts). */
 export const schema = {
   editionId: 'must be a plain name (letters, digits, . _ -)',
-  engineVersion: 'must be a release tag like v1.2.3 or v1.2.3-dev.4',
   paperLinkOption:
     'must be a myst.yml option name: lowercase letters, digits and _, starting with a letter',
   paperLinkRelation:

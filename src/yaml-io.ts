@@ -115,11 +115,8 @@ export function writeDerivedDoc(path: string, doc: Document): void {
 }
 
 /** Reads the edition from the author's myst.yml before any merge. Throws a {@link UserError}
- *  naming the file when the edition is missing or the file sets an engine version. */
+ *  naming the file when the edition is missing. */
 export function readEditionRaw(doc: Document, mystPath = 'myst.yml'): string {
-  if (doc.hasIn(['project', 'options', 'oaktree-sapling', 'version'])) {
-    throw new UserError(msg.build.versionInMyst(mystPath));
-  }
   const edition = doc.getIn(['project', 'options', 'oaktree-sapling', 'edition']);
   if (typeof edition !== 'string' || !edition) {
     throw new UserError(msg.build.missingEdition(mystPath));

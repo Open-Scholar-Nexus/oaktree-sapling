@@ -299,53 +299,6 @@ describe('cmdUpgrade', () => {
     expect(opened[0]!.paths).toEqual([PINS]);
   });
 
-  it("moves an older paper's version out of myst.yml into pins.yml", async () => {
-    const repo = makeRepo();
-    // An older paper: the version in myst.yml, none in pins.yml.
-    const pins = pinsOf(repo);
-    pins.delete('engine_version');
-    pins.delete('engine_commit');
-    writeFileSync(join(repo, PINS), pins.toString());
-    const mystPath = join(repo, 'myst.yml');
-    const myst = parseDocument(readFileSync(mystPath, 'utf8'));
-    myst.setIn(['project', 'options', 'oaktree-sapling', 'version'], 'v0.9.0');
-    writeFileSync(mystPath, myst.toString());
-
-    const { pr, opened } = fakePr();
-    const out = await cmdUpgrade(
-      { repoRoot: repo },
-      deps(pr, 'v1.0.0', () => TEMPLATE_ROOT),
-    );
-    expect(out.exitCode).toBe(0);
-    expect(pinsOf(repo).get('engine_version')).toBe('v1.0.0');
-    expect(pinsOf(repo).get('engine_commit')).toBe(answers.commit);
-    const after = parseDocument(readFileSync(mystPath, 'utf8'));
-    expect(after.hasIn(['project', 'options', 'oaktree-sapling', 'version'])).toBe(false);
-    expect(after.getIn(['project', 'options', 'oaktree-sapling', 'edition'])).toBe('ed-2026');
-    expect(opened[0]!.paths).toEqual(expect.arrayContaining([PINS, 'myst.yml']));
-  });
-
-  it("moves an older paper's version even when it is ahead of the newest release", async () => {
-    const repo = makeRepo();
-    const pins = pinsOf(repo);
-    pins.delete('engine_version');
-    pins.delete('engine_commit');
-    writeFileSync(join(repo, PINS), pins.toString());
-    const mystPath = join(repo, 'myst.yml');
-    const myst = parseDocument(readFileSync(mystPath, 'utf8'));
-    myst.setIn(['project', 'options', 'oaktree-sapling', 'version'], 'v1.1.0-dev.3');
-    writeFileSync(mystPath, myst.toString());
-
-    const { pr, opened } = fakePr();
-    const out = await cmdUpgrade(
-      { repoRoot: repo },
-      deps(pr, 'v1.0.0', () => TEMPLATE_ROOT),
-    );
-    expect(out.result.pin_ahead).toBeUndefined();
-    expect(pinsOf(repo).get('engine_version')).toBe('v1.0.0');
-    expect(opened).toHaveLength(1);
-  });
-
   it('a repo already at the target gets no pull request', async () => {
     const repo = makeRepo(); // version v1.0.0, workflows match the template
     const { pr, opened } = fakePr();

@@ -214,11 +214,10 @@ export function compose(input: ComposeInput): ComposeResult {
   const { engineRoot, journalRoot, resolvedProject, edition, baseUrl, assetOverrides = {} } = input;
 
   // The edition is read before the merge and after it; an edition config declaring
-  // `project.options` could make them differ, or name an engine version, which only pins.yml
-  // sets.
+  // `project.options` could make them differ.
   const resolved = readEngineOptions(resolvedProject.options);
-  if (resolved.edition !== edition || resolved.version !== undefined) {
-    throw new Error(msg.build.coordinateMismatch(edition, resolved.edition, resolved.version));
+  if (resolved.edition !== edition) {
+    throw new Error(msg.build.coordinateMismatch(edition, resolved.edition));
   }
 
   const { extendsChain, warnings } = extendsChainFor({ engineRoot, journalRoot, edition });

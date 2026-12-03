@@ -268,14 +268,6 @@ describe('compose: the edition read from myst.yml and after extends must agree',
     };
     expect(() => compose(base({ resolvedProject: skewed }))).toThrow(/mismatch/);
   });
-
-  it('throws when an extended config names an engine version, which only pins.yml sets', () => {
-    const skewed: ResolvedProject = {
-      ...resolvedProject,
-      options: { 'oaktree-sapling': { version: 'v9.9.9', edition: EDITION } },
-    };
-    expect(() => compose(base({ resolvedProject: skewed }))).toThrow(/mismatch/);
-  });
 });
 
 describe('unfetchableTemplateUrl: the template URLs myst-templates cannot download', () => {
