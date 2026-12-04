@@ -135,6 +135,7 @@ describe.skipIf(bundleState() === 'absent')('--json gates the machine envelope',
     const dir = mkdtempSync(join(tmpdir(), 'oak-cliout-'));
     for (const f of ['bib.bib', 'index.md', 'myst.yml'])
       copyFileSync(join(fixturePaper, f), join(dir, f));
+    cpSync(join(fixturePaper, '.github'), join(dir, '.github'), { recursive: true });
     return dir;
   }
 
@@ -198,7 +199,8 @@ describe.skipIf(bundleState() === 'absent')('--json gates the machine envelope',
     mkdirSync(join(dir, '.github', 'actions', 'engine'), { recursive: true });
     writeFileSync(
       join(dir, '.github', 'actions', 'engine', 'pins.yml'),
-      `engine_repo: Open-Scholar-Nexus/oaktree-sapling\njournal_repo: ${journalRepo}\n`,
+      `engine_repo: Open-Scholar-Nexus/oaktree-sapling\njournal_repo: ${journalRepo}\n` +
+        `engine_version: v0.3.0\nengine_commit: ${'c'.repeat(40)}\n`,
     );
     const mirrors = mkdtempSync(join(tmpdir(), 'oak-mirrors-'));
     const journal = join(mirrors, 'me', 'journal.git');
@@ -330,17 +332,16 @@ describe.skipIf(bundleState() === 'absent')('a broken paper gets a sentence, nev
     expect(stderr).not.toContain('::error::');
   }, 60_000);
 
-  it('a paper whose myst.yml lost its engine version names the file and the fix', () => {
+  it('a paper whose pins.yml lost its engine version names the file and the fix', () => {
     const dir = mkdtempSync(join(tmpdir(), 'oak-nocoord-'));
-    for (const f of ['bib.bib', 'index.md', 'myst.yml'])
-      copyFileSync(join(fixturePaper, f), join(dir, f));
-    const authorPath = join(dir, 'myst.yml');
-    writeFileSync(authorPath, readFileSync(authorPath, 'utf8').replace(/\n\s*version: .*/, ''));
+    cpSync(fixturePaper, dir, { recursive: true });
+    const pinsPath = join(dir, '.github', 'actions', 'engine', 'pins.yml');
+    writeFileSync(pinsPath, readFileSync(pinsPath, 'utf8').replace(/\nengine_version: .*/, ''));
 
     const { code, stderr } = oak(['build', '--paper', dir, '--no-journal']);
     expect(code).toBe(2);
-    expect(stderr).toContain(authorPath);
-    expect(stderr).toContain('project.options.oaktree-sapling');
+    expect(stderr).toContain('.github/actions/engine/pins.yml');
+    expect(stderr).toContain('engine_version');
     expect(stderr).not.toContain('::error::');
     expect(stderr).not.toContain('cli.cjs:');
   }, 60_000);
@@ -736,10 +737,13 @@ describe.skipIf(bundleState() === 'absent')('the paper commands hand off to the 
     const dir = mkdtempSync(join(tmpdir(), 'oak-pinned-'));
     writeFileSync(
       join(dir, 'myst.yml'),
-      'version: 1\nproject:\n  options:\n    oaktree-sapling:\n      version: v9.9.9\n      edition: e\n',
+      'version: 1\nproject:\n  options:\n    oaktree-sapling:\n      edition: e\n',
     );
     mkdirSync(join(dir, '.github', 'actions', 'engine'), { recursive: true });
-    writeFileSync(join(dir, '.github', 'actions', 'engine', 'pins.yml'), 'engine_repo: ../..\n');
+    writeFileSync(
+      join(dir, '.github', 'actions', 'engine', 'pins.yml'),
+      `engine_repo: ../..\nengine_version: v9.9.9\nengine_commit: ${'c'.repeat(40)}\n`,
+    );
     const cache = mkdtempSync(join(tmpdir(), 'oak-pinned-cache-'));
     for (const verb of ['build', 'validate', 'start']) {
       for (const paper of [['--paper', dir], [`--paper=${dir}`]]) {
@@ -783,18 +787,14 @@ describe.skipIf(bundleState() === 'absent')('oak bootstrap hands off to --engine
 describe.skipIf(bundleState() === 'absent')('fetching the pinned oak', () => {
   beforeAll(assertBundleNotStale);
 
-  /** A paper pinning v9.9.9 of `engineRepo`, served from a local mirror whose `dist/cli.cjs`
-   *  records how it was run. */
-  function forkPaper(engineRepo = 'someone/fork') {
+  /** A paper pinning v9.9.9 of `engineRepo` at the commit the tag points at (or `commit`),
+   *  served from a local mirror whose `dist/cli.cjs` records how it was run. A branch named
+   *  v9.9.9 carries other code, which a fetch by the tag's full ref never runs. */
+  function forkPaper(engineRepo = 'someone/fork', commit?: string) {
     const dir = mkdtempSync(join(tmpdir(), 'oak-pinned-fork-'));
     writeFileSync(
       join(dir, 'myst.yml'),
-      'version: 1\nproject:\n  options:\n    oaktree-sapling:\n      version: v9.9.9\n      edition: e\n',
-    );
-    mkdirSync(join(dir, '.github', 'actions', 'engine'), { recursive: true });
-    writeFileSync(
-      join(dir, '.github', 'actions', 'engine', 'pins.yml'),
-      `engine_repo: ${engineRepo}\n`,
+      'version: 1\nproject:\n  options:\n    oaktree-sapling:\n      edition: e\n',
     );
     const mirrors = mkdtempSync(join(tmpdir(), 'oak-mirrors-'));
     const fork = join(mirrors, `${engineRepo}.git`);
@@ -809,6 +809,17 @@ describe.skipIf(bundleState() === 'absent')('fetching the pinned oak', () => {
     git('add', '-A');
     git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'fork');
     git('tag', 'v9.9.9');
+    const tagged = spawnSync('git', ['-C', fork, 'rev-parse', 'HEAD'], {
+      encoding: 'utf8',
+    }).stdout.trim();
+    git('checkout', '-qb', 'v9.9.9');
+    writeFileSync(join(fork, 'dist', 'cli.cjs'), 'process.exit(66);\n');
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'shadow');
+    mkdirSync(join(dir, '.github', 'actions', 'engine'), { recursive: true });
+    writeFileSync(
+      join(dir, '.github', 'actions', 'engine', 'pins.yml'),
+      `engine_repo: ${engineRepo}\nengine_version: v9.9.9\nengine_commit: ${commit ?? tagged}\n`,
+    );
     const ran = join(mirrors, 'ran.json');
     const env = {
       OAK_USE_RUNNING: undefined,
@@ -843,6 +854,15 @@ describe.skipIf(bundleState() === 'absent')('fetching the pinned oak', () => {
       env: '1',
     });
     expect(existsSync(join(env.XDG_CACHE_HOME, 'oak', ...repo.split('/'), 'v9.9.9'))).toBe(true);
+  });
+
+  it('refuses to run a tag that no longer points at the pinned commit', () => {
+    const repo = 'Open-Scholar-Nexus/oaktree-sapling';
+    const { dir, env, ran } = forkPaper(repo, 'e'.repeat(40));
+    const { code, stderr } = oak(['build', '--paper', dir, '--yes'], env);
+    expect(code).toBe(2);
+    expect(stderr).toContain('the tag moved');
+    expect(existsSync(ran)).toBe(false);
   });
 });
 

@@ -36,6 +36,18 @@ import {
 } from '../src/upgrade.js';
 
 const TEMPLATE_ROOT = 'templates/paper';
+const PINS = '.github/actions/engine/pins.yml';
+
+/** Sets `key` in the repo's pins.yml. */
+function setPin(repo: string, key: string, value: string): void {
+  const path = join(repo, PINS);
+  const doc = parseDocument(readFileSync(path, 'utf8'));
+  doc.set(key, value);
+  writeFileSync(path, doc.toString());
+}
+
+/** The repo's pins.yml, parsed. */
+const pinsOf = (repo: string) => parseDocument(readFileSync(join(repo, PINS), 'utf8'));
 const tmp = (p = 'oak-up-') => mkdtempSync(join(tmpdir(), p));
 
 const answers: TemplateAnswers = {
@@ -43,8 +55,16 @@ const answers: TemplateAnswers = {
   journalRepo: 'me/journal-repo',
   owner: '@alice',
   version: 'v1.0.0',
+  commit: 'c'.repeat(40),
   edition: 'ed-2026',
 };
+
+/** The commit the fake template fetch reports for a tag: v1.0.0's is the one {@link answers}
+ *  pins, and every other tag gets its own. */
+const commitOf = (tag: string): string =>
+  tag === answers.version
+    ? answers.commit
+    : (tag.replace(/[^0-9]/g, '') + 'd'.repeat(40)).slice(0, 40);
 
 /** A paper repo on disk (the template's workflows and starter content) at version v1.0.0. */
 function makeRepo(): string {
@@ -154,10 +174,17 @@ function fakePr() {
   return { pr, opened };
 }
 
-function deps(pr: UpgradePr, target: string, materialize: () => string): UpgradeDeps {
+function deps(
+  pr: UpgradePr,
+  target: string,
+  materialize: (engineRepo: string, tag: string) => string,
+): UpgradeDeps {
   return {
     resolveTarget: () => target,
-    materializeTemplate: materialize,
+    materializeTemplate: (engineRepo, tag) => ({
+      root: materialize(engineRepo, tag),
+      commit: commitOf(tag),
+    }),
     pr,
     log: () => {},
     confirm: async () => true,
@@ -247,11 +274,29 @@ describe('cmdUpgrade', () => {
     );
     expect(out.result.version_bumped).toBe(true);
     expect(out.result.drift).toEqual(['.github/workflows/build-paper.yml']);
-    const myst = parseDocument(readFileSync(join(repo, 'myst.yml'), 'utf8'));
-    expect(myst.getIn(['project', 'options', 'oaktree-sapling', 'version'])).toBe('v3.0.0');
-    expect(opened[0]!.paths).toContain('myst.yml');
+    expect(pinsOf(repo).get('engine_version')).toBe('v3.0.0');
+    expect(pinsOf(repo).get('engine_commit')).toBe(commitOf('v3.0.0'));
+    expect(opened[0]!.paths).toContain(PINS);
+    expect(opened[0]!.paths).not.toContain('myst.yml');
     expect(opened[0]!.paths).toContain('.github/workflows/build-paper.yml');
     expect(opened[0]!.branch).toBe('oak/upgrade-v3.0.0');
+  });
+
+  it('pins the new commit when the tag moved, and says so', async () => {
+    const repo = makeRepo();
+    setPin(repo, 'engine_commit', 'e'.repeat(40));
+    const lines: string[] = [];
+    const { pr, opened } = fakePr();
+    await cmdUpgrade(
+      { repoRoot: repo, to: 'v1.0.0' },
+      {
+        ...deps(pr, 'v1.0.0', () => TEMPLATE_ROOT),
+        confirm: async (plan) => (lines.push(...plan), true),
+      },
+    );
+    expect(lines.join('\n')).toMatch(/tag moved/);
+    expect(pinsOf(repo).get('engine_commit')).toBe(answers.commit);
+    expect(opened[0]!.paths).toEqual([PINS]);
   });
 
   it('a repo already at the target gets no pull request', async () => {
@@ -271,10 +316,7 @@ describe('the newest release', () => {
   /** A paper repo pinned at `pin`. */
   function pinned(pin: string): string {
     const repo = makeRepo();
-    const myst = join(repo, 'myst.yml');
-    const doc = parseDocument(readFileSync(myst, 'utf8'));
-    doc.setIn(['project', 'options', 'oaktree-sapling', 'version'], pin);
-    writeFileSync(myst, doc.toString());
+    setPin(repo, 'engine_version', pin);
     return repo;
   }
 
@@ -421,8 +463,7 @@ describe('the minimum engine version the workflows declare', () => {
       deps(pr, 'v2.0.0', () => templateNeeding('v2.0.0')),
     );
     expect(out.exitCode).toBe(0);
-    expect(opened[0]!.paths).toContain('myst.yml');
-    expect(opened[0]!.paths).toContain('.github/actions/engine/pins.yml');
+    expect(opened[0]!.paths).toContain(PINS);
   });
 
   it('refuses a --to below it, and changes nothing', async () => {
@@ -462,10 +503,7 @@ describe('the minimum engine version the workflows declare', () => {
 
   it('--files-only refuses to leave a pin that is not a release tag', async () => {
     const repo = makeRepo();
-    const myst = join(repo, 'myst.yml');
-    const doc = parseDocument(readFileSync(myst, 'utf8'));
-    doc.setIn(['project', 'options', 'oaktree-sapling', 'version'], 'main');
-    writeFileSync(myst, doc.toString());
+    setPin(repo, 'engine_version', 'main');
     const { pr, opened } = fakePr();
     const out = await cmdUpgrade(
       { repoRoot: repo, to: 'v2.0.0', filesOnly: true },

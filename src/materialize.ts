@@ -11,16 +11,15 @@ import {
   writeDerivedDoc,
   setExtends,
   applyOwnOverride,
-  readEngineCoordinateRaw,
+  readEditionRaw,
   readBrandAssetOptions,
   readJournalTypstTemplate,
   DERIVED_CONFIG_FILE,
   dropJournalStamp,
 } from './yaml-io.js';
-import { ENGINE_VERSION, type JournalStamp } from './schema.js';
+import type { JournalStamp } from './schema.js';
+import { readEngineVersion } from './pinned.js';
 import type { PaperFromMyst } from './journal-checks.js';
-import * as msg from './messages.js';
-import { UserError } from './messages.js';
 
 export interface BuildOpts {
   all?: boolean;
@@ -140,13 +139,10 @@ export async function materializeDerived(
   const derivedPath = join(paperRoot, DERIVED_CONFIG_FILE);
   const doc = readDoc(authorPath);
 
-  // The version and edition, read before the merge. `authorPath` names the file in
-  // the error.
-  const { version: engineVersion, edition } = readEngineCoordinateRaw(doc, authorPath);
-  // Refused as the engine action refuses it, also when OAK_USE_RUNNING skips `handOff`.
-  if (!ENGINE_VERSION.test(engineVersion)) {
-    throw new UserError(msg.build.badEngineVersion(engineVersion, authorPath));
-  }
+  // The edition, read before the merge. The version is checked as the engine action checks it,
+  // also when OAK_USE_RUNNING skips `handOff` in pinned.ts.
+  const edition = readEditionRaw(doc, authorPath);
+  readEngineVersion(paperRoot);
 
   // Pass 1. The author's config fills the derived file's base, where myst's merge is predictable,
   // and the engine layers stay `extends:`. Extending the author's myst.yml instead would make its
@@ -174,7 +170,6 @@ export async function materializeDerived(
     engineRoot,
     journalRoot,
     resolvedProject,
-    engineVersion,
     edition,
     baseUrl,
     assetOverrides,

@@ -137,8 +137,6 @@ export interface ComposeInput {
   journalRoot: string | null;
   /** The project as myst resolved it (`loadConfig().project`). Read only. */
   resolvedProject: ResolvedProject;
-  /** oak's version, read before the merge. */
-  engineVersion: string;
   /** The paper's edition, read before the merge; selects `editions/<edition>.yml`. */
   edition: string;
   /** `/<repo>` in CI for GitHub Pages; empty locally and for previews. */
@@ -213,23 +211,13 @@ export function extendsChainFor(input: {
 }
 
 export function compose(input: ComposeInput): ComposeResult {
-  const {
-    engineRoot,
-    journalRoot,
-    resolvedProject,
-    engineVersion,
-    edition,
-    baseUrl,
-    assetOverrides = {},
-  } = input;
+  const { engineRoot, journalRoot, resolvedProject, edition, baseUrl, assetOverrides = {} } = input;
 
-  // The engine action reads the version and edition before the merge, the CLI after it; an
-  // edition config declaring `project.options` could make them differ.
+  // The edition is read before the merge and after it; an edition config declaring
+  // `project.options` could make them differ.
   const resolved = readEngineOptions(resolvedProject.options);
-  if (resolved.version !== engineVersion || resolved.edition !== edition) {
-    throw new Error(
-      msg.build.coordinateMismatch(engineVersion, edition, resolved.version, resolved.edition),
-    );
+  if (resolved.edition !== edition) {
+    throw new Error(msg.build.coordinateMismatch(edition, resolved.edition));
   }
 
   const { extendsChain, warnings } = extendsChainFor({ engineRoot, journalRoot, edition });

@@ -2,14 +2,14 @@
  * Builds the fixture paper through the bundled CLI (`node dist/cli.cjs`) before a release is
  * cut.
  *
- * Skipped unless the bundle, typst and oak's template are all present, so `npm test` runs
- * anywhere. The release script bundles first, then this must pass.
+ * Renders with the typst in `typst.version` and fails without it (`npm run fetch:typst`). Skipped
+ * without `dist/cli.cjs` (bundle-state.ts).
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import {
   mkdtempSync,
-  copyFileSync,
+  cpSync,
   existsSync,
   readdirSync,
   mkdirSync,
@@ -23,22 +23,28 @@ import { parseDocument } from 'yaml';
 import { DERIVED_CONFIG_FILE } from '../src/yaml-io.js';
 import { ENGINE_ID_SENTINEL } from '../src/schema.js';
 import { TYPST_OUTPUT } from '../src/compose.js';
-import { assertBundleNotStale, canRenderPdf, typstTemplate } from './bundle-state.js';
+import {
+  assertBundleNotStale,
+  assertPinnedTypst,
+  bundleState,
+  typstTemplate,
+} from './bundle-state.js';
 import { readFileSync } from 'node:fs';
 
 const engineDir = fileURLToPath(new URL('..', import.meta.url));
 const bundle = join(engineDir, 'dist', 'cli.cjs');
 
-// No bundle skips; a stale bundle fails in beforeAll (bundle-state.ts).
-const runnable = canRenderPdf();
+// No bundle skips; a stale bundle or another typst fails in beforeAll (bundle-state.ts).
+const runnable = bundleState() !== 'absent';
 
 describe.skipIf(!runnable)('fixture build through the bundled CLI', () => {
-  beforeAll(assertBundleNotStale);
+  beforeAll(() => {
+    assertBundleNotStale();
+    assertPinnedTypst();
+  });
   it("renders a real PDF with the articles and oak's template", () => {
     const tmp = mkdtempSync(join(tmpdir(), 'oak-int-'));
-    for (const f of ['myst.yml', 'index.md', 'bib.bib']) {
-      copyFileSync(join(engineDir, 'test', 'fixture-paper', f), join(tmp, f));
-    }
+    cpSync(join(engineDir, 'test', 'fixture-paper'), tmp, { recursive: true });
 
     const authorBefore = readFileSync(join(tmp, 'myst.yml')); // the bytes before the build
 
@@ -78,14 +84,15 @@ describe.skipIf(!runnable)('fixture build through the bundled CLI', () => {
 });
 
 describe.skipIf(!runnable)('what oak build leaves for Stage 2', () => {
-  beforeAll(assertBundleNotStale);
+  beforeAll(() => {
+    assertBundleNotStale();
+    assertPinnedTypst();
+  });
   it('drops symlinks, leaves the pull request number and paper, and records the placeholder', () => {
     const repo = mkdtempSync(join(tmpdir(), 'oak-int-repo-'));
     const paper = join(repo, 'papers', 'one');
     mkdirSync(paper, { recursive: true });
-    for (const f of ['myst.yml', 'index.md', 'bib.bib']) {
-      copyFileSync(join(engineDir, 'test', 'fixture-paper', f), join(paper, f));
-    }
+    cpSync(join(engineDir, 'test', 'fixture-paper'), paper, { recursive: true });
     const myst = join(paper, 'myst.yml');
     const doc = parseDocument(readFileSync(myst, 'utf8'));
     doc.setIn(['project', 'id'], ENGINE_ID_SENTINEL);

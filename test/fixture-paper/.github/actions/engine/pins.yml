@@ -1,0 +1,6 @@
+# The fixture paper's engine pin, as oak bootstrap writes one. No journal repo: tests pass
+# --journal or --no-journal.
+engine_repo: Open-Scholar-Nexus/oaktree-sapling
+engine_version: v0.3.0
+engine_commit: 0123456789abcdef0123456789abcdef01234567
+journal_repo: .
