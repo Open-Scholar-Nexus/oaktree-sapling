@@ -139,8 +139,8 @@ export interface HandoffContext {
 const DEPOSIT_VERBS: HandoffVerb[] = ['release'];
 
 /** The oldest oak version the `oak release` steps are compatible with, and the
- *  `min_engine_version` in templates/paper/.github/actions/engine/pins.yml. A pin on a branch can
- *  name any version, so {@link DEPOSIT_VERBS} refuse a pin below this one. */
+ *  `min_engine_version` in templates/paper/.github/actions/engine/launchers-metadata.yml. A pin
+ *  on a branch can name any version, so {@link DEPOSIT_VERBS} refuse a pin below this one. */
 export const DEPOSIT_MIN_VERSION = 'v0.4.0-dev.6';
 
 /** Throws a {@link UserError} when `version` is below {@link DEPOSIT_MIN_VERSION}, or is no

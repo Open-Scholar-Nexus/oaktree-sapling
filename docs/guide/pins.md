@@ -5,7 +5,7 @@ Each paper runs one fixed release of oaktree-sapling, and the journal website bu
 
 ## Upgrade a paper
 
-A paper names its release in `.github/actions/engine/pins.yml`, with `engine_version`, such as `v1.0.0`, and `engine_commit`, the commit that the tag points at[^both]. Changes to `pins.yml` need an editor's review, so a paper moves to another release only when an editor approves it. To move a paper to the newest release, run:
+A paper names its release in `.github/actions/engine/pins.yml`, with `engine_version`, such as `v1.0.0`, and `engine_commit`, the commit that the tag points at[^both]. Changes to `pins.yml` need an editor's review, so a paper moves to another release only when an editor approves it. Beside it, `oak` writes `launchers-metadata.yml`, which names the release that the workflows come from and the oldest engine that they run with. Leave it as `oak` wrote it. To move a paper to the newest release, run:
 
 ```bash
 oak upgrade --repo <owner>/<paper-repo>

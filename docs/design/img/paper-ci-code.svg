@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 330" role="img" aria-label="Every workflow calls action.yml. The action takes the engine repository, the engine version and its commit, and the oldest engine version it accepts from pins.yml, installs paper-environment.yml in the build jobs, then checks out the engine's tag, checks that it is the pinned commit, and runs the verb. All of it is inside the CODEOWNERS gate. Local oak also reads pins.yml.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 330" role="img" aria-label="Every workflow calls action.yml. The action takes the engine repository, the engine version and its commit from pins.yml, and the oldest engine version it accepts from launchers-metadata.yml, installs paper-environment.yml in the build jobs, then checks out the engine's tag, checks that it is the pinned commit, and runs the verb. All of it is inside the CODEOWNERS gate. Local oak also reads pins.yml.">
 <style>
 svg{--bg:#f6f7f5;--panel:#ffffff;--ink:#1c2320;--muted:#5b6762;--blue:#2f6fd6;--green:#23875a;--grey:#80878a;--gate:#b27417;--blue-soft:rgba(47,111,214,.10);--green-soft:rgba(35,135,90,.10);--grey-soft:rgba(128,135,138,.10);--band:rgba(28,35,32,.035);--gate-soft:rgba(178,116,23,.06)}
 @media (prefers-color-scheme: dark){svg{--panel:#1b201e;--ink:#e3e8e5;--muted:#9aa5a0;--blue:#72a4f7;--green:#5cc28c;--grey:#9ba3a6;--gate:#e2a64a;--blue-soft:rgba(114,164,247,.12);--green-soft:rgba(92,194,140,.12);--grey-soft:rgba(155,163,166,.12);--band:rgba(227,232,229,.04);--gate-soft:rgba(226,166,74,.07)}}
@@ -56,8 +56,9 @@ svg{font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
         <text x="405" y="192" text-anchor="middle" class="t-sm">resolve · check out · run</text>
 
         <!-- pins -->
-        <rect x="325" y="58" width="160" height="40" rx="6" class="box"/>
-        <text x="405" y="83" text-anchor="middle" class="t-mono">pins.yml</text>
+        <rect x="318" y="58" width="174" height="40" rx="6" class="box"/>
+        <text x="405" y="75" text-anchor="middle" class="t-mono">pins.yml</text>
+        <text x="405" y="91" text-anchor="middle" class="t-mono">launchers-metadata.yml</text>
         <line x1="405" y1="98" x2="405" y2="153" class="l k dash" marker-end="url(#k2)"/>
         <text x="411" y="116" class="t-k">engine repo,</text>
         <text x="411" y="130" class="t-k">version, commit,</text>
@@ -72,7 +73,7 @@ svg{font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
         <!-- local oak -->
         <rect x="540" y="62" width="110" height="32" rx="6" class="box q"/>
         <text x="595" y="83" text-anchor="middle" class="t-mono">local oak</text>
-        <line x1="540" y1="78" x2="487" y2="78" class="l k dash" marker-end="url(#k2)"/>
+        <line x1="540" y1="78" x2="494" y2="78" class="l k dash" marker-end="url(#k2)"/>
 
         <!-- engine -->
         <line x1="485" y1="168" x2="688" y2="168" class="l k" marker-end="url(#k2)"/>

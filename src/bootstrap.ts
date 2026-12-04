@@ -55,6 +55,14 @@ export interface TemplateAnswers {
 const JOURNAL_NAME_PLACEHOLDER = 'Acorn Annals';
 
 const RENDER_PINS = posix.join('.github', 'actions', 'engine', 'pins.yml');
+/** Engine-owned facts about the launchers: written with them, never edited, and replaced by
+ *  `oak upgrade`. */
+export const LAUNCHERS_METADATA_PATH = posix.join(
+  '.github',
+  'actions',
+  'engine',
+  'launchers-metadata.yml',
+);
 const RENDER_CODEOWNERS = 'CODEOWNERS';
 const RENDER_MYST = 'myst.yml';
 const RENDER_SITE_INDEX = posix.join('pages', 'index.md');
@@ -148,6 +156,14 @@ export function renderPins(templateRoot: string, answers: TemplateAnswers): stri
   return doc.toString();
 }
 
+/** launchers-metadata.yml with `launchers_version` set to `version`, the release the template
+ *  comes from. */
+export function renderLaunchersMetadata(templateRoot: string, version: string): string {
+  const doc = readDoc(join(templateRoot, LAUNCHERS_METADATA_PATH));
+  doc.set('launchers_version', version);
+  return doc.toString();
+}
+
 /** A gated CODEOWNERS line: indent, path and spacing (1), the path (2), the owner column (3). */
 const CODEOWNERS_LINE = /^(\s*(\S+)\s+)(\S.*)$/;
 
@@ -203,8 +219,8 @@ export function renderMyst(templateRoot: string, answers: TemplateAnswers): stri
 }
 
 /**
- * Renders the paper template into `destRoot`: `pins.yml`, `CODEOWNERS` and `myst.yml` from the
- * settings, every other file copied, the README left out. Returns the written paths (posix).
+ * Renders the paper template into `destRoot`: `pins.yml`, `launchers-metadata.yml`, `CODEOWNERS`
+ * and `myst.yml` from the settings, every other file copied, the README left out. Returns the written paths (posix).
  */
 export function renderPaperTemplate(
   paperRoot: string,
@@ -215,6 +231,8 @@ export function renderPaperTemplate(
   for (const rel of listFiles(paperRoot)) {
     if (EXCLUDE_FROM_STAMP.has(rel.split('/')[0]!)) continue;
     if (rel === RENDER_PINS) writeRel(destRoot, rel, renderPins(paperRoot, answers));
+    else if (rel === LAUNCHERS_METADATA_PATH)
+      writeRel(destRoot, rel, renderLaunchersMetadata(paperRoot, answers.version));
     else if (rel === RENDER_CODEOWNERS)
       writeRel(
         destRoot,

@@ -31,7 +31,8 @@ runs:
         engine=$(yq '.engine_repo // ""' "$pins")
         ref=$(yq '.engine_version // ""' "$pins")
         commit=$(yq '.engine_commit // ""' "$pins")
-        min=$(yq '.min_engine_version // ""' "$pins")
+        meta=.github/actions/engine/launchers-metadata.yml
+        min=$(yq '.min_engine_version // ""' "$meta")
 
         # Release tags only, on every event: a pull request's pins.yml can name fork code.
         # https://scholar.nexus/oaktree-sapling/design/paper-ci#design-paper-ci-engine-ref
@@ -45,10 +46,10 @@ runs:
         # min_engine_version refuses engines incompatible with these workflows.
         # Orders versions: vX.Y.Z-dev.N sorts as X.Y.Z.0.N, before vX.Y.Z as X.Y.Z.1.0.
         if [ -n "$min" ]; then
-          [[ "$min" =~ $version ]] || fail "min_engine_version in $pins is not a release tag like v1.2.3"
+          [[ "$min" =~ $version ]] || fail "min_engine_version in $meta is not a release tag like v1.2.3"
           key() { local v="${1#v}"; case "$v" in *-dev.*) echo "${v%%-*}.0.${v##*.}" ;; *) echo "$v.1.0" ;; esac; }
           printf '%s\n' "$(key "$min")" "$(key "$ref")" | sort -VC ||
-            fail "$pins pins engine $ref; these workflows need $min or newer. Run oak upgrade."
+            fail "$pins pins engine $ref; these workflows need $min or newer ($meta). Run oak upgrade."
         fi
 
         {
