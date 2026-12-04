@@ -60,8 +60,8 @@ export GIT_AUTHOR_EMAIL="${GIT_AUTHOR_EMAIL:-oak-release-bot@users.noreply.githu
 export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME"
 export GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
 # Unstage on any exit, so the build cannot ride the next local commit onto a branch [R112].
-trap 'git reset -q -- dist/cli.cjs bin/typst 2>/dev/null || true' EXIT
-git add -f dist/cli.cjs bin/typst
+trap 'git reset -q -- dist/cli.cjs dist/THIRD-PARTY-LICENSES.txt bin/typst 2>/dev/null || true' EXIT
+git add -f dist/cli.cjs dist/THIRD-PARTY-LICENSES.txt bin/typst
 tree="$(git write-tree)"
 leaf="$(git commit-tree "$tree" -p "$src_sha" -m "release: $version (engine bundle + typst)")"
 git reset -q
