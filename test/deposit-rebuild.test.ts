@@ -157,7 +157,7 @@ describe.skipIf(!runnable)('rebuilding the PDF from a deposit', () => {
       repo: 'o/r',
       commit: 'unused',
     });
-    const provenance = { repo: 'o/r' } as BundleProvenance;
+    const provenance = { pdf: 'paper.pdf', repo: 'o/r' } as BundleProvenance;
     const out = join(tmp, 'deposit');
     await buildBundle(
       out,

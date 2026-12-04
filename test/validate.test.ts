@@ -156,6 +156,12 @@ describe('checkDepositNames [R28]', () => {
     expect(checkDepositNames({ paperRoot: '/paper' }, depositOf(name))).toHaveLength(1);
   });
 
+  it("errors on a deposit/ file that takes the PDF's name, and allows any other PDF", () => {
+    const paper = { paperRoot: '/paper', pdfName: 'sample.pdf' };
+    expect(checkDepositNames(paper, depositOf('sample.pdf'))[0]!.message).toContain('sample.pdf');
+    expect(checkDepositNames(paper, depositOf('paper.pdf'))).toEqual([]);
+  });
+
   it('passes a deposit/ of ordinary supplements, and an absent one', () => {
     expect(checkDepositNames({ paperRoot: '/paper' }, depositOf('data.csv'))).toEqual([]);
     expect(checkDepositNames({ paperRoot: '/paper' }, depositOf())).toEqual([]);
@@ -343,7 +349,7 @@ describe('runValidate: exit codes with the fixture journal', () => {
       { repo: 'open-scholar-nexus/fixture-sample-paper' },
       {
         existsProbe: () => true,
-        listTree: (dir) => (dir.endsWith('deposit') ? ['paper.pdf'] : []),
+        listTree: (dir) => (dir.endsWith('deposit') ? ['fixture-2026-sample-paper.pdf'] : []),
       },
     );
     expect(out.exitCode).toBe(1);

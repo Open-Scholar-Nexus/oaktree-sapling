@@ -344,9 +344,21 @@ export type IdCheckResult =
  *  `test/schema.test.ts` keeps it in step with `templates/paper/myst.yml`. */
 export const ENGINE_ID_SENTINEL = 'CHANGE-ME-template-placeholder';
 
+/** The characters a paper id may use, whatever the journal's `id_pattern`: the id names the
+ *  PDF readers download ({@link pdfFileName}). */
+export const FILE_SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+/** `<id>.pdf`, the name readers get the paper's PDF under, on the website and in the deposit.
+ *  Throws a UserError for an id outside {@link FILE_SAFE_ID}. */
+export function pdfFileName(id: string): string {
+  if (!FILE_SAFE_ID.test(id)) throw new msg.UserError(msg.validate.idNotFileName(id));
+  return `${id}.pdf`;
+}
+
 /**
- * Rejects a placeholder id or one that does not match the journal's id pattern. It needs only the
- * paper's id and the journal's settings, so it is an error everywhere.
+ * Rejects a placeholder id, one that cannot name a file ({@link FILE_SAFE_ID}), or one that does
+ * not match the journal's id pattern. It needs only the paper's id and the journal's settings,
+ * so it is an error everywhere.
  */
 export function checkIdShape(
   id: string,
@@ -358,6 +370,9 @@ export function checkIdShape(
       severity: 'error',
       message: msg.validate.idPlaceholder(id),
     };
+  }
+  if (!FILE_SAFE_ID.test(id)) {
+    return { ok: false, severity: 'error', message: msg.validate.idNotFileName(id) };
   }
   if (policy.id_pattern) {
     const re = new RegExp(policy.id_pattern);

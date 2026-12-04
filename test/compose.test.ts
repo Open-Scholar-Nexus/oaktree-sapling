@@ -6,6 +6,7 @@ import {
   type ResolvedProject,
 } from '../src/compose.js';
 import { themeZipUrl } from '../src/assets.js';
+import { UserError } from '../src/messages.js';
 
 const ENGINE = '.engine';
 const JOURNAL = '.journal';
@@ -151,7 +152,9 @@ describe("compose: the paper's other options are kept", () => {
     const r = compose(base());
     expect(r.ownOverride.project).toEqual({
       exports: [expect.objectContaining({ id: 'typst-pdf' })],
-      downloads: [{ id: 'typst-pdf', title: 'PDF export' }],
+      downloads: [
+        { id: 'typst-pdf', title: 'PDF export', filename: 'fixture-2026-sample-paper.pdf' },
+      ],
     });
     expect(r.ownOverride.project).not.toHaveProperty('options');
   });
@@ -162,6 +165,23 @@ describe('compose: the PDF download', () => {
     const r = compose(base({ pdfDownload: false }));
     expect(r.ownOverride.project).not.toHaveProperty('downloads');
     expect(r.ownOverride.project!.exports![0]!.id).toBe('typst-pdf');
+  });
+
+  it("saves under the paper's id, so a reader's downloads keep distinct names", () => {
+    const r = compose(base());
+    expect(r.ownOverride.project!.downloads![0]!.filename).toBe('fixture-2026-sample-paper.pdf');
+  });
+
+  it("keeps myst's own file name when the paper has no id yet", () => {
+    const { id: _id, ...noId } = resolvedProject;
+    const r = compose(base({ resolvedProject: noId }));
+    expect(r.ownOverride.project!.downloads![0]).not.toHaveProperty('filename');
+  });
+
+  it('refuses an id that cannot name a file', () => {
+    expect(() => compose(base({ resolvedProject: { ...resolvedProject, id: '../x' } }))).toThrow(
+      UserError,
+    );
   });
 
   it('is left out when there is no typst export to download', () => {

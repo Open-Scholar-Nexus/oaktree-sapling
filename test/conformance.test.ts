@@ -28,6 +28,8 @@ import { UPGRADE_BRANCH_PREFIX } from '../src/upgrade.js';
 import { pagesUrl } from '../src/schema.js';
 
 const REPO = 'me/fixture-paper-repo';
+const PAPER_ID = 'conformance-paper';
+const PAPER_PDF = `${PAPER_ID}.pdf`;
 
 /** An in-memory test repo: labelled pull requests, branches and tags. Behaves like the real
  *  one: listBranches filters by prefix, listTags by marker, and deletes skip what is gone. */
@@ -231,6 +233,7 @@ function fakeCertGh(
     comments?: (pr: number) => string[];
     commitComments?: (sha: string) => string[];
     committedDoi?: () => string | null;
+    committedPaperId?: () => string | null;
     committedEngineVersion?: () => string | null;
     committedJournalRepo?: () => string | null;
     releaseAssets?: (tag: string) => string[];
@@ -316,12 +319,15 @@ function fakeCertGh(
     commitComments: (_r, sha) =>
       (over.commitComments ?? ((s) => (s === 'main-sha' ? [RELEASE_COMMENT] : [])))(sha),
     committedDoi: () => (over.committedDoi ?? (() => '10.5072/zenodo.562233'))(),
+    committedPaperId: () => (over.committedPaperId ?? (() => PAPER_ID))(),
     committedEngineVersion: () => (over.committedEngineVersion ?? (() => TAG))(),
     committedJournalRepo: () => (over.committedJournalRepo ?? (() => 'o/journal'))(),
     defaultBranchSha: () => 'main-sha',
     pushTag: (_r, tag, sha) => pushedTags.push([tag, sha]),
     releaseAssets: (_r, tag) =>
-      (over.releaseAssets ?? (() => [...RESERVED_BUNDLE_NAMES, JOURNAL_BUNDLE_NAME]))(tag),
+      (over.releaseAssets ?? (() => [PAPER_PDF, ...RESERVED_BUNDLE_NAMES, JOURNAL_BUNDLE_NAME]))(
+        tag,
+      ),
     deleteRelease: (_r, tag) => deletedReleases.push(tag),
     sweepForkBranches: (forkRepo, _tok, _prefix) => {
       sweptForkBranches.push(forkRepo);
@@ -372,7 +378,7 @@ describe('cmdConformanceRun', () => {
       previewPr: 21,
       previewUrl: 'https://cert-x.oaktree-sapling-test.pages.dev',
       depositTag: CERT_DEPOSIT_TAG,
-      releaseAssets: [...RESERVED_BUNDLE_NAMES, JOURNAL_BUNDLE_NAME],
+      releaseAssets: [PAPER_PDF, ...RESERVED_BUNDLE_NAMES, JOURNAL_BUNDLE_NAME],
       failingChecksPr: 41,
     });
     expect(gh.labeled).toEqual([
@@ -648,7 +654,7 @@ describe('cmdConformanceRun', () => {
 
   it('fails at the deposit when the GitHub release is missing a deposit file', async () => {
     const gh = fakeCertGh({
-      releaseAssets: () => RESERVED_BUNDLE_NAMES.filter((n) => n !== 'engine.zip'),
+      releaseAssets: () => [PAPER_PDF, ...RESERVED_BUNDLE_NAMES.filter((n) => n !== 'engine.zip')],
     });
     const out = await cmdConformanceRun({ repo: REPO, tag: TAG }, runDeps(gh));
     expect(out.exitCode).toBe(1);
@@ -659,7 +665,7 @@ describe('cmdConformanceRun', () => {
   });
 
   it('expects journal.zip when the test repo names a journal repo of its own', async () => {
-    const gh = fakeCertGh({ releaseAssets: () => [...RESERVED_BUNDLE_NAMES] });
+    const gh = fakeCertGh({ releaseAssets: () => [PAPER_PDF, ...RESERVED_BUNDLE_NAMES] });
     const out = await cmdConformanceRun({ repo: REPO, tag: TAG }, runDeps(gh));
     expect(out.result).toMatchObject({ status: 'failed', path: 'deposit' });
     expect(out.result.failure).toContain(JOURNAL_BUNDLE_NAME);
@@ -668,10 +674,19 @@ describe('cmdConformanceRun', () => {
   it('expects no journal.zip when the test repo is its own journal', async () => {
     const gh = fakeCertGh({
       committedJournalRepo: () => '.',
-      releaseAssets: () => [...RESERVED_BUNDLE_NAMES],
+      releaseAssets: () => [PAPER_PDF, ...RESERVED_BUNDLE_NAMES],
     });
     const out = await cmdConformanceRun({ repo: REPO, tag: TAG }, runDeps(gh));
     expect(out.exitCode).toBe(0);
+  });
+
+  it("fails at the deposit when the release's PDF is not named after the paper's id", async () => {
+    const gh = fakeCertGh({
+      releaseAssets: () => ['paper.pdf', ...RESERVED_BUNDLE_NAMES, JOURNAL_BUNDLE_NAME],
+    });
+    const out = await cmdConformanceRun({ repo: REPO, tag: TAG }, runDeps(gh));
+    expect(out.result).toMatchObject({ status: 'failed', path: 'deposit' });
+    expect(out.result.failure).toContain(PAPER_PDF);
   });
 
   it('fails on a result that never appeared, rather than blaming a slow third party', async () => {

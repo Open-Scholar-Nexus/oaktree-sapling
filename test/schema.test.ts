@@ -20,7 +20,9 @@ import {
   ENGINE_ID_SENTINEL,
   toJsonSchemas,
   parseZenodoDoi,
+  pdfFileName,
 } from '../src/schema.js';
+import { UserError } from '../src/messages.js';
 import { readJournalConfig } from '../src/yaml-io.js';
 
 const read = (rel: string) =>
@@ -176,6 +178,20 @@ describe('checkIdShape: catches the placeholder id a paper shipped', () => {
   it('rejects an id that violates the pattern', () => {
     const r = checkIdShape('NotMatching', policy);
     expect(r.ok).toBe(false);
+  });
+
+  it.each(['../x', 'a/b', 'a b', '.hidden', '-flag', 'é'])(
+    'rejects %j, which cannot name the PDF, even with no id_pattern',
+    (id) => {
+      const r = checkIdShape(id, {});
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.message).toContain("names the paper's PDF");
+      expect(() => pdfFileName(id)).toThrow(UserError);
+    },
+  );
+
+  it('names the PDF after the id', () => {
+    expect(pdfFileName('Paper_1.v2')).toBe('Paper_1.v2.pdf');
   });
 
   it('accepts a well-formed unique id', () => {
