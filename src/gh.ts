@@ -1479,6 +1479,9 @@ export const realConformanceGh: ConformanceGh = {
   committedDoi(repo) {
     return committedYamlValue(repo, 'myst.yml', ['project', 'doi']);
   },
+  committedPaperId(repo) {
+    return committedYamlValue(repo, 'myst.yml', ['project', 'id']);
+  },
   committedEngineVersion(repo) {
     return committedYamlValue(repo, PAPER_PINS_FILE, ['engine_version']);
   },

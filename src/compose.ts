@@ -10,7 +10,7 @@
  */
 import * as msg from './messages.js';
 import { isAbsolute, join } from 'node:path';
-import { readEngineOptions, type JournalStamp } from './schema.js';
+import { pdfFileName, readEngineOptions, type JournalStamp } from './schema.js';
 import { engineTypstTemplate, themeZipUrl } from './assets.js';
 
 /**
@@ -256,7 +256,12 @@ export function compose(input: ComposeInput): ComposeResult {
     ownOverride.project = { exports: [{ ...typst, template, output: TYPST_OUTPUT }] };
     // Offered only when the PDF can be served: `oak start` builds none (DOCS.start).
     if (input.pdfDownload !== false) {
-      ownOverride.project.downloads = [{ id: TYPST_EXPORT_ID, title: msg.build.pdfDownloadTitle }];
+      const download: Record<string, string> = {
+        id: TYPST_EXPORT_ID,
+        title: msg.build.pdfDownloadTitle,
+      };
+      if (resolvedProject.id) download['filename'] = pdfFileName(resolvedProject.id);
+      ownOverride.project.downloads = [download];
     }
   } else {
     warnings.push(msg.build.noTypstExport);
