@@ -972,6 +972,9 @@ export const validate = {
   idPlaceholder: (id: string): string =>
     `paper id "${id}" is the template placeholder; every paper needs a fresh unique id: ` +
     `${docsUrl(DOCS.idPattern)}`,
+  idNotFileName: (id: string): string =>
+    `paper id ${JSON.stringify(id.slice(0, 60))} names the paper's PDF, so it may use only ` +
+    `letters, digits, ".", "_" and "-", starting with a letter or digit: ${docsUrl(DOCS.idPattern)}`,
   idPatternMismatch: (id: string, pattern: string): string =>
     `paper id "${id}" does not match the journal id pattern /${pattern}/: ` +
     `${docsUrl(DOCS.idPattern)}`,
@@ -1282,6 +1285,7 @@ export const workflow = {
   uploadBadTag: (tag: string): string =>
     `the tag must be a paper version like v1.2.3, not ${JSON.stringify(tag.slice(0, 40))}.`,
   uploadNoPdf: (pdf: string): string => `PDF not found: ${pdf}`,
+  uploadNoId: 'project.id missing from myst.yml; the deposited PDF is named after it.',
   uploadNoGithub:
     'project.github missing from myst.yml. oak release reserve-doi writes it beside project.doi, ' +
     'as https://github.com/<owner>/<repo>; put it back.',
