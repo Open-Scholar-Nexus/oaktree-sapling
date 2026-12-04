@@ -2,7 +2,7 @@
 
 This covers releasing the engine. Publishing a paper version is `oak release` ([guide](https://scholar.nexus/oaktree-sapling/guide/publish)).
 
-`scripts/cut-engine-release.sh` commits `dist/cli.cjs` and `bin/typst` to a new commit off HEAD, tags that commit and creates the GitHub release, since a paper's CI runs oak from a checkout of the tag it pins ([why](https://scholar.nexus/oaktree-sapling/design/releases#r57)).
+`scripts/cut-engine-release.sh` commits `dist/cli.cjs`, its `dist/THIRD-PARTY-LICENSES.txt` and `bin/typst` to a new commit off HEAD, tags that commit and creates the GitHub release, since a paper's CI runs oak from a checkout of the tag it pins ([why](https://scholar.nexus/oaktree-sapling/design/releases#r57)).
 
 ## Testing a change locally
 
@@ -67,4 +67,4 @@ Edit `typst.version` and make a release ([why](https://scholar.nexus/oaktree-sap
 
 The package is published from a stable release tag by `npm-publish.yml` (Actions > npm-publish > Run workflow, with the tag): `vX.Y.Z` goes to the `latest` dist-tag once its `conformance.json` says `ok`, and the workflow refuses any other tag. Dev releases stay on GitHub. The package version is the tag without the `v`. It uses npm trusted publishing and runs in the `npm` environment. `prepack` runs the typecheck and the bundle first.
 
-The `files` list in `package.json` sets what ships: `dist/cli.cjs`, `templates/` (with `!templates/*/README.md` leaving out each template's README), `ci/`, `plugins/`, `paper-base.yml` and `typst.version`.
+The `files` list in `package.json` sets what ships: `dist/cli.cjs`, `dist/THIRD-PARTY-LICENSES.txt`, `templates/` (with `!templates/*/README.md` leaving out each template's README), `ci/`, `plugins/`, `paper-base.yml` and `typst.version`.
