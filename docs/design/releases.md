@@ -2,14 +2,19 @@
 
 # How oaktree-sapling is released
 
-A paper's CI runs oak from a checkout of the engine repository at the version the paper pins, and installs nothing. A release goes out like this:
+A paper's CI runs oak from a checkout of the engine repository at the version the paper pins, and installs nothing. A release is published only once it has passed on a real paper repository, and once published it never changes[^immutable]. The commands are in [`RELEASING.md`](src:RELEASING.md).
 
-1. A release starts as a `v*` tag and a draft: the [release script](src:scripts/cut-engine-release.sh) tags a new commit containing the build, creates a draft GitHub release on it, and starts conformance.
-2. Conformance is the only thing that publishes it: it tests the release on the test paper, attaches `conformance.json`, and publishes the release when the result is `ok` ([below](#r114)).
-3. A dedicated workflow, `npm-publish`, adds a published stable release to npm, shipping the build committed at the tag ([below](#design-releases-npm)).
-4. If conformance fails for a reason outside oak, the test paper's upgrade pull request is reverted and conformance runs again with the same tag. A broken oak gets a new version.
+[^immutable]: The repository has GitHub's immutable releases on: once a release is published, its tag stays on the same commit and its files stay as they are. The release can still be deleted, and its version can never be used again.
 
-Published releases are immutable on GitHub: a published release's tag cannot move, and its files cannot change. The steps are in [`RELEASING.md`](src:RELEASING.md).
+From a cut to npm, a release goes through these steps:
+
+1. **The cut.** A maintainer runs the [cut-engine-release workflow](src:.github/workflows/cut-engine-release.yml) with a version. It runs the [release script](src:scripts/cut-engine-release.sh), which builds oak, fetches typst and runs the tests, then commits `dist/cli.cjs` and `bin/typst` on a new commit off HEAD and [tags that commit](<src:scripts/cut-engine-release.sh@"git tag -a">) ([why](#r57)). Then the workflow [attests](src:.github/workflows/cut-engine-release.yml@"actions/attest") `dist/cli.cjs`, so anyone can check the file came from this workflow.
+2. **The draft.** The script [creates the GitHub release as a draft](<src:scripts/cut-engine-release.sh@"gh release create">) and [starts conformance](<src:scripts/cut-engine-release.sh@"gh workflow run conformance.yml">) on it. A draft is not `releases/latest`, so `oak upgrade` with no version moves no paper onto it, but a paper can pin its tag to test it.
+3. **Conformance.** [Conformance](src:.github/workflows/conformance.yml) moves the test paper onto the release and runs the paper's CI on GitHub ([what it checks](#design-testing-conformance)). It [attaches the result](<src:.github/workflows/conformance.yml@"Attach the result">) to the draft as `conformance.json`.
+4. **Publishing.** The [publish step](<src:.github/workflows/conformance.yml@"Publish the release if it passed">) publishes the release when the attached `conformance.json` says `ok`. Anything else leaves it a draft ([below](#r114)).
+5. **npm.** A maintainer runs [`npm-publish`](src:.github/workflows/npm-publish.yml) on a published stable release's tag. It [checks the release](<src:.github/workflows/npm-publish.yml@"Check the release">) and publishes the build committed at the tag ([below](#design-releases-npm)).
+
+A release that fails for a reason outside oak, such as a service timing out, is tested again under the same tag. A release that fails because of oak never gets published: the fix goes out as a new version.
 
 (r57)=
 
@@ -85,7 +90,11 @@ A paper repository that is its own journal (`journal_repo: "."` in `pins.yml`)[^
 
 A release is a draft until [conformance](#design-testing-conformance) passes on it. A published immutable release refuses new files, so conformance attaches its result while the release is still a draft, then publishes it. A draft is not `releases/latest`, so `oak upgrade` with no version never moves a paper onto a release that has not passed. A paper's CI needs only the tag, so a draft can still be pinned to test it.
 
-Conformance publishes with `make_latest` set to `legacy`, so a release published after a newer one, such as a patch to an older version, does not become `latest`. It decides from the `conformance.json` attached to the release, not from its own run, so re-running a run whose publish step failed publishes the release.
+Conformance publishes with `make_latest` set to `legacy`, so GitHub marks a release `latest` only when it is the highest version: publishing v1.4.1 after v1.5.0 leaves v1.5.0 as `latest`.
+
+The publish step decides from the `conformance.json` attached to the release, not from its own run. So when the tests passed but publishing failed, as on a GitHub API error, re-running the run finishes the job: the test paper already pins the release, so the tests end `NOT RUN` and attach nothing, and the publish step reads the `ok` attached the first time. If publishing fails again, the release stays a draft until the next re-run.
+
+A run on a published release attaches nothing. An immutable release refuses new files, and the result a release was published with stays its record. The run's own log still shows the later result.
 
 Anyone with write access can also publish a draft by hand, so `npm-publish` and `oak upgrade` with no version check for themselves: each refuses a release whose `conformance.json` does not say `ok` ([code](src:src/gh.ts@latestEngineRelease)). On an immutable release, that file cannot change after publishing. `oak bootstrap` pins the running `oak`'s version, and names the npm package's `latest` in its plan when that is newer.
 

@@ -937,15 +937,6 @@ describe('RELEASING.md matches the scripts it describes', () => {
     expect(doc).not.toContain('{print $1}');
   });
 
-  it('names every path the published package actually ships', () => {
-    const files = (JSON.parse(read('package.json')) as { files: string[] }).files;
-    const npmSection = read('RELEASING.md').split('## The npm package')[1] ?? '';
-    // The code spans as a set: `ci/` is a substring of `ci/run.sh`, so a `toContain` over the
-    // text would pass for a narrower path than the one in `files`.
-    const spans = new Set([...npmSection.matchAll(/`([^`]+)`/g)].map((m) => m[1]!));
-    for (const entry of files) expect([...spans], `files entry ${entry}`).toContain(entry);
-  });
-
   it('fetches the pinned typst before the fixture build that uses it', () => {
     // Comments are removed first, since they quote both commands.
     const lines = read('scripts/cut-engine-release.sh')

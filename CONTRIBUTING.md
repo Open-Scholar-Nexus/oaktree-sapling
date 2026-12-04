@@ -14,6 +14,8 @@ npm run format         # CI runs npm run format:check
 npm run docs           # preview the docs site locally
 ```
 
+To run your change on a paper, build it with `npm run bundle` and run `dist/cli.cjs`. Outside a release the bundle reports package.json's version with `-unreleased+<commit>` added (`0.2.0-unreleased+c174a72`), which matches no pin. So `oak bootstrap` needs `--engine-version` to know what to pin, and `oak build`, `validate` and `start` run the version the paper pins. To run your bundle in their place, set `OAK_USE_RUNNING=1`.
+
 To test a change on GitHub before merging, see `RELEASING.md`: a dev release covers paper CI, and the `staging` branch covers conformance itself.
 
 ## Conventions and processes
@@ -21,7 +23,7 @@ To test a change on GitHub before merging, see `RELEASING.md`: a dev release cov
 - `STYLE.md`: how the code is written.
 - `WRITING.md`: how prose reads, in the docs, comments, PR descriptions and oak's messages. Optional; see the AI policy below.
 - The header of `src/messages.ts`: what a message oak prints must contain, and which printed text lives outside that file. Read it before adding or changing a message.
-- `RELEASING.md`: how engine releases are cut.
+- `RELEASING.md`: the commands for cutting and publishing engine releases.
 
 ## Commits and pull requests
 
