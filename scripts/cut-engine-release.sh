@@ -26,7 +26,8 @@ if git rev-parse -q --verify "refs/tags/$version" >/dev/null 2>&1 \
   exit 1
 fi
 
-# The build writes only ignored paths, so the release is HEAD plus dist/cli.cjs and bin/typst.
+# The build writes only ignored paths, so the release is HEAD plus dist/cli.cjs and bin/ (typst, its
+# license and notice).
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
   echo "::error::tracked files have uncommitted changes. Commit or stash them first." >&2
   exit 1
@@ -51,10 +52,10 @@ export GIT_AUTHOR_NAME="${GIT_AUTHOR_NAME:-oak-release-bot}"
 export GIT_AUTHOR_EMAIL="${GIT_AUTHOR_EMAIL:-oak-release-bot@users.noreply.github.com}"
 export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME"
 export GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
-# The trap unstages dist/cli.cjs and bin/typst on any exit, so they never go into the next local
+# The trap unstages dist/cli.cjs and bin/ on any exit, so they never go into the next local
 # commit [R112].
-trap 'git reset -q -- dist/cli.cjs bin/typst 2>/dev/null || true' EXIT
-git add -f dist/cli.cjs bin/typst
+trap 'git reset -q -- dist/cli.cjs bin/ 2>/dev/null || true' EXIT
+git add -f dist/cli.cjs bin/typst bin/typst.LICENSE bin/typst.NOTICE
 tree="$(git write-tree)"
 leaf="$(git commit-tree "$tree" -p "$src_sha" -m "release: $version (engine bundle + typst)")"
 git reset -q

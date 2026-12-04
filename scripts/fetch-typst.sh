@@ -17,7 +17,8 @@ if [ "$(uname -s)-$(uname -m)" != "Linux-x86_64" ]; then
   exit 1
 fi
 
-if [ "$(bin/typst --version 2>/dev/null | awk '{print $2}')" = "$typst_version" ]; then
+if [ "$(bin/typst --version 2>/dev/null | awk '{print $2}')" = "$typst_version" ] \
+   && [ -f bin/typst.LICENSE ] && [ -f bin/typst.NOTICE ]; then
   echo "bin/typst is already typst ${typst_version}"
   exit 0
 fi
@@ -34,4 +35,7 @@ if ! echo "${typst_sha256}  $tmp_typst/typst.tar.xz" | sha256sum -c --quiet; the
 fi
 tar -xJf "$tmp_typst/typst.tar.xz" -C "$tmp_typst"
 install -m 0755 "$tmp_typst/${typst_asset}/typst" bin/typst
+# Apache-2.0 asks that a copy of the binary carries its license and notice.
+install -m 0644 "$tmp_typst/${typst_asset}/LICENSE" bin/typst.LICENSE
+install -m 0644 "$tmp_typst/${typst_asset}/NOTICE" bin/typst.NOTICE
 bin/typst --version
