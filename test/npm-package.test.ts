@@ -60,6 +60,11 @@ describe.skipIf(bundleState() === 'absent')('the npm tarball', () => {
     expect(tracked.filter((rel) => !packed.has(rel))).toEqual([]);
   });
 
+  it('carries the licenses of the packages bundled into dist/cli.cjs', () => {
+    const text = readFileSync(join(pkgDir, 'dist', 'THIRD-PARTY-LICENSES.txt'), 'utf8');
+    expect(text).toMatch(/^yaml@\S+\nLicense: ISC\n\nCopyright Eemeli Aro/m);
+  });
+
   it('runs `--version` from the unpacked copy, matching the bundle it was packed from', () => {
     const version = (cli: string) =>
       execFileSync('node', [cli, '--version'], { encoding: 'utf8' }).trim();

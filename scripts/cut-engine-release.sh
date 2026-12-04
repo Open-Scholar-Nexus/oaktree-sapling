@@ -52,10 +52,10 @@ export GIT_AUTHOR_NAME="${GIT_AUTHOR_NAME:-oak-release-bot}"
 export GIT_AUTHOR_EMAIL="${GIT_AUTHOR_EMAIL:-oak-release-bot@users.noreply.github.com}"
 export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME"
 export GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
-# The trap unstages dist/cli.cjs and bin/ on any exit, so they never go into the next local
+# The trap unstages dist/ and bin/ on any exit, so they never go into the next local
 # commit [R112].
-trap 'git reset -q -- dist/cli.cjs bin/ 2>/dev/null || true' EXIT
-git add -f dist/cli.cjs bin/typst bin/typst.LICENSE bin/typst.NOTICE
+trap 'git reset -q -- dist/ bin/ 2>/dev/null || true' EXIT
+git add -f dist/cli.cjs dist/THIRD-PARTY-LICENSES.txt bin/typst bin/typst.LICENSE bin/typst.NOTICE
 tree="$(git write-tree)"
 leaf="$(git commit-tree "$tree" -p "$src_sha" -m "release: $version (engine bundle + typst)")"
 git reset -q

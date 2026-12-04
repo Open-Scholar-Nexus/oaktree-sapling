@@ -924,6 +924,12 @@ describe('the conformance workflow cannot pass without a result', () => {
     expect(trap).toBeLessThan(add);
   });
 
+  it('commits the bundled licenses with the bundle', () => {
+    // The bundle's dependencies' licenses require their texts to travel with it.
+    const cut = read('scripts/cut-engine-release.sh');
+    expect(cut).toContain('git add -f dist/cli.cjs dist/THIRD-PARTY-LICENSES.txt');
+  });
+
   it('does not leave a pushed tag without its release', () => {
     // A runnable engine is a release ([R57]); a bare tag also burns the version.
     const cut = read('scripts/cut-engine-release.sh');
