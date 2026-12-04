@@ -1,0 +1,7 @@
+# Written by oak with these launchers, and replaced with them by `oak upgrade`. Do not edit.
+# https://scholar.nexus/oaktree-sapling/design/paper-ci#design-paper-ci-min-engine
+
+# The release these launchers come from.
+launchers_version: CHANGE-ME-launchers-version
+# The oldest engine these launchers run with; the pin step refuses an older engine_version.
+min_engine_version: v0.4.0-dev.6 # the first with `oak release deposit`; pinned.ts DEPOSIT_MIN_VERSION
