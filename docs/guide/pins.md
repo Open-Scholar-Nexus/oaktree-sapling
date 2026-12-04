@@ -5,7 +5,7 @@ Each paper builds with the oaktree-sapling version it pins, and the journal webs
 
 ## A paper's engine version
 
-A paper pins its oaktree-sapling version in `.github/actions/engine/pins.yml`, as `engine_version`, beside `engine_commit`, the commit that version's tag points at. The paper's CI checks out the tag and stops unless it is that commit, so the engine a paper runs cannot change without a change to `pins.yml`, which needs an editor's review. To move a paper to the newest release, run:
+A paper pins its oaktree-sapling version in `.github/actions/engine/pins.yml`, as `engine_version`, beside `engine_commit`, the commit that version's tag points at. The paper's CI checks out the tag and stops unless it is that commit, so the engine a paper runs cannot change without a change to `pins.yml`, which needs an editor's review. Beside it, `oak` writes `launchers-metadata.yml`, naming the release the workflows come from and the oldest engine they run with; leave it as `oak` wrote it. To move a paper to the newest release, run:
 
 ```bash
 oak upgrade --repo <owner>/<paper-repo>

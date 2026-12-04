@@ -46,15 +46,16 @@ runs:
           exit 1
         fi
         # min_engine_version refuses engines incompatible with these workflows.
-        min=$(yq '.min_engine_version // ""' "$pins")
+        meta=.github/actions/engine/launchers-metadata.yml
+        min=$(yq '.min_engine_version // ""' "$meta")
         if [ -n "$min" ] && ! [[ "$min" =~ $version ]]; then
-          echo "::error::min_engine_version in $pins is not a release tag like v1.2.3"
+          echo "::error::min_engine_version in $meta is not a release tag like v1.2.3"
           exit 1
         fi
         # Orders versions: vX.Y.Z-dev.N sorts as X.Y.Z.0.N, before vX.Y.Z as X.Y.Z.1.0.
         key() { local v="${1#v}"; case "$v" in *-dev.*) echo "${v%%-*}.0.${v##*.}" ;; *) echo "$v.1.0" ;; esac; }
         if [ -n "$min" ] && ! printf '%s\n' "$(key "$min")" "$(key "$ref")" | sort -VC; then
-          echo "::error::$pins pins engine $ref; these workflows need $min or newer. Run oak upgrade."
+          echo "::error::$pins pins engine $ref; these workflows need $min or newer ($meta). Run oak upgrade."
           exit 1
         fi
         journal=$(yq '.journal_repo // "."' "$pins")
