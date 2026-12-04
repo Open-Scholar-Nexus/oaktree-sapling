@@ -89,6 +89,8 @@ gh api repos/typst/typst/releases/tags/v0.14.2 \
   --jq '.assets[] | select(.name == "typst-x86_64-unknown-linux-musl.tar.xz") | .digest'
 ```
 
+`npm run fetch:typst` installs the new version in `bin/` for `npm test`.
+
 ## Repository settings
 
 Releasing relies on these settings, which no file records:

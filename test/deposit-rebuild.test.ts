@@ -5,9 +5,9 @@
  * The journal moves on between the build and the deposit, as the default branch can in CI, so
  * this also checks that `journal.zip` holds the commit the build used.
  *
- * The rebuild is skipped unless the bundle, typst and oak's template are all present, like
- * `test/integration.test.ts`. `journalStamp`, which records that commit, is tested here against
- * real checkouts, since `test/gh.test.ts` fakes `git`; those tests need only git.
+ * The rebuild needs the typst in `typst.version`, like `test/integration.test.ts`.
+ * `journalStamp`, which records that commit, is tested here against real checkouts, since
+ * `test/gh.test.ts` fakes `git`; those tests need only git.
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import { execFileSync } from 'node:child_process';
@@ -29,10 +29,16 @@ import { journalStamp, realGitContext } from '../src/gh.js';
 import { buildBundle, prepareJournalArchive, type BundleProvenance } from '../src/zenodo.js';
 import { readJournalStamp, DERIVED_CONFIG_FILE } from '../src/yaml-io.js';
 import { TYPST_OUTPUT } from '../src/compose.js';
-import { assertBundleNotStale, bundlePath, canRenderPdf, typstTemplate } from './bundle-state.js';
+import {
+  assertBundleNotStale,
+  assertPinnedTypst,
+  bundlePath,
+  bundleState,
+  typstTemplate,
+} from './bundle-state.js';
 
 const engineDir = fileURLToPath(new URL('..', import.meta.url));
-const runnable = canRenderPdf();
+const runnable = bundleState() !== 'absent';
 
 const GIT_ID = ['-c', 'user.name=t', '-c', 'user.email=t@example.org'];
 
@@ -55,7 +61,7 @@ function engineCheckout(dir: string): void {
   mkdirSync(join(dir, 'dist'));
   copyFileSync(bundlePath, join(dir, 'dist', 'cli.cjs'));
   cpSync(typstTemplate, join(dir, 'templates', 'typst'), { recursive: true });
-  // The PDF export uses the system typst here; the file only has to be in engine.zip.
+  // The PDF export uses the typst on PATH here; the file only has to be in engine.zip.
   mkdirSync(join(dir, 'bin'));
   writeFileSync(join(dir, 'bin', 'typst'), '');
   commitAll(dir, 'release');
@@ -120,7 +126,10 @@ describe('journalStamp', () => {
 });
 
 describe.skipIf(!runnable)('rebuilding the PDF from a deposit', () => {
-  beforeAll(assertBundleNotStale);
+  beforeAll(() => {
+    assertBundleNotStale();
+    assertPinnedTypst();
+  });
   it('renders from the unzipped engine.zip, journal.zip and source.zip alone', async () => {
     const tmp = mkdtempSync(join(tmpdir(), 'oak-rebuild-'));
     const engine = join(tmp, 'engine');

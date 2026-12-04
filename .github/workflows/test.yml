@@ -31,5 +31,7 @@ jobs:
       # vitest does not check types.
       - run: npm run typecheck
 
-      # The PDF test skips here: typst is only fetched by a release cut [R66].
+      # The PDF tests render with the typst a release ships [R66].
+      - run: npm run fetch:typst
+
       - run: npm test

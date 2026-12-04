@@ -8,6 +8,7 @@ Node 22 or later.
 
 ```
 npm install
+npm run fetch:typst    # the typst the PDF tests use, in bin/ (linux x86_64)
 npm test
 npm run typecheck
 npm run format         # CI runs npm run format:check

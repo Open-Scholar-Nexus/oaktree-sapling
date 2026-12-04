@@ -900,7 +900,7 @@ describe('the conformance workflow cannot pass without a result', () => {
   });
 
   it('checks the typst archive against typst.sha256 before unpacking it', () => {
-    const lines = read('scripts/cut-engine-release.sh')
+    const lines = read('scripts/fetch-typst.sh')
       .split('\n')
       .filter((l) => !l.trim().startsWith('#'));
     const at = (needle: string) => lines.findIndex((l) => l.includes(needle));
@@ -937,13 +937,18 @@ describe('RELEASING.md matches the scripts it describes', () => {
     expect(doc).not.toContain('{print $1}');
   });
 
-  it('fetches the pinned typst before the fixture build that uses it', () => {
+  it('fetches the pinned typst before the tests that use it', () => {
     // Comments are removed first, since they quote both commands.
-    const lines = read('scripts/cut-engine-release.sh')
-      .split('\n')
-      .filter((l) => !l.trim().startsWith('#'));
-    const at = (needle: string) => lines.findIndex((l) => l.includes(needle));
-    expect(at('releases/download')).toBeGreaterThan(-1);
-    expect(at('releases/download')).toBeLessThan(at('npm test'));
+    for (const [file, fetch] of [
+      ['scripts/cut-engine-release.sh', 'scripts/fetch-typst.sh'],
+      ['.github/workflows/test.yml', 'npm run fetch:typst'],
+    ]) {
+      const lines = read(file)
+        .split('\n')
+        .filter((l) => !l.trim().startsWith('#'));
+      const at = (needle: string) => lines.findIndex((l) => l.includes(needle));
+      expect(at(fetch), file).toBeGreaterThan(-1);
+      expect(at(fetch), file).toBeLessThan(at('npm test'));
+    }
   });
 });

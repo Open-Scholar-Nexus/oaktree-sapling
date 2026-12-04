@@ -43,7 +43,7 @@ These were considered and rejected:
 
 A deposited PDF is rendered again with oak from `engine.zip` ([below](#design-releases-deposit)), so everything oak needs for it has to be in git at the tag. The PDF template already is, under `templates/typst`. Typst is a binary from its own GitHub releases, so the release script commits it as `bin/typst`. The web theme is downloaded at build time, because a deposit carries the PDF and not the website.
 
-The release script downloads typst at the version in `typst.version`, checks the archive against the digest in `typst.sha256`, and runs the tests with it, so the binary that ships is the one the tests used. Bumping typst means editing both files and making a release, and it reaches a paper through the same version pin as any other change to oak.
+The [fetch script](src:scripts/fetch-typst.sh) downloads typst at the version in `typst.version`, checks the archive against the digest in `typst.sha256`, and installs it as `bin/typst`. The release script runs it and then the tests, so the binary that ships is the one the tests used. The test workflow runs it too, so a pull request's tests render with the same typst. Bumping typst means editing both files and making a release, and it reaches a paper through the same version pin as any other change to oak.
 
 `bin/typst` is built for linux x86_64 (musl) only, which is what CI uses: every workflow in this repository and in the paper templates runs on `ubuntu-latest`. So a deposited PDF renders again with nothing fetched on that platform only. On macOS or arm64 the PDF export uses the system typst[^exec].
 

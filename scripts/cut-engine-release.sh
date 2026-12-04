@@ -33,25 +33,9 @@ if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
 fi
 src_sha="$(git rev-parse HEAD)"
 
-# The tests render with the typst binary that ships in the release [R34] [R66]. The archive must
-# match typst.sha256, the digest typst's release lists for it.
-typst_version="$(tr -d '[:space:]' < typst.version)"
-typst_sha256="$(tr -d '[:space:]' < typst.sha256)"
-typst_asset="typst-x86_64-unknown-linux-musl"
-echo "fetching typst ${typst_version} (${typst_asset})"
-mkdir -p bin
-tmp_typst="$(mktemp -d)"
-curl -fsSL -o "$tmp_typst/typst.tar.xz" \
-  "https://github.com/typst/typst/releases/download/v${typst_version}/${typst_asset}.tar.xz"
-if ! echo "${typst_sha256}  $tmp_typst/typst.tar.xz" | sha256sum -c --quiet; then
-  echo "::error::the typst ${typst_version} archive does not match typst.sha256. Update typst.version and typst.sha256 together." >&2
-  exit 1
-fi
-tar -xJf "$tmp_typst/typst.tar.xz" -C "$tmp_typst"
-install -m 0755 "$tmp_typst/${typst_asset}/typst" bin/typst
-rm -rf "$tmp_typst"
+# The tests render with the typst binary that ships in the release [R34] [R66].
+scripts/fetch-typst.sh
 export PATH="$PWD/bin:$PATH"
-bin/typst --version
 
 # The bundle reports the release's version with `oak --version`.
 export OAK_VERSION="${version#v}"
