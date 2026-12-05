@@ -2,17 +2,20 @@
 
 # How oaktree-sapling is released
 
-A paper's CI runs oak from a checkout of the engine repository at the version the paper pins, and installs nothing. A release is published only once it has passed on a real paper repository, and once published it never changes[^immutable]. The commands are in [`RELEASING.md`](src:RELEASING.md).
+A release of oaktree-sapling is a tag on a commit that carries oak's build. A paper's CI runs oak from a checkout of the tag it pins, and installs nothing. Every published release:
 
-[^immutable]: The repository has GitHub's immutable releases on: once a release is published, its tag stays on the same commit and its files stay as they are. The release can still be deleted, and its version can never be used again.
+- passed [conformance](#design-testing-conformance), a run of a real paper repository's CI on GitHub with that release;
+- never changes: its tag stays on the same commit and its files stay as they are[^immutable];
+- when it is a stable version, can be added to npm, with the same build.
 
-From a cut to npm, a release goes through these steps:
+[^immutable]: [The engine repository](https://github.com/Open-Scholar-Nexus/oaktree-sapling) has GitHub's immutable releases on. A published release can still be deleted, and its version can never be used again.
 
-1. **The cut.** A maintainer runs the [cut-engine-release workflow](src:.github/workflows/cut-engine-release.yml) with a version. It runs the [release script](src:scripts/cut-engine-release.sh), which builds oak, fetches typst and runs the tests, then commits `dist/cli.cjs` and `bin/typst` on a new commit off HEAD and [tags that commit](<src:scripts/cut-engine-release.sh@"git tag -a">) ([why](#r57)). Then the workflow [attests](src:.github/workflows/cut-engine-release.yml@"actions/attest") `dist/cli.cjs`, so anyone can check the file came from this workflow.
-2. **The draft.** The script [creates the GitHub release as a draft](<src:scripts/cut-engine-release.sh@"gh release create">) and [starts conformance](<src:scripts/cut-engine-release.sh@"gh workflow run conformance.yml">) on it. A draft is not `releases/latest`, so `oak upgrade` with no version moves no paper onto it, but a paper can pin its tag to test it.
-3. **Conformance.** [Conformance](src:.github/workflows/conformance.yml) moves the test paper onto the release and runs the paper's CI on GitHub ([what it checks](#design-testing-conformance)). It [attaches the result](<src:.github/workflows/conformance.yml@"Attach the result">) to the draft as `conformance.json`.
-4. **Publishing.** The [publish step](<src:.github/workflows/conformance.yml@"Publish the release if it passed">) publishes the release when the attached `conformance.json` says `ok`. Anything else leaves it a draft ([below](#r114)).
-5. **npm.** A maintainer runs [`npm-publish`](src:.github/workflows/npm-publish.yml) on a published stable release's tag. It [checks the release](<src:.github/workflows/npm-publish.yml@"Check the release">) and publishes the build committed at the tag ([below](#design-releases-npm)).
+A release gets there in these steps. The commands are in [`RELEASING.md`](src:RELEASING.md).
+
+1. A maintainer runs the [cut-engine-release workflow](src:.github/workflows/cut-engine-release.yml) with a version. It runs the [release script](src:scripts/cut-engine-release.sh), which builds oak, fetches typst and runs the tests. The script commits `dist/cli.cjs` and `bin/typst` on a new commit whose parent is the commit it runs on, so no branch carries the build, and [tags that commit](<src:scripts/cut-engine-release.sh@"git tag -a">) ([why](#r57)). The workflow then [attests](src:.github/workflows/cut-engine-release.yml@"actions/attest") `dist/cli.cjs`, so anyone can check the file came from this workflow.
+2. The script [creates the GitHub release as a draft](<src:scripts/cut-engine-release.sh@"gh release create">) and [runs the conformance workflow](<src:scripts/cut-engine-release.sh@"gh workflow run conformance.yml">) on it. `oak upgrade` with no version moves papers onto published releases only, so a paper reaches a draft only by pinning its tag by hand, as when testing it.
+3. The [conformance workflow](src:.github/workflows/conformance.yml) moves the test paper onto the release and runs the paper's CI on GitHub ([what it checks](#design-testing-conformance)). It [attaches the result](<src:.github/workflows/conformance.yml@"Attach the result">) to the draft as `conformance.json`, and [publishes the release](<src:.github/workflows/conformance.yml@"Publish the release if it passed">) when that result says `ok`. Anything else leaves it a draft ([below](#r114)).
+4. For a stable version, a maintainer runs [`npm-publish`](src:.github/workflows/npm-publish.yml) on the tag. It [checks the release](<src:.github/workflows/npm-publish.yml@"Check the release">) and publishes the build committed at the tag ([below](#design-releases-npm)).
 
 A release that fails for a reason outside oak, such as a service timing out, is tested again under the same tag. A release that fails because of oak never gets published: the fix goes out as a new version.
 
@@ -20,7 +23,7 @@ A release that fails for a reason outside oak, such as a service timing out, is 
 
 ## Why commit the build with a tag
 
-[`ci/run.sh`](src:ci/run.sh) runs `node "$engine/dist/cli.cjs"`, so the build has to be in the checkout before a paper can run it. The [release script](src:scripts/cut-engine-release.sh) commits `dist/cli.cjs` and `bin/typst` to a new commit off HEAD and tags that commit. It then makes a draft GitHub release on the tag, which conformance publishes, and which `releases/latest` and `oak upgrade` read once published. Both files are gitignored, so no branch carries them. A paper that pins a branch stops at the engine action's [`pin` step](#design-paper-ci-engine-ref), with an error telling it to pin a release tag, and `ci/run.sh` refuses a checkout without `dist/cli.cjs`. A paper also pins the commit its tag points at, and the action refuses any other ([why](#design-paper-ci-engine-commit)).
+[`ci/run.sh`](src:ci/run.sh) runs `node "$engine/dist/cli.cjs"`, so the build has to be in the checkout before a paper can run it. The release script commits it, with `bin/typst`, on a commit that only the tag points at. Both files are gitignored, so no branch carries them. A paper that pins a branch stops at the engine action's [`pin` step](#design-paper-ci-engine-ref), with an error telling it to pin a release tag, and `ci/run.sh` refuses a checkout without `dist/cli.cjs`. A paper also pins the commit its tag points at, and the action refuses any other ([why](#design-paper-ci-engine-commit)).
 
 Committing the build at the tag gives three things. Starting oak in a paper's CI takes one git checkout and no install. Local runs and CI read the same committed file, so they match by git object rather than by esbuild being reproducible. And the Zenodo deposit's `engine.zip`, a `git archive` of that checkout, carries typst, so a deposited PDF can be rendered again with nothing fetched.
 
@@ -41,11 +44,11 @@ These were considered and rejected:
 
 ## What is committed with the build
 
-A deposited PDF is rendered again with oak from `engine.zip` ([below](#design-releases-deposit)), so everything oak needs for it has to be in git at the tag. The PDF template already is, under `templates/typst`. Typst is a binary from its own GitHub releases, so the release script commits it as `bin/typst`. The web theme is downloaded at build time, because a deposit carries the PDF and not the website.
-
-The [fetch script](src:scripts/fetch-typst.sh) downloads typst at the version in `typst.version`, checks the archive against the digest in `typst.sha256`, and installs it as `bin/typst`. The release script runs it and then the tests, so the binary that ships is the one the tests used. The test workflow runs it too, so a pull request's tests render with the same typst. Bumping typst means editing both files and making a release, and it reaches a paper through the same version pin as any other change to oak.
+A deposited PDF is rendered again with oak from `engine.zip` ([below](#design-releases-deposit)), so everything oak needs for it has to be in git at the tag. The PDF template already is, under `templates/typst`. Typst is a binary from its own GitHub releases, so the release script commits it as `bin/typst`[^fetch]. A new typst reaches a paper through the same version pin as any other change to oak. The web theme is downloaded at build time, because a deposit carries the PDF and not the website.
 
 `bin/typst` is built for linux x86_64 (musl) only, which is what CI uses: every workflow in this repository and in the paper templates runs on `ubuntu-latest`. So a deposited PDF renders again with nothing fetched on that platform only. On macOS or arm64 the PDF export uses the system typst[^exec].
+
+[^fetch]: The [fetch script](src:scripts/fetch-typst.sh) installs the typst in `typst.version`, checked against `typst.sha256`. The release script and the test workflow both run it, so the tests render with the typst that ships.
 
 [^exec]: A Linux binary keeps its executable bit on macOS, so `ci/run.sh` runs `bin/typst --version` before putting it on `PATH`. Checking `-x` alone would put a binary that fails with `Exec format error` ahead of a working one.
 
@@ -88,7 +91,7 @@ A paper repository that is its own journal (`journal_repo: "."` in `pins.yml`)[^
 
 ## Drafts, conformance and `latest`
 
-A release is a draft until [conformance](#design-testing-conformance) passes on it. A published immutable release refuses new files, so conformance attaches its result while the release is still a draft, then publishes it. A draft is not `releases/latest`, so `oak upgrade` with no version never moves a paper onto a release that has not passed. A paper's CI needs only the tag, so a draft can still be pinned to test it.
+Conformance attaches its result while the release is still a draft, because a published immutable release refuses new files.
 
 Conformance publishes with `make_latest` set to `legacy`, so GitHub marks a release `latest` only when it is the highest version: publishing v1.4.1 after v1.5.0 leaves v1.5.0 as `latest`.
 
