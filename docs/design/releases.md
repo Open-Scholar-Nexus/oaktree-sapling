@@ -5,20 +5,20 @@
 oaktree-sapling is released in two places:
 
 - GitHub releases, which papers run. Each is a tag on a commit that carries oak's build, and a paper's CI runs oak from a checkout of the tag it pins, with nothing installed. A deposit archives that checkout, so a deposited PDF can be rendered again from it.
-- The [npm package](#design-releases-npm), which people install to run `oak` on their computer, such as to bootstrap or upgrade a paper. It carries stable versions only.
+- The [npm package](#design-releases-npm), an easier way to install `oak` on a computer. It carries stable versions only, and leaves out typst. A checkout of a GitHub release runs the same `oak`.
 
-Every published GitHub release passed [conformance](#design-testing-conformance), a run of a real paper repository's CI on GitHub with that release, and never changes: its tag stays on the same commit and its files stay as they are[^immutable]. Every version of the npm package is a published stable GitHub release, and contains the same `dist/cli.cjs` as its tag.
+Every published GitHub release passed [conformance](#design-testing-conformance), a run of a real paper repository's CI on GitHub with that GitHub release, and never changes: its tag stays on the same commit and its files stay as they are[^immutable]. Every version of the npm package is a published stable GitHub release, and contains the same `dist/cli.cjs` as its tag.
 
-[^immutable]: [The engine repository](https://github.com/Open-Scholar-Nexus/oaktree-sapling) has GitHub's immutable releases on. A published release can still be deleted, and its version can never be used again.
+[^immutable]: [The engine repository](https://github.com/Open-Scholar-Nexus/oaktree-sapling) has GitHub's immutable releases on. A published GitHub release can still be deleted, and its version can never be used again.
 
 A version gets there in these steps. The commands are in [`RELEASING.md`](src:RELEASING.md).
 
 1. A maintainer runs the [cut-engine-release workflow](src:.github/workflows/cut-engine-release.yml) with a version. It runs the [release script](src:scripts/cut-engine-release.sh), which builds oak, fetches typst and runs the tests. The script commits `dist/cli.cjs` and `bin/typst` on a new commit whose parent is the commit it runs on, so no branch carries the build, and [tags that commit](<src:scripts/cut-engine-release.sh@"git tag -a">) ([why](#r57)). The workflow then [attests](src:.github/workflows/cut-engine-release.yml@"actions/attest") `dist/cli.cjs`, so anyone can check the file came from this workflow.
 2. The script [creates the GitHub release as a draft](<src:scripts/cut-engine-release.sh@"gh release create">) and [runs the conformance workflow](<src:scripts/cut-engine-release.sh@"gh workflow run conformance.yml">) on it. `oak upgrade` with no version moves papers onto published releases only, so a paper reaches a draft only by pinning its tag by hand, as when testing it.
-3. The [conformance workflow](src:.github/workflows/conformance.yml) moves the test paper onto the release and runs the paper's CI on GitHub ([what it checks](#design-testing-conformance)). It [attaches the result](<src:.github/workflows/conformance.yml@"Attach the result">) to the draft as `conformance.json`, and [publishes the release](<src:.github/workflows/conformance.yml@"Publish the release if it passed">) when that result says `ok`. Anything else leaves it a draft ([below](#r114)).
-4. For a stable version, a maintainer runs [`npm-publish`](src:.github/workflows/npm-publish.yml) on the tag. It [checks the release](<src:.github/workflows/npm-publish.yml@"Check the release">) and publishes the build committed at the tag ([below](#design-releases-npm)).
+3. The [conformance workflow](src:.github/workflows/conformance.yml) moves the test paper onto the GitHub release and runs the paper's CI on GitHub ([what it checks](#design-testing-conformance)). It [attaches the result](<src:.github/workflows/conformance.yml@"Attach the result">) to the draft as `conformance.json`, and [publishes the GitHub release](<src:.github/workflows/conformance.yml@"Publish the release if it passed">) when that result says `ok`. Anything else leaves it a draft ([below](#r114)).
+4. For a stable version, a maintainer runs [`npm-publish`](src:.github/workflows/npm-publish.yml) on the tag. It [checks the GitHub release](<src:.github/workflows/npm-publish.yml@"Check the release">) and publishes the build committed at the tag ([below](#design-releases-npm)).
 
-A release that fails for a reason outside oak, such as a service timing out, is tested again under the same tag. A release that fails because of oak never gets published: the fix goes out as a new version.
+A release that fails for a reason outside oak, such as a service timing out, is tested again under the same tag. A GitHub release that fails because of oak never gets published: the fix goes out as a new version.
 
 (r57)=
 
@@ -96,15 +96,15 @@ Conformance attaches its result while the release is still a draft, because a pu
 
 Conformance publishes with `make_latest` set to `legacy`, so GitHub marks a release `latest` only when it is the highest version: publishing v1.4.1 after v1.5.0 leaves v1.5.0 as `latest`.
 
-The publish step decides from the `conformance.json` attached to the release, not from its own run. So when the tests passed but publishing failed, as on a GitHub API error, re-running the run finishes the job: the test paper already pins the release, so the tests end `NOT RUN` and attach nothing, and the publish step reads the `ok` attached the first time. If publishing fails again, the release stays a draft until the next re-run.
+The publish step decides from the `conformance.json` attached to the GitHub release, not from its own run. So when the tests passed but publishing failed, as on a GitHub API error, re-running the run finishes the job: the test paper already pins the GitHub release, so the tests end `NOT RUN` and attach nothing, and the publish step reads the `ok` attached the first time. If publishing fails again, the GitHub release stays a draft until the next re-run.
 
-A run on a published release attaches nothing. An immutable release refuses new files, and the result a release was published with stays its record. The run's own log still shows the later result.
+A run on a published GitHub release attaches nothing. An immutable GitHub release refuses new files, and the result a release was published with stays its record. The run's own log still shows the later result.
 
-Anyone with write access can also publish a draft by hand, so `npm-publish` and `oak upgrade` with no version check for themselves: each refuses a release whose `conformance.json` does not say `ok` ([code](src:src/gh.ts@latestEngineRelease)). On an immutable release, that file cannot change after publishing. `oak bootstrap` pins the running `oak`'s version, and names the npm package's `latest` in its plan when that is newer.
+Anyone with write access can also publish a draft by hand, so `npm-publish` and `oak upgrade` with no version check for themselves: each refuses a GitHub release whose `conformance.json` does not say `ok` ([code](src:src/gh.ts@latestEngineRelease)). On an immutable GitHub release, that file cannot change after publishing. `oak bootstrap` pins the running `oak`'s version, and names the npm package's `latest` in its plan when that is newer.
 
 ## Dev releases
 
-The release script refuses a tag that already exists, pre-releases included, because a paper pinned to a moved tag would run a different build under the same name. So each dev release gets a new number, and old ones are deleted in batches, tag included. GitHub allows deleting an immutable release and then its tag, and never lets the name be used again, which the new numbers already assume. A paper deposited against one keeps its `engine.zip` on Zenodo, but the version it names no longer exists.
+The release script refuses a tag that already exists, pre-releases included, because a paper pinned to a moved tag would run a different build under the same name. So each dev release gets a new number, and old ones are deleted in batches, tag included. GitHub allows deleting an immutable GitHub release and then its tag, and never lets the name be used again, which the new numbers already assume. A paper deposited against one keeps its `engine.zip` on Zenodo, but the version it names no longer exists.
 
 (design-releases-npm)=
 
