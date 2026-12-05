@@ -2,11 +2,7 @@
 
 # How oaktree-sapling is released
 
-A release of oaktree-sapling is a tag on a commit that carries oak's build. A paper's CI runs oak from a checkout of the tag it pins, and installs nothing. Every published release:
-
-- passed [conformance](#design-testing-conformance), a run of a real paper repository's CI on GitHub with that release;
-- never changes: its tag stays on the same commit and its files stay as they are[^immutable];
-- when it is a stable version, can be added to npm, with the same build.
+A release of oaktree-sapling is a tag on a commit that carries oak's build. A paper's CI runs oak from a checkout of the tag it pins, and installs nothing. Every published release passed [conformance](#design-testing-conformance), a run of a real paper repository's CI on GitHub with that release, and never changes: its tag stays on the same commit and its files stay as they are[^immutable]. Every version of the [npm package](#design-releases-npm) is a published stable release, and contains the same `dist/cli.cjs` as its tag.
 
 [^immutable]: [The engine repository](https://github.com/Open-Scholar-Nexus/oaktree-sapling) has GitHub's immutable releases on. A published release can still be deleted, and its version can never be used again.
 
