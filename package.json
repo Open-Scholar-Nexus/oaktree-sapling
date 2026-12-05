@@ -22,7 +22,7 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "bundle": "esbuild src/cli.ts --bundle --platform=node --format=cjs --minify-whitespace --outfile=dist/cli.cjs --metafile=dist/meta.json --alias:@wordpress/wordcount=./src/wordcount.ts --define:OAK_VERSION=\\\"${OAK_VERSION:-$npm_package_version-unreleased+$(git rev-parse --short HEAD 2>/dev/null || echo nogit)}\\\" && node scripts/bundle-licenses.mjs",
+    "bundle": "esbuild src/cli.ts --bundle --platform=node --format=cjs --minify-whitespace --outfile=dist/cli.cjs --metafile=dist/meta.json --banner:js='/* Includes citeproc-js, Copyright (c) 2009-2019 Frank Bennett, used under the CPAL v1 or later (https://github.com/juris-m/citeproc-js). The licenses of all bundled packages are in THIRD-PARTY-LICENSES.txt. */' --alias:@wordpress/wordcount=./src/wordcount.ts --define:OAK_VERSION=\\\"${OAK_VERSION:-$npm_package_version-unreleased+$(git rev-parse --short HEAD 2>/dev/null || echo nogit)}\\\" && node scripts/bundle-licenses.mjs",
     "build:fixture": "node scripts/build-fixture.mjs",
     "docs": "cd docs && npx -y mystmd@1.12.0 start",
     "docs:build": "cd docs && npx -y mystmd@1.12.0 build --html --strict",
