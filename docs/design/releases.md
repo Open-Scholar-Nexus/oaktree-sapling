@@ -2,11 +2,16 @@
 
 # How oaktree-sapling is released
 
-A release of oaktree-sapling is a tag on a commit that carries oak's build. A paper's CI runs oak from a checkout of the tag it pins, and installs nothing. Every published release passed [conformance](#design-testing-conformance), a run of a real paper repository's CI on GitHub with that release, and never changes: its tag stays on the same commit and its files stay as they are[^immutable]. Every version of the [npm package](#design-releases-npm) is a published stable release, and contains the same `dist/cli.cjs` as its tag.
+oaktree-sapling is released in two places:
+
+- **GitHub releases**, which papers run. Each is a tag on a commit that carries oak's build, and a paper's CI runs oak from a checkout of the tag it pins, with nothing installed. A deposit archives that checkout, so a deposited PDF can be rendered again from it.
+- **The [npm package](#design-releases-npm)**, which people install to run `oak` on their computer, such as to bootstrap or upgrade a paper. It carries stable versions only.
+
+Every published GitHub release passed [conformance](#design-testing-conformance), a run of a real paper repository's CI on GitHub with that release, and never changes: its tag stays on the same commit and its files stay as they are[^immutable]. Every version of the npm package is a published stable GitHub release, and contains the same `dist/cli.cjs` as its tag.
 
 [^immutable]: [The engine repository](https://github.com/Open-Scholar-Nexus/oaktree-sapling) has GitHub's immutable releases on. A published release can still be deleted, and its version can never be used again.
 
-A release gets there in these steps. The commands are in [`RELEASING.md`](src:RELEASING.md).
+A version gets there in these steps. The commands are in [`RELEASING.md`](src:RELEASING.md).
 
 1. A maintainer runs the [cut-engine-release workflow](src:.github/workflows/cut-engine-release.yml) with a version. It runs the [release script](src:scripts/cut-engine-release.sh), which builds oak, fetches typst and runs the tests. The script commits `dist/cli.cjs` and `bin/typst` on a new commit whose parent is the commit it runs on, so no branch carries the build, and [tags that commit](<src:scripts/cut-engine-release.sh@"git tag -a">) ([why](#r57)). The workflow then [attests](src:.github/workflows/cut-engine-release.yml@"actions/attest") `dist/cli.cjs`, so anyone can check the file came from this workflow.
 2. The script [creates the GitHub release as a draft](<src:scripts/cut-engine-release.sh@"gh release create">) and [runs the conformance workflow](<src:scripts/cut-engine-release.sh@"gh workflow run conformance.yml">) on it. `oak upgrade` with no version moves papers onto published releases only, so a paper reaches a draft only by pinning its tag by hand, as when testing it.
