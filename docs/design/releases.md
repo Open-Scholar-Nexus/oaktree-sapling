@@ -7,7 +7,7 @@ oaktree-sapling is released in two places:
 - GitHub releases, which papers run. Each is a tag on a commit that carries oak's build, and a paper's CI runs oak from a checkout of the tag it pins, with nothing installed. A deposit archives that checkout, so a deposited PDF can be rendered again from it.
 - The [npm package](#design-releases-npm), an easier way to install `oak` on a computer. It carries stable versions only, and leaves out typst. A checkout of a GitHub release runs the same `oak`.
 
-Every published GitHub release passed [conformance](#design-testing-conformance), a run of a real paper repository's CI on GitHub with that GitHub release, and never changes: its tag stays on the same commit and its files stay as they are[^immutable]. Every version of the npm package is a published stable GitHub release, and contains the same `dist/cli.cjs` as its tag.
+Every published GitHub release passed [conformance](#design-testing-conformance), a run of a real paper repository's CI on GitHub with it, and never changes: its tag stays on the same commit and its files stay as they are[^immutable]. Every version of the npm package is a published stable GitHub release, and contains the same `dist/cli.cjs` as its tag.
 
 [^immutable]: [The engine repository](https://github.com/Open-Scholar-Nexus/oaktree-sapling) has GitHub's immutable releases on. A published GitHub release can still be deleted, and its version can never be used again.
 
