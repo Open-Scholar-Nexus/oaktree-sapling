@@ -463,6 +463,7 @@ describe('buildBundle', () => {
     return root;
   }
   const prov = {
+    pdf: 'sample-paper.pdf',
     repo: 'o/r',
     commit_sha: 'x',
     tag: 'v1.0.0',
@@ -489,8 +490,8 @@ describe('buildBundle', () => {
         'engine.zip',
         'extra.txt',
         'myst.yml',
-        'paper.pdf',
         'publication-provenance.json',
+        'sample-paper.pdf',
         'source.zip',
       ].sort(),
     );
@@ -498,8 +499,8 @@ describe('buildBundle', () => {
     expect(written.review_pr).toBe('42');
   });
 
-  it('rejects a deposit/ file that collides with an engine-reserved name', async () => {
-    const root = paperWithDeposit({ 'paper.pdf': 'oops' });
+  it("rejects a deposit/ file that takes the PDF's name", async () => {
+    const root = paperWithDeposit({ 'sample-paper.pdf': 'oops' });
     await expect(
       buildBundle(join(root, '_bundle'), join(root, 'paper.pdf'), root, root, prov, fakeGit),
     ).rejects.toBeInstanceOf(BundleCollisionError);
@@ -549,7 +550,7 @@ describe('buildBundle', () => {
       fakeGit,
     );
     expect(namesIn(files)).not.toContain('template.zip');
-    expect(namesIn(files)).toEqual(RESERVED_BUNDLE_NAMES.slice().sort());
+    expect(namesIn(files)).toEqual([prov.pdf, ...RESERVED_BUNDLE_NAMES].sort());
   });
 
   it("archives a journal's or author's local template as template.zip", async () => {
@@ -1042,8 +1043,8 @@ describe('cmdUpload', () => {
     expect(out.result.version_doi).toBe('10.5072/zenodo.5');
     expect(uploaded.sort()).toEqual([
       'engine.zip',
+      'fixture-2026-sample-paper.pdf',
       'myst.yml',
-      'paper.pdf',
       'publication-provenance.json',
       'source.zip',
     ]);
@@ -1304,7 +1305,7 @@ describe('cmdUpload', () => {
     const out = await upload(readyPaper(), z.api);
     expect(out.exitCode).toBe(0);
     expect(z.deleted.sort()).toEqual(['paper.pdf', 'template.zip']);
-    expect(z.uploaded).toContain('paper.pdf');
+    expect(z.uploaded).toContain('fixture-2026-sample-paper.pdf');
     expect(z.uploaded).not.toContain('template.zip');
     const methods = z.calls.map((c) => `${c.method} ${new URL(c.url).pathname}`);
     const lastDelete = methods.map((m) => m.startsWith('DELETE')).lastIndexOf(true);
@@ -1470,6 +1471,7 @@ describe('cmdUpload', () => {
 });
 
 const PROVENANCE = {
+  pdf: 'p.pdf',
   repo: 'o/r',
   commit_sha: 'x',
   tag: 'v1.0.0',
@@ -1635,8 +1637,35 @@ describe('finding the deposit, and the checks before it', () => {
   it('judges the working tree before any Zenodo write', () => {
     const root = mkdtempSync(join(tmpdir(), 'oak-precond-'));
     mkdirSync(join(root, 'deposit'), { recursive: true });
-    writeFileSync(join(root, 'deposit', 'paper.pdf'), 'x');
-    expect(() => assertBundlePreconditions(root, root)).toThrow(BundleCollisionError);
+    writeFileSync(join(root, 'deposit', 'p.pdf'), 'x');
+    expect(() => assertBundlePreconditions(root, root, 'p.pdf')).toThrow(BundleCollisionError);
+  });
+
+  it.each([
+    ['no id', '', 'project.id missing'],
+    ['an id that cannot name a file', '  id: ../escape\n', "names the paper's PDF"],
+  ])('refuses a paper with %s, having sent nothing to Zenodo', async (_what, idLine, expected) => {
+    const root = mkdtempSync(join(tmpdir(), 'oak-pdf-name-'));
+    writeFileSync(join(root, 'paper.pdf'), 'x');
+    writeFileSync(
+      join(root, 'myst.yml'),
+      `version: 1\nproject:\n${idLine}  doi: 10.5072/zenodo.5\n  github: https://github.com/o/r\n`,
+    );
+    const { transport, calls } = fakeTransport(() => ({ json: [] }));
+    const out = await cmdUpload({
+      mystPath: join(root, 'myst.yml'),
+      pdf: join(root, 'paper.pdf'),
+      tag: 'v1.0.0',
+      siteUrl: 'https://s',
+      bundleOut: join(root, '_bundle'),
+      api: new ZenodoApi(transport, true, 't'),
+      git: fakeGit,
+      journalRoot: null,
+      engineRoot: root,
+    });
+    expect(out.exitCode).toBe(2);
+    expect(String(out.result.message)).toContain(expected);
+    expect(calls).toEqual([]);
   });
 
   it('reports a reserved name in the result, having sent nothing to Zenodo', async () => {

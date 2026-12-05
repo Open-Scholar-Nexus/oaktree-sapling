@@ -37,6 +37,7 @@ import {
   pagesUrl,
   PAPER_VERSION_TAG,
   parseZenodoDoi,
+  pdfFileName,
   readRegistry,
   repoFromGithubUrl,
   sameRepo,
@@ -54,10 +55,10 @@ export const ZENODO_SANDBOX = 'https://sandbox.zenodo.org/api';
 /** Extra document part appended to the Zenodo description (e.g. shared authorship). */
 const ZENODO_EXTRA_PART = 'zenodo_extra_description';
 
-/** oak's fixed deposit files; a `deposit/` file may not take their names [R28]. Exported so
+/** oak's fixed deposit files besides the PDF, which is named per paper
+ *  ({@link BundleProvenance.pdf}); a `deposit/` file may not take their names [R28]. Exported so
  *  conformance can check the release carries these. */
 export const RESERVED_BUNDLE_NAMES = [
-  'paper.pdf',
   'source.zip',
   'myst.yml',
   DERIVED_CONFIG_FILE,
@@ -74,17 +75,22 @@ export const TEMPLATE_BUNDLE_NAME = 'template.zip';
  *  `deposit/` names, and kept out of RESERVED_BUNDLE_NAMES like {@link TEMPLATE_BUNDLE_NAME}. */
 export const JOURNAL_BUNDLE_NAME = 'journal.zip';
 
-/** Every name oak may write into the bundle, which a `deposit/` file may not take. */
-export const RESERVED_DEPOSIT_NAMES = [
-  ...RESERVED_BUNDLE_NAMES,
-  TEMPLATE_BUNDLE_NAME,
-  JOURNAL_BUNDLE_NAME,
-];
+/** Every name oak may write into the bundle, which a `deposit/` file may not take: the PDF's
+ *  `pdfName`, when known, then the fixed names. */
+export function reservedDepositNames(pdfName?: string): string[] {
+  return [
+    ...(pdfName ? [pdfName] : []),
+    ...RESERVED_BUNDLE_NAMES,
+    TEMPLATE_BUNDLE_NAME,
+    JOURNAL_BUNDLE_NAME,
+  ];
+}
 
 /** The reserved names a `deposit/` folder uses [R28]. `oak validate` reports them on the pull
  *  request and `oak release` refuses them, both through this function. */
-export function depositCollisions(names: string[]): string[] {
-  return names.filter((n) => RESERVED_DEPOSIT_NAMES.includes(n));
+export function depositCollisions(names: string[], pdfName?: string): string[] {
+  const reserved = reservedDepositNames(pdfName);
+  return names.filter((n) => reserved.includes(n));
 }
 
 export function apiBase(sandbox: boolean): string {
@@ -670,6 +676,8 @@ async function requestCommunity(
  * ------------------------------------------------------------------------ */
 
 export interface BundleProvenance {
+  /** The PDF's file name in the deposit, {@link pdfFileName}. */
+  pdf: string;
   repo: string;
   commit_sha: string;
   tag: string;
@@ -875,23 +883,27 @@ export async function prepareJournalArchive(
  * pull request ({@link depositCollisions}); the journal's own check is
  * {@link prepareJournalArchive}, which needs git.
  */
-export function assertBundlePreconditions(repoRoot: string, engineRoot: string): void {
+export function assertBundlePreconditions(
+  repoRoot: string,
+  engineRoot: string,
+  pdfName: string,
+): void {
   const depositDir = join(repoRoot, 'deposit');
   const extras = existsSync(depositDir)
     ? readdirSync(depositDir).filter((n) => statSync(join(depositDir, n)).isFile())
     : [];
-  const collisions = depositCollisions(extras);
+  const collisions = depositCollisions(extras, pdfName);
   if (collisions.length) {
     throw new BundleCollisionError(
-      msg.workflow.depositNameCollision(collisions, RESERVED_DEPOSIT_NAMES),
+      msg.workflow.depositNameCollision(collisions, reservedDepositNames(pdfName)),
     );
   }
   templateArchiveDir(repoRoot, engineRoot);
 }
 
 /**
- * Assembles the deposit: oak's fixed files plus every file in the paper's `deposit/` folder, as
- * they are [R28]; a clash with a fixed name is an error. Returns the paths, sorted. What each
+ * Assembles the deposit: `pdf` named `provenance.pdf`, oak's fixed files, and every file in the
+ * paper's `deposit/` folder, as they are [R28]; a clash with oak's names is an error. Returns the paths, sorted. What each
  * fixed file holds is in [R66]. `engineZip` is an `engine.zip` that {@link prepareEngineArchive}
  * already made; without it the engine is archived here.
  */
@@ -905,7 +917,7 @@ export async function buildBundle(
   journal: JournalArchive | null = null,
   engineZip: string | null = null,
 ): Promise<string[]> {
-  assertBundlePreconditions(repoRoot, engineRoot);
+  assertBundlePreconditions(repoRoot, engineRoot, provenance.pdf);
   const depositDir = join(repoRoot, 'deposit');
   const extras = existsSync(depositDir)
     ? readdirSync(depositDir).filter((n) => statSync(join(depositDir, n)).isFile())
@@ -916,7 +928,7 @@ export async function buildBundle(
   if (existsSync(out)) rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
 
-  copyFileSync(pdf, join(out, 'paper.pdf'));
+  copyFileSync(pdf, join(out, provenance.pdf));
   await git.gitArchive(repoRoot, resolve(join(out, 'source.zip')));
   if (engineZip) copyFileSync(engineZip, join(out, 'engine.zip'));
   else await prepareEngineArchive(engineRoot, git, resolve(join(out, 'engine.zip')));
@@ -1195,12 +1207,21 @@ async function fillDraft(input: UploadInput, engineZip: string): Promise<Outcome
 
   const repoRoot = resolve(mystPath, '..');
 
+  if (!project.id) return err(2, msg.workflow.uploadNoId);
+  let pdfName: string;
+  try {
+    pdfName = pdfFileName(String(project.id));
+  } catch (e) {
+    if (e instanceof UserError) return err(2, e.message);
+    throw e;
+  }
+
   const sha = await git.headSha(repoRoot);
 
   // Checked before anything is written to Zenodo, and reported in the result.
   let journal: JournalArchive | null;
   try {
-    assertBundlePreconditions(repoRoot, engineRoot);
+    assertBundlePreconditions(repoRoot, engineRoot, pdfName);
     journal = await prepareJournalArchive(repoRoot, journalRoot, git, { repo, commit: sha });
     await prepareEngineArchive(engineRoot, git, engineZip);
   } catch (e) {
@@ -1290,6 +1311,7 @@ async function fillDraft(input: UploadInput, engineZip: string): Promise<Outcome
   // Predicted from the deposition id; matches what Zenodo assigns at publish.
   const predictedVersionDoi = `${zenodoDoiPrefix(sandbox)}${dep.id}`;
   const provenance: BundleProvenance = {
+    pdf: pdfName,
     repo,
     commit_sha: sha,
     tag,
