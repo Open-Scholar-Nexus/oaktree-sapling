@@ -40,8 +40,7 @@ export function repoFromGithubUrl(url: string): string | null {
  *  in `test/workflow-guards.test.ts`. */
 export const ENGINE_VERSION = /^v([0-9]+)\.([0-9]+)\.([0-9]+)(?:-dev\.([0-9]+))?$/;
 
-/** The commit that an {@link ENGINE_VERSION} tag points at, as pins.yml's `engine_commit` stores
- *  it: a full lowercase SHA-1, as the engine action checks it. */
+/** The commit that an {@link ENGINE_VERSION} tag points at: a full lowercase SHA-1. */
 export const ENGINE_COMMIT = /^[0-9a-f]{40}$/;
 
 /** An {@link ENGINE_VERSION} without `-dev.N`: what `releases/latest` and npm carry. */

@@ -28,8 +28,7 @@ const PINS_FILE = join('.github', 'actions', 'engine', 'pins.yml');
 export interface PinnedEngine {
   engineRepo: string;
   version: string;
-  /** The commit that the `version` tag points at, from `pins.yml`; absent for
-   *  `--engine-version`. */
+  /** Absent for `--engine-version`. */
   commit?: string;
 }
 

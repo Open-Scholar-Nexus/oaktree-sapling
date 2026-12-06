@@ -621,7 +621,6 @@ export interface BootstrapPaperInput {
   /** The paper's edition in its journal. Required (see cmdBootstrapPaper). */
   edition?: string;
   engineVersion: string;
-  /** The commit that the `engineVersion` tag points at. */
   engineCommit: string;
   engineRepo: string; // resolved engine repo for pins.yml
   owner?: string; // @user | @org/team
@@ -1129,7 +1128,6 @@ export interface BootstrapJournalInput {
   /** Defaults to {@link DEFAULT_EDITION}, shown in the plan. */
   edition?: string;
   engineVersion: string;
-  /** The commit that the `engineVersion` tag points at. */
   engineCommit: string;
   engineRepo: string;
   owner?: string;

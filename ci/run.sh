@@ -7,10 +7,9 @@ here="$(cd "$(dirname "$0")" && pwd)"
 engine="$(cd "$here/.." && pwd)"
 verb="${1:-}"
 
-# Only a release tag contains the build [R57]. The engine action's `pin` step refuses a branch
-# pin, but a tag made by hand passes it and has no build.
+# Only a release tag contains the build [R57].
 if [ ! -f "$engine/dist/cli.cjs" ]; then
-  echo "::error::this oak version has no build (dist/cli.cjs); pin a release tag, not a branch"
+  echo "::error::this oak version has no build (dist/cli.cjs): https://scholar.nexus/oaktree-sapling/design/releases#r57"
   exit 1
 fi
 
