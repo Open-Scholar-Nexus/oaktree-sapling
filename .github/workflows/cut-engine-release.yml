@@ -38,8 +38,8 @@ jobs:
           node-version: 24
           cache: npm
 
-      # No typst setup: the script fetches the version in typst.version, checked against
-      # typst.sha256 [R66].
+      # The script fetches the typst named in typst.version and checks it against typst.sha256
+      # [R66].
       - name: Cut the release
         env:
           GH_TOKEN: ${{ github.token }}

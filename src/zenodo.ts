@@ -273,7 +273,7 @@ export class ZenodoApi {
     ).json() as Deposition;
   }
 
-  /** The draft's files, including those a new version imports from the one before. */
+  /** The draft's files, including those that a new version imports from the one before. */
   async listDraftFiles(depId: string | number): Promise<Array<{ id: string; filename: string }>> {
     const path = `/deposit/depositions/${depId}/files`;
     const res = await this.call('GET', path);
@@ -319,7 +319,7 @@ export class ZenodoApi {
   async uploadFile(bucketUrl: string, name: string, data: Uint8Array): Promise<void> {
     // The bucket PUT takes a bare URL (outside `/api`), so it skips `call`'s path join. The name
     // comes from the author, so it is encoded: a raw `?` would end the path and append to the
-    // query string that carries the token.
+    // query string that contains the token.
     const res = await this.t.request('PUT', `${bucketUrl}/${encodeURIComponent(name)}`, {
       params: { access_token: this.token },
       body: data,
@@ -450,8 +450,9 @@ export function partParagraphs(repoRoot: string, partName: string): string[] | n
   return null;
 }
 
-/** Whether the HTML build left content JSON here. Without it the parts {@link partParagraphs}
- *  reads were never produced, which differs from a paper that declares none. */
+/** Whether the HTML build wrote content JSON here. Without it the parts that
+ *  {@link partParagraphs} reads were never produced, which differs from a paper that declares
+ *  none. */
 export function hasBuildContent(repoRoot: string): boolean {
   return existsSync(join(repoRoot, '_build', 'site', 'content'));
 }
@@ -699,7 +700,7 @@ const TEMPLATE_YML = 'template.yml';
 
 /**
  * The typst template the build used, read from the derived config `myst.oak.yml` that the build
- * leaves beside `myst.yml` [R71]. The deposit archives what was rendered, so it reads the value
+ * writes beside `myst.yml` [R71]. The deposit archives what was rendered, so it reads the value
  * the build wrote.
  *
  * Falls back to the author's `myst.yml` when there is no derived config (the tree was not built
@@ -758,7 +759,7 @@ export function resolveTemplateDir(template: string, paperRoot: string): string 
 
 /**
  * Maps an absolute path that a build on another machine wrote into `myst.oak.yml` (such as the CI
- * build `oak release` downloads) onto this one. The first `extends:` entry of that file is the
+ * build that `oak release` downloads) onto this one. The first `extends:` entry of that file is the
  * build's `<engine>/paper-base.yml` ({@link extendsChainFor}), which gives the build's engine
  * folder. In CI that is `<workspace>/.engine`, so:
  *  - `<workspace>/.engine/x` maps to `<engineRoot>/x`;
@@ -795,7 +796,7 @@ function repoRootOf(dir: string): string {
 
 /**
  * The template directory this deposit must archive, or null when the template is inside oak's
- * checkout, which `engine.zip` already holds.
+ * checkout, which `engine.zip` already contains.
  *
  * Any other template's bytes are in no other file, and the PDF behind the DOI needs them to be
  * rendered again [R66], so a template that cannot be found is an error.
@@ -892,7 +893,7 @@ export function assertBundlePreconditions(repoRoot: string, engineRoot: string):
 /**
  * Assembles the deposit: oak's fixed files plus every file in the paper's `deposit/` folder, as
  * they are [R28]; a clash with a fixed name is an error. Returns the paths, sorted. What each
- * fixed file holds is in [R66]. `engineZip` is an `engine.zip` that {@link prepareEngineArchive}
+ * fixed file contains is in [R66]. `engineZip` is an `engine.zip` that {@link prepareEngineArchive}
  * already made; without it the engine is archived here.
  */
 export async function buildBundle(
@@ -1215,7 +1216,7 @@ async function fillDraft(input: UploadInput, engineZip: string): Promise<Outcome
     throw e;
   }
 
-  // An upload overwrites the metadata, including the abstract the HTML build supplies.
+  // An upload overwrites the metadata, including the abstract that the HTML build supplies.
   if (!hasBuildContent(repoRoot)) {
     return err(2, msg.workflow.uploadNoBuildContent);
   }
@@ -1260,7 +1261,7 @@ async function fillDraft(input: UploadInput, engineZip: string): Promise<Outcome
   const { zenodo, paperLinks, editionProject } = await loadJournalDeposit(journalRoot, project, at);
   // A review set here survives the legacy metadata update below.
   if (input.publish) {
-    // Zenodo refuses to publish a draft that has a review, such as one an earlier run set.
+    // Zenodo refuses to publish a draft that has a review, such as one that an earlier run set.
     const review = (await api.getRdmDraft(dep.id)).parent?.review;
     if (review?.status === 'submitted') return err(2, msg.workflow.depositReviewSubmitted);
     if (review) await api.deleteReview(dep.id);

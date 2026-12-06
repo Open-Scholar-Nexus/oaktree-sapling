@@ -48,7 +48,7 @@ export function assertBundleNotStale(): void {
 }
 
 /** Throws unless the `typst` on PATH is the version in `typst.version`, so the PDF tests render
- *  with the typst a release ships. vitest.config.ts puts `bin/` first on PATH. Call it from
+ *  with the typst that a release ships. vitest.config.ts puts `bin/` first on PATH. Call it from
  *  `beforeAll` in tests that render a PDF. */
 export function assertPinnedTypst(): void {
   const pinned = readFileSync(join(engineDir, 'typst.version'), 'utf8').trim();

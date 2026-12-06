@@ -22,7 +22,7 @@ export const DERIVED_CONFIG_FILE = 'myst.oak.yml';
 const JOURNAL_KEY = ['project', 'options', 'oaktree-sapling', 'journal'];
 
 /**
- * The {@link JournalStamp} oak wrote into `<paperRoot>/myst.oak.yml`: null when the build had
+ * The {@link JournalStamp} that oak wrote into `<paperRoot>/myst.oak.yml`: null when the build had
  * no journal, undefined when there is no derived config or the value is not a valid one.
  * Parsed with the schema: in CI the file comes from the build job's artifact.
  */
@@ -156,7 +156,7 @@ export function readBrandAssetOptions(journalRoot: string): {
 }
 
 /** Reads the journal's `typst_template:` from `<journalRoot>/journal.yml` [R76]. brand.yml is a
- *  myst config layer and myst warns about unknown keys there, so the setting lives in journal.yml,
+ *  myst config layer and myst warns about unknown keys there, so the setting is in journal.yml,
  *  which myst never reads. */
 export function readJournalTypstTemplate(journalRoot: string): string | undefined {
   return readJournalConfig(journalRoot)?.typst_template || undefined;

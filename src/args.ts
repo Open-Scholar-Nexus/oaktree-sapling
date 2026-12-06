@@ -137,7 +137,8 @@ export type Args<C extends Command> = Values<(typeof OPTIONS)[C] & typeof GLOBAL
 
 /**
  * Reads `argv` as `oak <command>` takes it, with up to `words` arguments that are not flags.
- * Refuses a flag the command does not take, a value on a flag that takes none, and extra words.
+ * Refuses a flag that the command does not take, a value on a flag that takes none, and extra
+ * words.
  * Refuses a flag with no value, or a value starting with a dash, as in `--repo --report`:
  * callers read `a.repo ?? process.env.X`, so a missing value must not fall through to the
  * environment. An empty value is kept: `--base-url ""` serves at the root.
@@ -199,7 +200,7 @@ export function peek(argv: readonly string[]): {
   return { flags, firstWord: first ? { value: first.value, index: first.index } : null };
 }
 
-/** The refusal of a flag `command` does not take, with the closest one it does. */
+/** The refusal of a flag that `command` does not take, with the closest one it does. */
 function unknownFlag(command: Command, options: Options, name: string, raw: string): string {
   const runsNotebooks = command === 'build' || command === 'start' || command === 'validate';
   if (runsNotebooks && (name === 'execute' || name === 'execute-parallel')) {

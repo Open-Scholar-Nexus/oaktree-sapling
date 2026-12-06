@@ -252,7 +252,7 @@ export interface ReleaseDeps {
   src: ReleaseSource;
   hasToken(sandbox: boolean): boolean;
   readDepositState(conceptDoi: string, sandbox: boolean): Promise<DepositState>;
-  /** Throws a {@link UserError} when `version`, the oak pins.yml pins, is older than the first that has
+  /** Throws a {@link UserError} when `version`, the oak version named in pins.yml, is older than the first that has
    *  `oak release reserve-doi` and `oak release deposit` (pinned.ts `DEPOSIT_MIN_VERSION`). */
   checkPin(version: string): void;
   /** Reserves the DOI: `oak release reserve-doi` with the pinned oak in `clone`, on the default
@@ -427,7 +427,7 @@ async function releaseFrom(
       msg.workflow.releasePlanAttach(tag),
     ];
     if (!(await deps.confirm(plan))) return { code: 0, reason: 'declined' };
-    // With a DOI committed, the tag goes on the head the plan showed; else on the DOI merge.
+    // With a DOI committed, the tag goes on the head that the plan showed; else on the DOI merge.
     sha = doi ? head.sha : await reserveAndMerge(clone, input, src, deps);
     src.createTag(repo, tag, sha);
     deps.log(msg.workflow.releaseTagged(tag, sha));

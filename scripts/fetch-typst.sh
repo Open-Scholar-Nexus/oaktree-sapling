@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Installs the typst in typst.version to bin/typst, the binary a release ships and the PDF tests
-# render with [R34] [R66]. The archive must match typst.sha256, the digest typst's release lists
-# for it. Linux x86_64 only, the platform of the binary a release ships.
+# Installs the typst named in typst.version to bin/typst. A release ships this binary, and the PDF
+# tests render with it [R34] [R66]. The archive must match typst.sha256, the digest listed on
+# typst's release page. Linux x86_64 only, the platform that the released binary is built for.
 #
 #   scripts/fetch-typst.sh   # or: npm run fetch:typst
 set -euo pipefail
@@ -35,7 +35,7 @@ if ! echo "${typst_sha256}  $tmp_typst/typst.tar.xz" | sha256sum -c --quiet; the
 fi
 tar -xJf "$tmp_typst/typst.tar.xz" -C "$tmp_typst"
 install -m 0755 "$tmp_typst/${typst_asset}/typst" bin/typst
-# Apache-2.0 asks that a copy of the binary carries its license and notice.
+# Apache-2.0 asks that a copy of the binary includes its license and notice.
 install -m 0644 "$tmp_typst/${typst_asset}/LICENSE" bin/typst.LICENSE
 install -m 0644 "$tmp_typst/${typst_asset}/NOTICE" bin/typst.NOTICE
 bin/typst --version

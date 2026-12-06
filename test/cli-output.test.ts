@@ -787,9 +787,9 @@ describe.skipIf(bundleState() === 'absent')('oak bootstrap hands off to --engine
 describe.skipIf(bundleState() === 'absent')('fetching the pinned oak', () => {
   beforeAll(assertBundleNotStale);
 
-  /** A paper pinning v9.9.9 of `engineRepo` at the commit the tag points at (or `commit`),
+  /** A paper pinning v9.9.9 of `engineRepo` at the commit that the tag points at (or `commit`),
    *  served from a local mirror whose `dist/cli.cjs` records how it was run. A branch named
-   *  v9.9.9 carries other code, which a fetch by the tag's full ref never runs. */
+   *  v9.9.9 contains other code, which a fetch by the tag's full ref never runs. */
   function forkPaper(engineRepo = 'someone/fork', commit?: string) {
     const dir = mkdtempSync(join(tmpdir(), 'oak-pinned-fork-'));
     writeFileSync(

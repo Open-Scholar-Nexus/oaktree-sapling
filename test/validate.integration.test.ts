@@ -282,7 +282,7 @@ describe.skipIf(bundleState() === 'absent')(
     }, 60_000);
 
     it('uses a journal.yml beside the paper as the journal repo', () => {
-      // What `journal_repo: .` means: the journal.yml sits beside the paper.
+      // What `journal_repo: .` means: the journal.yml is beside the paper.
       const dir = mkdtempSync(join(tmpdir(), 'oak-val-colo-'));
       for (const f of ['bib.bib', 'index.md', 'myst.yml'])
         copyFileSync(join(fixturePaper, f), join(dir, f));

@@ -231,7 +231,7 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
   if (!answers.engineRepo) {
     return err(2, msg.upgrade.notAPaperRepo(PINS_REL));
   }
-  // A target oak picked is printed, as in bootstrap, since "the newest right now" cannot be
+  // A target that oak picked is printed, as in bootstrap, since "the newest right now" cannot be
   // reproduced.
   const targetGiven = Boolean(input.to);
   let target = input.to;
@@ -255,8 +255,8 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
     return err(2, msg.upgrade.badPin(answers.version, answers.commit));
   }
 
-  // The newest release leaves a newer pin alone. A pin that is not an engine version runs
-  // nowhere, so it moves.
+  // Without `--to`, a pin newer than the newest release stays. A pin that is not an engine version
+  // runs nowhere, so it moves.
   if (!targetGiven && (compareEngineVersions(answers.version, target) ?? 0) > 0) {
     deps.log(msg.upgrade.pinAhead(answers.version, target, answers.engineRepo));
     return {
@@ -281,7 +281,7 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
   const extra = extraEngineManagedFiles(repoRoot, templateAtTarget);
   const filesChanged = drift.length > 0;
 
-  // The pin and the workflows this run leaves must agree: workflows newer than the pin call
+  // The pin and the workflows that this run writes must agree: workflows newer than the pin call
   // verbs it lacks, and on GitHub that fails quietly.
   const pinAfter = filesOnly ? answers.version : target;
   const minEngine = readMinEngine(templateAtTarget);

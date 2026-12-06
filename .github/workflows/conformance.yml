@@ -83,8 +83,8 @@ jobs:
           GH_TOKEN: ${{ github.token }} # the PAT cannot write this repo
           TAG: ${{ steps.r.outputs.tag }}
         run: |
-          # A published release keeps the result it was published with; once immutable, it
-          # refuses new files anyway.
+          # A published release keeps the result it was published with, and an immutable one
+          # accepts no new files.
           if [ "$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" != true ]; then
             echo "::warning::$TAG is already published, so this result is not attached; cut a new tag to test again"
             exit 0

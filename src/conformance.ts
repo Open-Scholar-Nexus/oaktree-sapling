@@ -65,7 +65,7 @@ export interface ConformanceGh {
   workflowRunsForCommit(repo: string, sha: string): WorkflowRun[];
   /** Check Runs on commit `sha`, such as the Journal checks one post-checks posts. */
   checkRunsForCommit(repo: string, sha: string): CheckRunRef[];
-  /** The commit statuses on `sha`, the newest per context, such as the `Journal checks` one post-checks posts. */
+  /** The commit statuses on `sha`, the newest per context, such as the `Journal checks` status that post-checks posts. */
   commitStatuses(repo: string, sha: string): CommitStatusRef[];
 
   // --- a same-repo pull request and its preview ---
@@ -147,7 +147,7 @@ export interface CommitStatusRef {
   state: 'error' | 'failure' | 'pending' | 'success';
 }
 
-/** A `project.id` the test journal's `id_pattern` rejects, so `id-shape` fails. */
+/** A `project.id` that the test journal's `id_pattern` rejects, so `id-shape` fails. */
 export const FAILING_ID = 'Not_A_Valid_Id';
 
 /** An edition the test journal lacks, so compose fails. */
@@ -560,7 +560,7 @@ export async function cmdConformanceRun(input: RunInput, deps: ConformanceDeps):
     // deposit by the release's file names.
     phase = 'deposit';
 
-    // The test repo's myst.yml must carry a sandbox DOI (10.5072/zenodo.<id>).
+    // The test repo's myst.yml must contain a sandbox DOI (10.5072/zenodo.<id>).
     const doi = gh.committedDoi(repo);
     if (!doi || parseZenodoDoi(doi)?.sandbox !== true) {
       throw new Error(
@@ -570,7 +570,7 @@ export async function cmdConformanceRun(input: RunInput, deps: ConformanceDeps):
     }
     log(`test repo sandbox DOI: ${doi}`);
 
-    // Push the deposit tag at main's head, after deleting a stale one a crash left.
+    // Push the deposit tag at main's head, after deleting a stale one that a crash left.
     const depositTag = CERT_DEPOSIT_TAG;
     gh.deleteRelease(repo, depositTag); // also drops the tag; accepts a missing release
     gh.deleteTag(repo, depositTag); // removes a tag that has no release

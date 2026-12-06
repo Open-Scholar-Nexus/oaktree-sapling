@@ -120,7 +120,7 @@ function gitRaw(args: string[], cwd?: string): string {
 
 /**
  * Takes the {@link ENGINE_MANAGED_PATHS} in the git work tree at `dir` from `ref`, staged. A
- * folder is deleted first: `git checkout <ref> -- <folder>` keeps files `ref` lacks, so an
+ * folder is deleted first: `git checkout <ref> -- <folder>` keeps files that `ref` lacks, so an
  * author's file there would reach a branch pushed to the base repo with our credentials.
  */
 export function takeEngineManagedPaths(dir: string, ref: string): void {
@@ -366,10 +366,10 @@ export const doiPrStatus = {
 } as const;
 
 /**
- * Posts a passing `Journal checks` commit status on `sha`, the commit {@link openDoiPr} pushed
- * (it changes only myst.yml). GitHub does not run the checks on a pull request a workflow opens,
- * and the merge rule requires this status. A later commit on the branch has no status until the
- * checks run on it.
+ * Posts a passing `Journal checks` commit status on `sha`, the commit that {@link openDoiPr}
+ * pushed (it changes only myst.yml). GitHub does not run the checks on a pull request that a
+ * workflow opens, and the merge rule requires this status. A later commit on the branch has no
+ * status until the checks run on it.
  */
 export function markDoiPrChecksSkipped(repo: string, sha: string): void {
   gh(['api', '--method', 'POST', `repos/${repo}/statuses/${sha}`, '--input', '-'], {
@@ -648,7 +648,7 @@ export const realReleaseSource: ReleaseSource = {
  * ------------------------------------------------------------------------ */
 
 /** The real pull request calls for `cmdDeployPreview` and `cmdPostChecks`. A sticky comment
- *  carries a hidden HTML marker, so a rerun edits it in place. */
+ *  contains a hidden HTML marker, so a rerun edits it in place. */
 export const realGhPr: GhPr = {
   sticky(repoRoot, prNumber, header, body) {
     // Throws on failure, so post-checks never reports a comment it did not post.
@@ -690,7 +690,7 @@ export const realGhPr: GhPr = {
   },
 };
 
-/** Pinned: wrangler runs in the job holding the Cloudflare token. */
+/** Pinned: wrangler runs in the job that has the Cloudflare token. */
 const WRANGLER_VERSION = '4.127.1';
 
 /** The real Cloudflare Pages deployer for `cmdDeployPreview`: a wrangler direct upload, with the
@@ -698,7 +698,7 @@ const WRANGLER_VERSION = '4.127.1';
  *  an artifact link. */
 export const realPagesDeployer: PagesDeployer = {
   async deploy(opts) {
-    // stderr is not captured: captured text would join the error message preview.ts posts
+    // stderr is not captured: captured text would join the error message that preview.ts posts
     // publicly, and wrangler's stderr names the account id.
     // The empty cwd keeps a `.npmrc` or `node_modules/wrangler` in the paper from choosing the
     // wrangler that runs.
@@ -1172,7 +1172,7 @@ export function cloneEngineTag(engineRepo: string, tag: string, dest: string): v
   fetchTag(`https://github.com/${assertRepoName(engineRepo, 'engine_repo')}.git`, tag, dest);
 }
 
-/** The commit `tag` points at in `engineRepo` (an annotated tag peeled), for pins.yml's
+/** The commit that `tag` points at in `engineRepo` (an annotated tag peeled), for pins.yml's
  *  `engine_commit`. Throws a {@link UserError} when the tag does not exist. */
 export function remoteTagCommit(engineRepo: string, tag: string): string {
   const url = `https://github.com/${assertRepoName(engineRepo, 'engine_repo')}.git`;
@@ -1193,7 +1193,7 @@ export function headCommit(dir: string): string {
 }
 
 /** Fetches `engineRepo` at `tag` and returns its `templates/paper/` path, from which `oak
- *  upgrade` renders the paper's engine-managed files, and the commit the tag points at, which
+ *  upgrade` renders the paper's engine-managed files, and the commit that the tag points at, which
  *  becomes the paper's `engine_commit`. */
 export function materializeTemplate(
   engineRepo: string,

@@ -1,4 +1,4 @@
-// Every author has an ORCID. In the editions `warn_in` names, a missing one is a warning.
+// Every author has an ORCID. In the editions named in `warn_in`, a missing one is a warning.
 export default {
   validate(paper, options) {
     const edition = paper.project.options?.['oaktree-sapling']?.edition;

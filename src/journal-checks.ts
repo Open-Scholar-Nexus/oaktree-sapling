@@ -30,8 +30,8 @@ export interface PaperPage {
   /** The frontmatter block at the top of the file, as written; see {@link readFileFrontmatter}. */
   fileFrontmatter: Record<string, any> | null;
   mdast: GenericParent;
-  /** The content of the parts the page's frontmatter sets. `frontmatter.parts` holds only
-   *  pointers to them. */
+  /** The content of the parts the page's frontmatter sets. `frontmatter.parts` contains
+   *  only pointers to them. */
   parts: Parts;
 }
 
@@ -52,7 +52,7 @@ export interface PaperData {
   journal: {
     /** `journal.yml`, with oak's defaults filled in. */
     config: JournalConfig;
-    /** The entries of `registry/papers.yml` oak accepts; empty when there is no registry. */
+    /** The entries of `registry/papers.yml` that oak accepts; empty when there is no registry. */
     registry: Registry;
   };
   /** One per page, in table-of-contents order: the root page, which Curvenote's checks read as
@@ -95,8 +95,8 @@ export function readFileFrontmatter(file: string): Record<string, any> | null {
 
 /**
  * The node's own `position`, else one on the start line of the nearest node before it in its
- * page's `mdast` that has one. MyST gives no `position` to the nodes a directive makes, such as a
- * figure or an `{image}`. Undefined for a node in no page's `mdast`.
+ * page's `mdast` that has one. MyST gives no `position` to the nodes that a directive makes, such
+ * as a figure or an `{image}`. Undefined for a node in no page's `mdast`.
  */
 function positionIn(pages: PaperPage[], target: GenericNode): GenericNode['position'] {
   if (target.position) return target.position;
@@ -191,7 +191,6 @@ export async function runCheckFile(
   let own: Paper;
   try {
     const copy = structuredClone(readPaper());
-    // Add the helpers to the copy.
     own = { ...copy, toText, selectAll, positionOf: (node) => positionIn(copy.pages, node) };
   } catch (e) {
     throw new UserError(messages.pr.checkFilePaperUnreadable(firstLine(e)));

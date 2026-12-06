@@ -1,7 +1,7 @@
 /**
  * pinned.ts: hands `oak build`, `validate`, `start` and the `release` subcommands to the oak
- * version the paper pins, and `oak bootstrap` to the one `--engine-version` names. `oak release`
- * with a version hands over only its subcommands (`cmdReleaseVersion` in cli.ts).
+ * version that the paper pins, and `oak bootstrap` to the one that `--engine-version` names.
+ * `oak release` with a version hands over only its subcommands (`cmdReleaseVersion` in cli.ts).
  *
  * The repo's `pins.yml` names the repository, the version and its commit, as in CI, so a local
  * run builds with the same oak. Side effects are injected so the tests stay offline.
@@ -28,7 +28,8 @@ const PINS_FILE = join('.github', 'actions', 'engine', 'pins.yml');
 export interface PinnedEngine {
   engineRepo: string;
   version: string;
-  /** The commit `version` tags, from `pins.yml`; absent for `--engine-version`. */
+  /** The commit that the `version` tag points at, from `pins.yml`; absent for
+   *  `--engine-version`. */
   commit?: string;
 }
 
@@ -52,7 +53,7 @@ function repoRoot(dir: string): string | undefined {
   }
 }
 
-/** The engine the repo's `pins.yml` pins: `engine_version`, `engine_commit` and `engine_repo`
+/** The engine pinned in the repo's `pins.yml`: `engine_version`, `engine_commit` and `engine_repo`
  *  (else `defaultRepo`). Undefined when there is no `pins.yml` or no version in it: the verb then
  *  reports it. */
 export function readPin(

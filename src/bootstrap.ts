@@ -37,7 +37,7 @@ export interface TemplateAnswers {
   owner: string;
   /** The oak release written into pins.yml as `engine_version`. */
   version: string;
-  /** The commit `version` tags, written into pins.yml as `engine_commit`. */
+  /** The commit that the `version` tag points at, written into pins.yml as `engine_commit`. */
   commit: string;
   /** The edition, written into the starter myst.yml and used to name the edition file. */
   edition: string;
@@ -171,7 +171,7 @@ export function codeownersColumns(src: string): Record<string, string> {
 }
 
 /** CODEOWNERS with each gated line's owner column set from `existing` for that path, or to
- *  `owner`. Edited line by line, keeping path and spacing; a column may hold several owners. */
+ *  `owner`. Edited line by line, keeping path and spacing; a column may list several owners. */
 export function renderCodeowners(
   src: string,
   owner: string,
@@ -277,9 +277,9 @@ export function renderJournalTemplate(
   return written.sort();
 }
 
-/** The gallery plugin's URL at the commit the release tag points at, so a moved tag cannot change
- *  it. The site loads it from oak's repo, and takes a newer gallery only when the journal bumps
- *  the URL. */
+/** The gallery plugin's URL at the commit that the release tag points at, so a moved tag cannot
+ *  change it. The site loads it from oak's repo, and takes a newer gallery only when the journal
+ *  bumps the URL. */
 export function galleryPluginUrl(engineRepo: string, engineCommit: string): string {
   return `https://raw.githubusercontent.com/${engineRepo}/${engineCommit}/plugins/gallery.mjs`;
 }
@@ -421,8 +421,9 @@ function protectMainBody(requireChecks: boolean, bypass: unknown[]): unknown {
         dismiss_stale_reviews_on_push: true,
         require_last_push_approval: false,
         required_review_thread_resolution: false,
-        // GitHub turns this on by default, which asks for an approving review of a pull request no
-        // person authored, such as the DOI pull request `oak release reserve-doi` opens.
+        // GitHub turns this on by default, which asks for an approving review of a pull request
+        // that no person authored, such as the DOI pull request that `oak release reserve-doi`
+        // opens.
         require_extra_approval_for_unattributed_changes: false,
       },
     },
@@ -449,7 +450,7 @@ function protectMainBody(requireChecks: boolean, bypass: unknown[]): unknown {
   };
 }
 
-/** Who may merge a pull request the rules would block: nobody on an org; on a personal account
+/** Who may merge a pull request that the rules would block: nobody on an org; on a personal account
  *  the repo admin, since the sole editor cannot approve their own pull request as code owner. The
  *  bypass is `pull_request` mode, so a direct push to main stays refused. */
 function protectMainBypass(team: string | null): unknown[] {
@@ -620,7 +621,7 @@ export interface BootstrapPaperInput {
   /** The paper's edition in its journal. Required (see cmdBootstrapPaper). */
   edition?: string;
   engineVersion: string;
-  /** The commit `engineVersion` tags. */
+  /** The commit that the `engineVersion` tag points at. */
   engineCommit: string;
   engineRepo: string; // resolved engine repo for pins.yml
   owner?: string; // @user | @org/team
@@ -628,7 +629,7 @@ export interface BootstrapPaperInput {
   private: boolean;
   requireChecks: boolean; // add "Journal checks" to protect-main required checks (default true)
   secrets: SecretInputs;
-  /** Where the values bootstrap filled in came from, for the plan. */
+  /** Where the values that bootstrap filled in came from, for the plan. */
   resolved?: ResolvedFlags;
 }
 
@@ -1128,7 +1129,7 @@ export interface BootstrapJournalInput {
   /** Defaults to {@link DEFAULT_EDITION}, shown in the plan. */
   edition?: string;
   engineVersion: string;
-  /** The commit `engineVersion` tags. */
+  /** The commit that the `engineVersion` tag points at. */
   engineCommit: string;
   engineRepo: string;
   owner?: string;
@@ -1139,7 +1140,7 @@ export interface BootstrapJournalInput {
    *  usage error: a co-located journal has no site. */
   site?: boolean;
   secrets: SecretInputs;
-  /** Where the values bootstrap filled in came from, for the plan. */
+  /** Where the values that bootstrap filled in came from, for the plan. */
   resolved?: ResolvedFlags;
 }
 

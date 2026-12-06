@@ -26,7 +26,7 @@ import {
 
 const DEFAULT_REPO = 'Open-Scholar-Nexus/oaktree-sapling';
 
-/** The commit the papers pin, and the one the fake clone checks out by default. */
+/** The commit that the papers pin, and the one the fake clone checks out by default. */
 const PIN_COMMIT = 'c'.repeat(40);
 
 /** A paper folder whose pins.yml pins `version` (none when null) at `commit`. */

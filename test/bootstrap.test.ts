@@ -36,7 +36,7 @@ const SITE_ROOT = 'templates/site';
 const MYST_RANGE = '^9.9.9';
 const tmp = (p = 'oak-bs-') => mkdtempSync(join(tmpdir(), p));
 
-/** The commit every engine version in these tests tags. */
+/** The commit that every engine version tag in these tests points at. */
 const COMMIT = 'ab'.repeat(20);
 
 const answers = (over: Partial<TemplateAnswers> = {}): TemplateAnswers => ({

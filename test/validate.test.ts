@@ -767,7 +767,7 @@ describe('runValidate: when there is nothing to compose [R82]', () => {
 });
 
 describe('a journal.yml that cannot be read fails the run', () => {
-  // Every rule `oak validate` enforces is read from journal.yml.
+  // Every rule that `oak validate` enforces is read from journal.yml.
   // Denies papers.yml too, since loadRegistry reads whatever the probe admits.
   const noJournal: FsProbes = {
     existsProbe: (p: string) => !p.endsWith('journal.yml') && !p.endsWith('papers.yml'),

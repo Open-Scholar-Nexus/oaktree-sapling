@@ -67,5 +67,5 @@ jobs:
           npm pkg set repository.url="git+https://github.com/${GITHUB_REPOSITORY}.git"
 
       # --ignore-scripts skips prepack, so the package contains the dist/cli.cjs committed at the
-      # tag, the file the release attests. Provenance is added by trusted publishing.
+      # tag, the file that the release attests. Provenance is added by trusted publishing.
       - run: npm publish --tag latest --ignore-scripts

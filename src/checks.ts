@@ -38,7 +38,8 @@ async function curvenoteChecks() {
 export { CheckStatus };
 export type { Check, CheckDefinition, CheckResult, CheckTags };
 
-/** curvenote's result carries no id; oak adds the journal's, so the report can group results. */
+/** curvenote's result has no id; oak adds the journal's check id, so the report can group
+ *  results. */
 export type EngineCheckResult = CheckResult & { id: string };
 
 /** The ids oak can run: the whole curvenote catalog. */
@@ -57,7 +58,7 @@ const CHECK_TIMEOUT_MS = 120_000;
 export interface RunChecksContext {
   /** The journal repository, where check files are. */
   journalRoot: string | null;
-  /** The data each check file gets a copy of; read once, when the first check file runs. */
+  /** The data that each check file gets a copy of; read once, when the first check file runs. */
   readPaper: () => PaperData;
   /** {@link CHECK_TIMEOUT_MS} unless a test sets it. */
   timeoutMs?: number;
@@ -222,7 +223,7 @@ export function toCheckRun(
  * since authors rarely open a Check Run's details. It never reruns validate.
  * ------------------------------------------------------------------------ */
 
-/** The sticky comment's header. Posted comments carry it in their upsert key
+/** The sticky comment's header. Posted comments contain it in their upsert key
  *  `<!-- oak-sticky: oak-journal-checks -->`, so renaming it breaks them. */
 export const STICKY_CHECKS = 'oak-journal-checks';
 

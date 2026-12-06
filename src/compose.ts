@@ -24,9 +24,9 @@ export const TYPST_OUTPUT = '_build/exports/paper.pdf';
 /** The id of the typst export `paper-base.yml` declares, which the PDF download points at. */
 export const TYPST_EXPORT_ID = 'typst-pdf';
 
-/** Brand fields holding a path. They are written relative to the journal repo root, where myst
- *  resolves them on the journal website; compose makes them absolute against `<journalRoot>`
- *  for a paper, whose root is elsewhere [R62]. `site.options.*` holds the HTML theme fields
+/** Brand fields whose value is a path. They are written relative to the journal repo root, where
+ *  myst resolves them on the journal website; compose makes them absolute against `<journalRoot>`
+ *  for a paper, whose root is elsewhere [R62]. `site.options.*` contains the HTML theme fields
  *  (logo, logo_dark, favicon, style); `project.options.logo` is the PDF watermark, which oak's
  *  template has no default for. yaml-io and compose share this list. */
 export const BRAND_ASSET_KEYS = {
@@ -117,7 +117,7 @@ function absolutizeBrandAssets(
   return out;
 }
 
-/** The fields compose reads from the project myst resolved, by myst's own names. */
+/** The fields compose reads from the project that myst resolved, by myst's own names. */
 export interface ResolvedProject {
   id?: string;
   title?: string;
@@ -160,7 +160,7 @@ export interface ComposeInput {
    *  since myst resolves them against the paper root [R62]. Read from brand.yml itself so a
    *  paper's own relative asset is never taken for the brand's. */
   brandAssets?: { site?: Record<string, string>; project?: Record<string, string> };
-  /** The journal checkout `journalRoot` is, recorded for the deposit; absent without one. */
+  /** Which journal checkout `journalRoot` is, recorded for the deposit; absent without one. */
   journal?: JournalStamp;
 }
 

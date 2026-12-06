@@ -1,10 +1,10 @@
 /**
  * `oak upgrade`, with fakes for gh and git: computeDrift lists the engine-managed files that
- * differ from the template (a changed template, a file edited in the repo, code owners the
- * journal added) and the files the template no longer ships; a run sets the version and
- * overwrites the files that differ; --files-only leaves the version; an up-to-date repo gets no
- * pull request; picking the newest release; and the minimum engine version the workflows
- * declare.
+ * differ from the template (a changed template, a file edited in the repo, code owners that
+ * the journal added) and the files that the target template does not ship; a run sets the
+ * version and overwrites the files that differ; --files-only leaves the version; an up-to-date
+ * repo gets no pull request; picking the newest release; and the minimum engine version that the
+ * workflows declare.
  */
 import { describe, it, expect } from 'vitest';
 import {
@@ -59,8 +59,8 @@ const answers: TemplateAnswers = {
   edition: 'ed-2026',
 };
 
-/** The commit the fake template fetch reports for a tag: v1.0.0's is the one {@link answers}
- *  pins, and every other tag gets its own. */
+/** The commit that the fake template fetch reports for a tag: v1.0.0's is the one that
+ *  {@link answers} pins, and every other tag gets its own. */
 const commitOf = (tag: string): string =>
   tag === answers.version
     ? answers.commit

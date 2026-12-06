@@ -1,6 +1,6 @@
 /**
  * What `oak build` and `oak validate` share: the myst interface and the two-pass write of
- * `myst.oak.yml`. It lives apart from build.ts because build also runs validate's `runOakChecks`
+ * `myst.oak.yml`. It is separate from build.ts because build also runs validate's `runOakChecks`
  * between the passes, and validate imports this module [R82].
  */
 import { join } from 'node:path';
@@ -31,9 +31,10 @@ export interface BuildOpts {
   keepHost?: boolean;
 }
 
-/** The exports myst ran and its first error, passed to {@link MystEdge.build}'s `afterExports`. */
+/** The exports that myst ran and its first error, passed to {@link MystEdge.build}'s
+ *  `afterExports`. */
 export interface ExportOutcome {
-  /** Every export myst ran, as it resolved them; `output` is absolute. */
+  /** Every export that myst ran, as it resolved them; `output` is absolute. */
   exports: Array<{ id?: string; format: string; output: string }>;
   /** myst's first export error, on one line; undefined when it raised none. */
   error?: string;
@@ -59,7 +60,8 @@ export interface MystEdge {
   loadProject(dir: string, configFile?: string): Promise<ResolvedProject>;
   /**
    * Builds from within `dir`: the exports `opts` asks for, then the site. Between the two,
-   * `afterExports` gets the exports myst ran and its first error, and may throw to stop the build.
+   * `afterExports` gets the exports that myst ran and its first error, and may throw to stop the
+   * build.
    */
   build(
     dir: string,
@@ -79,7 +81,7 @@ export interface MystEdge {
     fn: (session: ISession) => Promise<T>,
     configFile?: string,
   ): Promise<T>;
-  /** The part of a check file's `paper` MyST provides: the paper at `root`, read from a
+  /** The part of a check file's `paper` that MyST provides: the paper at `root`, read from a
    *  `withProjectSession` session [R208]. */
   paperForChecks(session: ISession, root: string): PaperFromMyst;
 }
@@ -180,7 +182,7 @@ export async function materializeDerived(
   });
 
   // Pass 2 sets the export's `template` and `output`. `output` fixes the PDF path;
-  // the default derives it from the file declaring the export, a path the build never writes.
+  // the default derives it from the file declaring the export, a path that the build never writes.
   applyOwnOverride(doc, result.ownOverride);
   writeDerivedDoc(derivedPath, doc);
 

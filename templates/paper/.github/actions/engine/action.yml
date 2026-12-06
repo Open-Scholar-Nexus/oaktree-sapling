@@ -21,7 +21,7 @@ outputs:
 runs:
   using: composite
   steps:
-    # The engine pin, from the repo's pins.yml (gated, but a pull request's own copy here).
+    # The engine pin, from the repo's pins.yml. On a pull request, the pull request's copy is read.
     - id: pin
       shell: bash
       run: |

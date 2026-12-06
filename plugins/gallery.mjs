@@ -65,7 +65,7 @@ export function editionOf(config) {
  * The papers a `:::{paper-cards}` block shows, in the order of `registry/papers.yml`, so editors
  * order the gallery by where they insert an entry. Without `edition`, every registered paper
  * is shown; a journal with several editions adds a page per edition and filters it [S6].
- * `papers` pairs each entry with its fetched `myst.yml`, which holds the edition.
+ * `papers` pairs each entry with its fetched `myst.yml`, which sets the edition.
  */
 export function selectEntries(papers, opts = {}) {
   const { edition } = opts;
@@ -248,7 +248,7 @@ const paperCardsDirective = {
     },
   },
   run(data) {
-    // A directive runs synchronously, but the edition lives in each paper's myst.yml.
+    // A directive runs synchronously, but the edition is set in each paper's myst.yml.
     // This node marks the block; {@link paperCardsTransform} fetches, filters and fills it.
     return [{ type: 'paper-cards-ref', registry: loadRegistry(), edition: data.options?.edition }];
   },

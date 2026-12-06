@@ -3,7 +3,8 @@
 
 engine_repo: Open-Scholar-Nexus/oaktree-sapling
 
-# The engine release this paper runs, and the commit its tag points at; CI refuses any other.
+# The engine release that this paper runs, and the commit that its tag points at. CI refuses any
+# other.
 # Written together by `oak bootstrap` and `oak upgrade`.
 engine_version: CHANGE-ME-engine-version
 engine_commit: CHANGE-ME-engine-commit

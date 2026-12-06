@@ -100,7 +100,7 @@ function refStep(
 }
 
 describe('the engine action refuses a malformed pin before echoing it ([R155])', () => {
-  // [R41]: a pull request's pins.yml is its own, so the rule holds on every event.
+  // [R41]: a pull request can change its pins.yml, so the rule holds on every event.
   it('refuses an unmerged oak pull request, a raw commit or a branch, on any event', () => {
     for (const v of ['refs/pull/7/merge', 'a'.repeat(40), 'main']) {
       const r = refStep(v);

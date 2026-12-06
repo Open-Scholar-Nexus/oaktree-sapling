@@ -2,7 +2,7 @@ version: 1
 
 # Fixture paper, built by build.test.ts and integration.test.ts. Like a paper repo's own
 # config it has no `extends:`: compose adds the engine, edition and brand layers. It also sets
-# `youtube` under `options`, so the tests show compose keeps option keys oak does not own.
+# `youtube` under `options`, so the tests show compose keeps option keys that oak does not own.
 project:
   id: fixture-2026-sample-paper
   title: A Fixture Paper for Engine Release Safety

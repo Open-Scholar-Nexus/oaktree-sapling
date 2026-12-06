@@ -214,7 +214,7 @@ export const flagTakesNoValue = (name: string): string => `--${name} takes no va
 
 export const version = (v: string): string => `oak ${v}`;
 
-/** An argument `oak <verb>` does not read; `near` is the closest flag it does, if any. */
+/** An argument that `oak <verb>` does not read; `near` is the closest flag it does, if any. */
 export const unknownArg = (verb: string, arg: string, near: string | null): string =>
   `oak ${verb} does not take ${arg.startsWith('-') ? `the flag ${arg}` : `'${arg}'`}` +
   `${near ? `; did you mean ${near}?` : '.'}\n${seeHelp}`;
@@ -417,7 +417,7 @@ export const bootstrap = {
     `  ○ turn on GitHub Pages for the journal website (${siteUrl}) and link it from the repo page`,
   planNoSite: '  ○ no journal website (--no-site)',
 
-  // the issue labels oak creates, shown in the repo's labels list
+  // the issue labels that oak creates, shown in the repo's labels list
   labelZenodoFailed: 'A Zenodo publish run failed and needs editor attention',
 
   // the repo descriptions, shown on GitHub
@@ -563,7 +563,7 @@ export const upgrade = {
     `not ok, so oak upgrade does not pick it; nothing was changed. Pass --to <tag> to name a ` +
     `release.`,
 
-  /** `--files-only` would leave a pin the engine action refuses. */
+  /** `--files-only` would keep a pin that the engine action refuses. */
   badPin: (pin: string, commit: string): string =>
     `oak upgrade: pins.yml pins ${JSON.stringify(pin.slice(0, 60))} at commit ` +
     `${JSON.stringify(commit.slice(0, 60))}, not a release tag like v1.2.3 with its full commit ` +
@@ -671,7 +671,8 @@ const WITHOUT_JOURNAL: Record<JournalVerb, string> = {
   'deploy-preview': "a preview without the journal's settings",
 };
 
-/** A template URL myst cannot fetch, and what to write (`unfetchableTemplateUrl` in compose.ts). */
+/** A template URL that myst cannot fetch, and what to write (`unfetchableTemplateUrl` in
+ *  compose.ts). */
 function templateUnfetchable(value: string, fix: string | undefined): string {
   return (
     `typst template "${value}" cannot be fetched: myst downloads a template URL only when it ` +
@@ -687,7 +688,7 @@ export const build = {
     'deployed until it is set',
   finishFailed: (why: string): string =>
     `oak build: the site was built, but preparing it for upload failed (${why})`,
-  /** Exports myst did not write (`runBuild`). `reason` is myst's first error, which may belong
+  /** Exports that myst did not write (`runBuild`). `reason` is myst's first error, which may belong
    *  to another export. */
   exportFailed: (
     missing: Array<{ id?: string; format: string; output: string }>,
@@ -701,7 +702,7 @@ export const build = {
       (reason ? `myst's error: ${reason}` : 'myst reported no error; see its log above.')
     );
   },
-  /** The chosen typst template is a URL myst cannot fetch (`runBuild`). */
+  /** The chosen typst template is a URL that myst cannot fetch (`runBuild`). */
   templateUnfetchable: (value: string, fix: string | undefined): string =>
     `oak build: the ${templateUnfetchable(value, fix)}`,
   /** oak's install lacks `templates/typst`, which every release and npm package ships. */
@@ -784,7 +785,7 @@ export const build = {
   preflightFailed: (findings: string): string =>
     `oak build: pre-flight validation failed:\n${findings}`,
 
-  /** The edition the paper declares differs from the merged config's: an extended layer
+  /** The edition that the paper declares differs from the merged config's: an extended layer
    *  overrides `project.options`. */
   coordinateMismatch: (edition: string, resolvedEdition: string): string =>
     `options.oaktree-sapling mismatch: the paper's myst.yml has {edition:${edition}} but the ` +
@@ -855,8 +856,8 @@ export const start = {
     `previous version: ${message}`,
 };
 
-/** `oak build`, `validate`, `start` and `release` handing the command to the oak version the
- *  paper pins, and `oak bootstrap` to the one `--engine-version` names. */
+/** `oak build`, `validate`, `start` and `release` handing the command to the oak version that
+ *  the paper pins, and `oak bootstrap` to the one that `--engine-version` names. */
 export const pinned = {
   running: (
     verb: HandoffVerb,
@@ -1330,8 +1331,8 @@ export const workflow = {
     `the journal commit the PDF was built from (${at}) could not be fetched (${why}). Re-run ` +
     `the whole workflow, so the build and the deposit read the same journal commit.`,
 
-  /** The DOI pull request `gh.openDoiPr` opens. GitHub starts no checks on a pull request a
-   *  workflow opens, so in Actions the body says why. */
+  /** The DOI pull request that `gh.openDoiPr` opens. GitHub starts no checks on a pull request
+   *  that a workflow opens, so in Actions the body says why. */
   doiPrTitle: 'Reserve Zenodo DOI',
   doiCommitMessage: (conceptDoi: string): string => `chore: reserve Zenodo DOI ${conceptDoi}`,
   doiPrChecksSkipped:
@@ -1345,7 +1346,7 @@ export const workflow = {
             '<details>',
             '<summary>Why are the checks not running?</summary>',
             '',
-            'GitHub starts no checks on a pull request a workflow opens. This one changes only ' +
+            'GitHub starts no checks on a pull request that a workflow opens. This one changes only ' +
               'the DOI in `myst.yml`, so the workflow skipped the Journal checks, and the other ' +
               'checks are not needed to merge. If the Journal checks are missing, close and ' +
               'reopen this pull request to run them.',
@@ -1375,7 +1376,7 @@ export const workflow = {
   releaseCommitComment: (url: string, published: boolean): string =>
     published ? `Zenodo record published: ${url}` : `Zenodo draft populated: ${url}`,
   releaseFailureIssue: (tag: string): string => `Zenodo publish failed for ${tag}`,
-  /** The notes of the GitHub release the deposit files are attached to. */
+  /** The notes of the GitHub release that the deposit files are attached to. */
   releaseNotes: 'The files deposited on Zenodo for this version.',
   releaseFailureIssueFailed: (message: string): string =>
     `oak release deposit: the deposit failed, and opening the issue that says so failed too (${message})`,
@@ -1684,7 +1685,7 @@ export const workflow = {
   wranglerFailed: 'wrangler could not deploy the preview; see the workflow log for its output',
 };
 
-/** The commits and pull requests `oak conformance run` makes on the test repo (gh.ts). */
+/** The commits and pull requests that `oak conformance run` makes on the test repo (gh.ts). */
 export const conformance = {
   previewCommit: (marker: string): string => `conformance preview probe ${marker}`,
   previewPrTitle: (marker: string): string => `conformance preview ${marker}`,
