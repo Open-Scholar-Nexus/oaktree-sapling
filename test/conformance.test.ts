@@ -4,8 +4,11 @@
  * and other refs are left alone. `run` is tested phase by phase.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { parseDocument } from 'yaml';
 import {
   cmdConformanceReset,
   cmdConformanceRun,
@@ -844,6 +847,62 @@ describe('reset sweeps what the run creates', () => {
   });
 });
 
+describe("conformance's publish step", () => {
+  /** Runs the step's script from the real workflow with a stub `gh`: `release view` answers
+   *  `isDraft`, `release download` prints `record` (or fails when null), and `api` logs its
+   *  arguments, which is the publish call. Returns what the stub was asked to publish. */
+  function publish(isDraft: boolean, record: string | null) {
+    const wf = parseDocument(
+      readFileSync(join(import.meta.dirname, '..', '.github/workflows/conformance.yml'), 'utf8'),
+    ).toJS() as { jobs: Record<string, { steps: Array<{ name?: string; run?: string }> }> };
+    const script = Object.values(wf.jobs)
+      .flatMap((j) => j.steps)
+      .find((s) => s.name === 'Publish the release if it passed')?.run;
+    expect(script, 'the publish step was renamed or removed').toBeTruthy();
+    const dir = mkdtempSync(join(tmpdir(), 'oak-publish-'));
+    const log = join(dir, 'api.log');
+    writeFileSync(
+      join(dir, 'gh'),
+      '#!/bin/bash\ncase "$1 $2" in\n' +
+        '  "release view") echo "{\\"isDraft\\":$GH_DRAFT,\\"databaseId\\":7}" ;;\n' +
+        '  "release download") [ -n "$GH_RECORD" ] || exit 1; printf "%s" "$GH_RECORD" ;;\n' +
+        '  api*) echo "$*" >> "$GH_LOG" ;;\n' +
+        'esac\n',
+    );
+    chmodSync(join(dir, 'gh'), 0o755);
+    const r = spawnSync('bash', ['-c', script!], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${dir}:${process.env.PATH}`,
+        GH_DRAFT: String(isDraft),
+        GH_RECORD: record ?? '',
+        GH_LOG: log,
+        TAG: 'v1.2.0',
+        GITHUB_REPOSITORY: 'o/engine',
+      },
+    });
+    expect(r.status, r.stderr).toBe(0);
+    return existsSync(log) ? readFileSync(log, 'utf8') : '';
+  }
+
+  it('publishes a draft whose attached result is ok, without making an older version latest', () => {
+    const call = publish(true, '{"status":"ok"}');
+    expect(call).toContain('-X PATCH repos/o/engine/releases/7');
+    expect(call).toContain('draft=false');
+    expect(call).toContain('make_latest=legacy');
+  });
+
+  it('keeps a draft whose result is not ok, or missing', () => {
+    expect(publish(true, '{"status":"failed"}')).toBe('');
+    expect(publish(true, null)).toBe('');
+  });
+
+  it('leaves a published release alone', () => {
+    expect(publish(false, '{"status":"ok"}')).toBe('');
+  });
+});
+
 /** The cut script and the conformance workflow have no other test [R111]. */
 describe('the conformance workflow cannot pass without a result', () => {
   const read = (p: string) => readFileSync(join(import.meta.dirname, '..', p), 'utf8');
@@ -874,7 +933,7 @@ describe('the conformance workflow cannot pass without a result', () => {
     );
   });
 
-  it('cuts a draft and starts conformance, which publishes it only on an ok result', () => {
+  it('cuts a draft and starts conformance on it', () => {
     // A published release refuses new files once immutable, so the result goes on a draft.
     const cut = read('scripts/cut-engine-release.sh');
     expect(cut).toMatch(/gh release create "\$version" .*--draft --verify-tag/);
@@ -883,12 +942,6 @@ describe('the conformance workflow cannot pass without a result', () => {
     expect(wf, 'the cut starts it; a run started otherwise cannot name its tag').not.toContain(
       'workflow_run',
     );
-    const publish = wf.slice(wf.indexOf('Publish the release if it passed'));
-    // The attached result, so a rerun after a failed publish still publishes.
-    expect(publish).toContain('gh release download "$TAG"');
-    expect(publish).toContain('!= ok');
-    // An older version published late must not become `latest`.
-    expect(publish).toContain('make_latest=legacy');
   });
 
   it('publishes to npm only a published release that passed, with the build committed at it', () => {

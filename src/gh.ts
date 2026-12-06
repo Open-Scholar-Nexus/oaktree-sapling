@@ -1568,6 +1568,8 @@ export const realConformanceGh: ConformanceGh = {
       Buffer.from(meta.content, 'base64').toString('utf8'),
       `${forkRepo}:${PAPER_PINS_FILE}@${branch}`,
     );
+    // `main` already pins `tag` and its commit, since the push-main path merged the upgrade.
+    // Writing the version again adds the commit that the pull request needs.
     doc.set('engine_version', tag);
     const updated = Buffer.from(String(doc), 'utf8').toString('base64');
     ghAs(forkToken, [
