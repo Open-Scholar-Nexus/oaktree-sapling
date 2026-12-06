@@ -4,7 +4,7 @@ This covers the engine. Papers follow their journal's rules.
 
 ## Development
 
-Node 22 or later. On other platforms than Linux x86_64, install the typst named in `typst.version` yourself.
+Node 22 or later. Outside Linux x86_64, install the typst version in `typst.version` yourself.
 
 ```
 npm install
