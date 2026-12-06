@@ -570,9 +570,9 @@ export const upgrade = {
     `hash, and --files-only leaves it; nothing was changed. Run it without --files-only, which ` +
     `writes both.`,
 
-  /** Releases v0.3.0-dev.7 to v0.3.0-dev.13 write their minimum as `v0.3.0-0`. */
+  /** The target's minimum is not an engine version. */
   badMinimum: (min: string, target: string): string =>
-    `oak upgrade: pins.yml at ${target} names min_engine_version ${JSON.stringify(min.slice(0, 60))}, ` +
+    `oak upgrade: launchers-metadata.yml at ${target} names min_engine_version ${JSON.stringify(min.slice(0, 60))}, ` +
     `which this oak cannot compare with a version; nothing was changed. Pass --to <tag> naming ` +
     `a newer release.`,
 

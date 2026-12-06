@@ -30,7 +30,7 @@ A pull request from a fork, the default for an outside contributor, adds a step 
 - [`build-paper.yml`](src:templates/paper/.github/workflows/build-paper.yml) and [`deploy-preview.yml`](src:templates/paper/.github/workflows/deploy-preview.yml) are the two stages of the site preview. On a push to `main`, `build-paper.yml` also deploys to GitHub Pages.
 - [`check-paper.yml`](src:templates/paper/.github/workflows/check-paper.yml) and [`post-checks.yml`](src:templates/paper/.github/workflows/post-checks.yml) are the two stages of the editorial checks.
 - [`deposit-version.yml`](src:templates/paper/.github/workflows/deposit-version.yml) and [`reserve-doi.yml`](src:templates/paper/.github/workflows/reserve-doi.yml) handle publishing actions, and are started by a `v*` tag and an editor's manual dispatch. Author content reaches them only after it has merged.
-- [`.github/actions/engine/action.yml`](src:templates/paper/.github/actions/engine/action.yml) is the composite action every workflow calls, and [`pins.yml`](src:templates/paper/.github/actions/engine/pins.yml) beside it, which names the engine and journal repositories for the action and for local `oak`.
+- [`.github/actions/engine/action.yml`](src:templates/paper/.github/actions/engine/action.yml) is the composite action every workflow calls. Beside it, [`pins.yml`](src:templates/paper/.github/actions/engine/pins.yml) names the engine and journal repositories for the action and for local `oak`, and [`launchers-metadata.yml`](src:templates/paper/.github/actions/engine/launchers-metadata.yml) describes the launchers themselves ([which engines they run with](#design-paper-ci-min-engine)).
 - [`CODEOWNERS`](src:templates/paper/CODEOWNERS), and the optional `paper-environment.yml`, a conda environment the action installs before the engine runs, in the jobs that build.
 
 (design-paper-ci-codeowners)=
@@ -39,7 +39,7 @@ A pull request from a fork, the default for an outside contributor, adds a step 
 ### Who can change what
 
 :::{figure} img/paper-ci-code.svg
-:alt: Every workflow calls action.yml. The action takes the engine repository, the engine version and its commit, and the oldest engine version it accepts from pins.yml, installs paper-environment.yml in the build jobs, then checks out the engine's tag, checks that it is the pinned commit, and runs the verb. All of it is inside the CODEOWNERS gate. Local oak also reads pins.yml.
+:alt: Every workflow calls action.yml. The action takes the engine repository, the engine version and its commit from pins.yml, and the oldest engine version it accepts from launchers-metadata.yml, installs paper-environment.yml in the build jobs, then checks out the engine's tag, checks that it is the pinned commit, and runs the verb. All of it is inside the CODEOWNERS gate. Local oak also reads pins.yml.
 
 The gate covers the launchers, the engine pin and the environment. `myst.yml`, with its plugins, stays with the author.
 :::
@@ -58,7 +58,7 @@ The author changes the content and `myst.yml` without an editor's review. A diff
 (design-paper-ci-upgrade)=
 A paper moves to a new release when an editor runs `oak upgrade` with their own login. It opens one pull request that sets the version and its commit in `pins.yml` and replaces the launchers with the release's own, and that pull request goes through the code-owner review like any other change under `.github/`.[^why-no-scheduled-upgrade]
 
-[^why-no-scheduled-upgrade]: A scheduled workflow could change only the version: it runs with its own `GITHUB_TOKEN`, and GitHub only accepts a change under `.github/workflows/` from a token with the `workflows` permission, which is not among the [permissions a `GITHUB_TOKEN` can have](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions). That version works only while the new engine still runs with the paper's launchers, and nothing records which launchers a paper has, so nothing can check it; when it fails, the author is left with a red pull request that only an editor can fix. A paper needs the engine for the few weeks of its review, and a fix that matters in that time usually changes both the engine and the launchers.
+[^why-no-scheduled-upgrade]: A scheduled workflow could change only the version: it runs with its own `GITHUB_TOKEN`, and GitHub only accepts a change under `.github/workflows/` from a token with the `workflows` permission, which is not among the [permissions a `GITHUB_TOKEN` can have](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions). That version works only while the new engine still runs with the paper's launchers. `launchers-metadata.yml` names the release the launchers come from and the oldest engine they run with, and no file names the newest, so nothing can check it; when it fails, the author is left with a red pull request that only an editor can fix. A paper needs the engine for the few weeks of its review, and a fix that matters in that time usually changes both the engine and the launchers.
 
 (design-paper-ci-two-stages)=
 
@@ -140,7 +140,7 @@ The artifact's files are untrusted in the same way its values are. A paper previ
 
 ### Which engine code runs
 
-The composite action [checks the engine out](src:templates/paper/.github/actions/engine/action.yml#L68-L72) from these settings in `pins.yml`, which is gated (see [Who can change what](#design-paper-ci-codeowners)):
+The composite action [checks the engine out](src:templates/paper/.github/actions/engine/action.yml#L78-L83) from these settings in `pins.yml`, which is gated (see [Who can change what](#design-paper-ci-codeowners)):
 
 - `engine_repo`, the engine repository.
 - `engine_version`, the release tag.
@@ -158,9 +158,9 @@ Pinning the repository and letting only the version float keeps the version insi
 The action's [`pin` step](src:templates/paper/.github/actions/engine/action.yml) limits the version to a release tag, `vX.Y.Z` or a dev release `vX.Y.Z-dev.N`, on every event, before the engine is checked out. A raw commit, a `refs/pull/N/merge` or a branch is refused, so a paper's pull request naming one goes red while it is still under review, and a version on `main` that names one stops every job there. The rule holds on every event because a pull request's checks run with its own `pins.yml`, and because GitHub serves a commit pushed to any fork of the engine under the engine repository's own name. For the same reason the action checks out the tag, never `engine_commit` itself, and then compares the two. Engine changes are tested from a `-dev.N` pre-release ([Releasing](src:RELEASING.md)). The engine's [`ci/run.sh`](src:ci/run.sh) also refuses to run without `dist/cli.cjs`, which is committed onto [release tags](#r57) and nothing else.
 
 (design-paper-ci-engine-commit)=
-The action checks out `refs/tags/<version>`, the tag's full ref, so a branch named like the version is never checked out in its place; given a bare name, `actions/checkout` picks a branch before a tag. Its [`commit` step](src:templates/paper/.github/actions/engine/action.yml#L74-L85) then stops the job unless the checkout is `engine_commit`, so a tag moved after the pin was written runs nothing. A published engine release is immutable on GitHub, so its tag cannot move; the check also covers a dev release, and holds if that setting is ever turned off.
+The action checks out `refs/tags/<version>`, the tag's full ref, so a branch named like the version is never checked out in its place; given a bare name, `actions/checkout` picks a branch before a tag. Its [`commit` step](src:templates/paper/.github/actions/engine/action.yml#L85-L96) then stops the job unless the checkout is `engine_commit`, so a tag moved after the pin was written runs nothing. A published engine release is immutable on GitHub, so its tag cannot move; the check also covers a dev release, and holds if that setting is ever turned off.
 
-The same step refuses a version below `min_engine_version` in `pins.yml`, the oldest engine the workflows beside it work with. The workflows leave some checks to the engine, such as [checking the pull request number](#design-paper-ci-stage2-inputs) a fork's artifact names, and read outputs an older engine lacks. A missing output reads as empty, so an older engine skips those checks without an error. [`oak upgrade`](src:src/upgrade.ts) keeps the version at or above it too, ordering versions the same way (a dev release before its release), but `pins.yml` can also be edited by hand. `oak build`, `oak validate`, `oak start` and `oak upgrade` accept the same versions as this step, from `ENGINE_VERSION` in [`schema.ts`](src:src/schema.ts).
+The same step refuses a version below `min_engine_version` in `launchers-metadata.yml`, the oldest engine the workflows beside it work with. The workflows leave some checks to the engine, such as [checking the pull request number](#design-paper-ci-stage2-inputs) a fork's artifact names, and read outputs an older engine lacks. A missing output reads as empty, so an older engine skips those checks without an error. [`oak upgrade`](src:src/upgrade.ts) keeps the version at or above it too, ordering versions the same way (a dev release before its release), but `pins.yml` can also be edited by hand. `oak build`, `oak validate`, `oak start` and `oak upgrade` accept the same versions as this step, from `ENGINE_VERSION` in [`schema.ts`](src:src/schema.ts).
 
 The check runs in the workflow because it decides which engine to fetch, so there is no engine yet to run it.
 
@@ -234,7 +234,9 @@ The artifact is an interface between two versions of the launchers. Stage 1 runs
 
 (design-paper-ci-min-engine)=
 
-A launcher change that needs a verb or an output an older engine lacks raises `min_engine_version` in [`pins.yml`](src:templates/paper/.github/actions/engine/pins.yml#L14-L15) to the release that adds it, so the [`pin` step](#design-paper-ci-engine-ref) refuses an engine that would skip it.
+A launcher change that needs a verb or an output an older engine lacks raises `min_engine_version` in [`launchers-metadata.yml`](src:templates/paper/.github/actions/engine/launchers-metadata.yml) to the release that adds it, so the [`pin` step](#design-paper-ci-engine-ref) refuses an engine that would skip it.
+
+`launchers-metadata.yml` belongs to the engine: the template's copy changes only with the launchers, and a paper's copy is never edited. `oak bootstrap` writes it into a paper with the launchers, setting `launchers_version` to the release they come from, and `oak upgrade` replaces it with them. The minimum sits there, apart from the paper's choices in `pins.yml`, which `oak upgrade` keeps, so each upgrade brings it in step with the launchers it describes. The action reads the file from beside itself and takes no input for it, so a workflow cannot pass another minimum.
 
 (design-paper-ci-concurrency)=
 
