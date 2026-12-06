@@ -27,7 +27,6 @@ project:
   bibliography:
   - bib.bib
   options:
-    # Written by `oak bootstrap`: the edition this paper belongs to. The engine version is in
-    # .github/actions/engine/pins.yml.
+    # Written by `oak bootstrap`: the edition this paper belongs to.
     oaktree-sapling:
       edition: CHANGE-ME-edition

@@ -139,9 +139,9 @@ export async function materializeDerived(
   const derivedPath = join(paperRoot, DERIVED_CONFIG_FILE);
   const doc = readDoc(authorPath);
 
-  // The edition, read before the merge. The version is checked as the engine action checks it,
-  // also when OAK_USE_RUNNING skips `handOff` in pinned.ts.
+  // The edition, read before the merge.
   const edition = readEditionRaw(doc, authorPath);
+  // Refuses a pinned version that is not a release tag, also when OAK_USE_RUNNING skips `handOff`.
   readEngineVersion(paperRoot);
 
   // Pass 1. The author's config fills the derived file's base, where myst's merge is predictable,
