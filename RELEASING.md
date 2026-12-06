@@ -93,7 +93,7 @@ gh api repos/typst/typst/releases/tags/v0.14.2 \
 
 ## Repository settings
 
-Releasing relies on these settings, which no file records:
+Releasing relies on these settings, set on GitHub in the repository's Settings:
 
 - Immutable releases are on (Settings > General > Releases)[^immutable].
 - A tag ruleset on `refs/tags/v*` blocks moving a tag. Deleting one stays allowed, for pruning and for the release script's cleanup after a failed cut.
