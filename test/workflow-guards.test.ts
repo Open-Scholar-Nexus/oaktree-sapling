@@ -60,12 +60,7 @@ const PINNED_COMMIT = 'c'.repeat(40);
 /** Runs the engine action's pin step with `yq` stubbed to print `value` for `engine_version`,
  *  `min` for `min_engine_version` and `commit` for `engine_commit`, and a real GITHUB_OUTPUT
  *  file. */
-function refStep(
-  value: string,
-  min = '',
-  commit = PINNED_COMMIT,
-  repos: { engine?: string; journal?: string } = {},
-) {
+function refStep(value: string, min = '', commit = PINNED_COMMIT, engine = 'o/engine') {
   const script = stepScript('.github/actions/engine/action.yml', 'pin');
   const dir = mkdtempSync(join(tmpdir(), 'oak-ref-'));
   const bin = mkdtempSync(join(tmpdir(), 'oak-bin-'));
@@ -77,7 +72,6 @@ function refStep(
       '  *engine_version*) printf "%s" "$YQ_VALUE" ;;\n' +
       '  *engine_commit*) printf "%s" "$YQ_COMMIT" ;;\n' +
       '  *engine_repo*) printf "%s" "$YQ_ENGINE" ;;\n' +
-      '  *journal_repo*) printf "%s" "$YQ_JOURNAL" ;;\n' +
       'esac\n',
   );
   chmodSync(join(bin, 'yq'), 0o755);
@@ -90,8 +84,7 @@ function refStep(
       YQ_VALUE: value,
       YQ_MIN: min,
       YQ_COMMIT: commit,
-      YQ_ENGINE: repos.engine ?? 'o/engine',
-      YQ_JOURNAL: repos.journal ?? '.',
+      YQ_ENGINE: engine,
       GITHUB_OUTPUT: outFile,
     },
     dir,
@@ -146,14 +139,12 @@ describe('the engine action refuses a malformed pin before echoing it ([R155])',
     }
   });
 
-  it('refuses an engine_repo or journal_repo that is not owner/name, so no line is forged', () => {
-    const forged = `o/j\ncommit=${'d'.repeat(40)}`;
-    for (const repos of [{ journal: forged }, { engine: forged }, { engine: '../x' }]) {
-      const r = refStep('v1.2.3', '', PINNED_COMMIT, repos);
-      expect(r.code, JSON.stringify(repos)).toBe(1);
+  it('refuses an engine_repo that is not owner/name, so no line is forged', () => {
+    for (const engine of [`o/e\ncommit=${'d'.repeat(40)}`, '../x']) {
+      const r = refStep('v1.2.3', '', PINNED_COMMIT, engine);
+      expect(r.code, JSON.stringify(engine)).toBe(1);
       expect(r.output).toBe('');
     }
-    expect(refStep('v1.2.3', '', PINNED_COMMIT, { journal: 'o/journal' }).code).toBe(0);
   });
 
   it('writes one ref= and one commit= line for the versions a paper actually pins', () => {

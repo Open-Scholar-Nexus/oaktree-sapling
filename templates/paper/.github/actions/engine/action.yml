@@ -57,19 +57,13 @@ runs:
           echo "::error::$pins pins engine $ref; these workflows need $min or newer. Run oak upgrade."
           exit 1
         fi
-        journal=$(yq '.journal_repo // "."' "$pins")
         repo='^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$' # GITHUB_REPO in src/schema.ts
         if ! [[ "$engine" =~ $repo ]]; then
           echo "::error::engine_repo in $pins is not owner/name"
           exit 1
         fi
-        if [ "$journal" != . ] && ! [[ "$journal" =~ $repo ]]; then
-          echo "::error::journal_repo in $pins is not owner/name or \".\""
-          exit 1
-        fi
         {
           echo "engine=$engine"
-          echo "journal=$journal"
           echo "ref=$ref"
           echo "commit=$commit"
         } >> "$GITHUB_OUTPUT"
@@ -106,7 +100,6 @@ runs:
     - id: dispatch
       shell: bash
       env:
-        JOURNAL_REPO: ${{ steps.pin.outputs.journal }}
         PAPER_DIR: ${{ inputs.paper-dir }}
         ARGS: ${{ inputs.args }}
       run: |
