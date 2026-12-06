@@ -1,54 +1,77 @@
 # Releasing oaktree-sapling
 
-This covers releasing the engine. Publishing a paper version is `oak release` ([guide](https://scholar.nexus/oaktree-sapling/guide/publish)).
+The commands for releasing the engine. How a release is published, and why, is in [How oaktree-sapling is released](https://scholar.nexus/oaktree-sapling/design/releases). Publishing a paper version is `oak release` ([guide](https://scholar.nexus/oaktree-sapling/guide/publish)).
 
-`scripts/cut-engine-release.sh` commits `dist/cli.cjs` and `bin/typst` to a new commit off HEAD, tags that commit and creates the GitHub release, since a paper's CI runs oak from a checkout of the tag it pins ([why](https://scholar.nexus/oaktree-sapling/design/releases#r57)).
+## Cut a release
 
-## Testing a change locally
-
-Build it from your working tree with `npm run bundle` and run `dist/cli.cjs`. Outside a release the bundle reports package.json's version with `-unreleased+<commit>` added (`0.2.0-unreleased+c174a72`), which matches no pin. So `oak bootstrap` needs `--engine-version` to know what to pin, and `oak build`, `validate` and `start` run the version the paper pins. To run your bundle in their place, set `OAK_USE_RUNNING=1`.
-
-## Testing a change in CI
-
-Some behaviour shows only on a GitHub runner ([which, and why](https://scholar.nexus/oaktree-sapling/design/testing#design-testing-conformance)). To test it, make a pre-release named `vX.Y.Z-dev.N` and pin it in the test paper repository, the one the `CONFORMANCE_TEST_REPO` variable names (see [Conformance](#conformance)). The release script, `conformance.yml` and a paper's CI accept no suffix other than `-dev.N`.
+The cut-engine-release workflow creates the GitHub release as a draft and runs the conformance workflow, which publishes it if it passes. Cut stable releases from the workflow: only a run on GitHub can attest `dist/cli.cjs`, since an attestation is signed with the workflow's GitHub identity.
 
 ```bash
-# builds oak and typst, tests them, commits both to a new tagged commit, pushes the tag and creates the GitHub release
-scripts/cut-engine-release.sh v0.3.0-dev.16   # needs node, npm and an authenticated gh
-# or from Actions: cut-engine-release > Run workflow, with version v0.3.0-dev.16 (ref defaults to the branch it runs from)
-
-# then pin it in the test paper's myst.yml and run its CI
-#   project.options.oaktree-sapling.version: v0.3.0-dev.16
+gh workflow run cut-engine-release.yml -f version=v1.0.0
 ```
 
-## Before releasing
+A version is `vX.Y.Z` or `vX.Y.Z-dev.N`, and is never cut twice. To check a release's `dist/cli.cjs` and its GitHub release:
 
-Run `npm test` and `npm run build:fixture`. The release script runs both again with the typst in `typst.version`, while locally the PDF test uses the `typst` on `PATH` and skips itself when there is none, so only the release script catches a problem with the pinned typst version.
+```bash
+gh attestation verify dist/cli.cjs --repo Open-Scholar-Nexus/oaktree-sapling
+gh release verify v1.0.0 --repo Open-Scholar-Nexus/oaktree-sapling
+```
 
-The script stops before pushing anything if the version is malformed, the tag already exists locally or on `origin`, or tracked files have uncommitted changes.
+## Test a change on GitHub
 
-## After a stable release
+Some behaviour shows only on a GitHub runner ([which](https://scholar.nexus/oaktree-sapling/design/testing#design-testing-conformance)). Cut a dev release from your branch and use it in a paper repository ([how](https://scholar.nexus/oaktree-sapling/guide/pins))[^pin].
 
-A stable `vX.Y.Z` is `latest` as soon as it is released, and conformance (below) runs after ([why](https://scholar.nexus/oaktree-sapling/design/releases#r114)). Before announcing the version, wait until the release's `conformance.json` says `ok`: a green run can also be inconclusive or not run. If it fails, delete the release or release a newer one.
+```bash
+gh workflow run cut-engine-release.yml --ref my-branch -f version=v0.3.0-dev.16
+scripts/cut-engine-release.sh v0.3.0-dev.16   # or locally, with node, npm and an authenticated gh
+```
 
-## Conformance
+[^pin]: `oak upgrade --to v0.3.0-dev.16` sets both `engine_version` and `engine_commit` in `pins.yml`. A hand edit has to set both too: the paper's CI refuses a checkout that is not `engine_commit`.
 
-`conformance.yml` tests a release on the test paper repository named by the `CONFORMANCE_TEST_REPO` variable, with `oak conformance` ([what it checks](https://scholar.nexus/oaktree-sapling/design/testing#design-testing-conformance)), and uploads the result to the release as `conformance.json`. A run on a release the test repository already pins ends green with a `NOT RUN` warning and uploads nothing. To test again, cut a new tag. It starts on the newest release after every successful `cut-engine-release` run from `main`, and can be started by hand from Actions with a tag, or with no tag to only reset the test repository.
+## Test a change to conformance
 
-It reads two secrets from the `conformance` environment: `CONFORMANCE_PAT`, a fine-grained token for the test repository, and `CONFORMANCE_FORK_PAT`, for the account that owns the fork named by the `CONFORMANCE_FORK_REPO` variable. With that variable unset, the fork preview is not tested. The environment admits only `main` and `staging`, with no required reviewer. The test repository keeps its own Cloudflare and Zenodo (sandbox only) secrets.
-
-To test a change to conformance before merging it, push its branch to `staging`, cut a dev release from `staging`, and start conformance on `staging` with that tag. A `cut-engine-release` run from `staging` starts no conformance run on its own, since that run would use `main`'s code.
+Conformance runs from `main`, or from `staging` for a release cut from `staging`. So push the change to `staging` and cut a dev release from there:
 
 ```bash
 git push -f origin my-branch:staging
 gh workflow run cut-engine-release.yml --ref staging -f version=v0.3.0-dev.16
-# once cut-engine-release finishes
-gh workflow run conformance.yml --ref staging -f tag=v0.3.0-dev.16
 ```
 
-## Pruning dev releases
+## When conformance fails
 
-Use a new `-dev.N` for each test and never move a tag. Do not deposit a real paper against a dev release, because its tag will be deleted. To delete all but the newest five dev pre-releases with their tags:
+A GitHub release that fails conformance stays a draft. Read the run's log to see why.
+
+- If oak caused it, fix it on `main` and cut a new version.
+- If something outside oak caused it, such as GitHub, Cloudflare or Zenodo timing out, test the same tag again. When the run had already merged the upgrade pull request on the test repository, revert that pull request first (**Revert** on the pull request, then merge the revert): a run on a release the test paper already pins ends `NOT RUN`.
+- If the tests passed and only publishing failed, re-run the run. It publishes from the `conformance.json` already attached to the draft.
+
+```bash
+gh workflow run conformance.yml --ref main -f tag=v1.0.0
+```
+
+Also start conformance by hand when the release script could not start it (it prints this command), or when a second cut cancelled the first one's waiting run. With no tag, a run only resets the test repository, after a run that crashed midway.
+
+To delete a GitHub release that will not be fixed, with its tag:
+
+```bash
+gh release delete v1.0.0 --cleanup-tag --yes
+```
+
+As a last resort, publish a draft by hand with `gh release edit v1.0.0 --draft=false`. `npm-publish` and `oak upgrade` with no version still use it only when its `conformance.json` says `ok`.
+
+## Add a release to npm
+
+Once conformance has published a stable release, run `npm-publish` on its tag:
+
+```bash
+gh workflow run npm-publish.yml --ref v1.0.0
+```
+
+It refuses a draft, a dev release and a GitHub release whose `conformance.json` is not `ok`. `files` in [`package.json`](package.json) sets what the package contains ([why](https://scholar.nexus/oaktree-sapling/design/releases#design-releases-npm)).
+
+## Prune dev releases
+
+Dev releases pile up, one per test. Delete all but the newest five, with their tags, drafts included. A deleted release's version is never cut again, and a paper deposited against one names a version that no longer exists, so deposit real papers against stable releases only. Stable releases are never pruned.
 
 ```bash
 gh release list --limit 100 --json tagName,isPrerelease \
@@ -57,14 +80,24 @@ gh release list --limit 100 --json tagName,isPrerelease \
   | xargs -r -I{} gh release delete {} --cleanup-tag --yes
 ```
 
-Stable releases are never pruned.
+## Bump typst
 
-## Bumping typst
+Set the version in `typst.version` and the sha256 of `typst-x86_64-unknown-linux-musl.tar.xz` from that typst release in `typst.sha256`, then cut a release ([why](https://scholar.nexus/oaktree-sapling/design/releases#r66)). GitHub lists the digest beside each release file:
 
-Edit `typst.version` and make a release ([why](https://scholar.nexus/oaktree-sapling/design/releases#r66)).
+```bash
+gh api repos/typst/typst/releases/tags/v0.14.2 \
+  --jq '.assets[] | select(.name == "typst-x86_64-unknown-linux-musl.tar.xz") | .digest'
+```
 
-## The npm package
+`npm run fetch:typst` installs the new version in `bin/` for `npm test`.
 
-The package is published from a stable release tag by `npm-publish.yml` (Actions > npm-publish > Run workflow, with the tag): `vX.Y.Z` goes to the `latest` dist-tag once its `conformance.json` says `ok`, and the workflow refuses any other tag. Dev releases stay on GitHub. The package version is the tag without the `v`. It uses npm trusted publishing and runs in the `npm` environment. `prepack` runs the typecheck and the bundle first.
+## Repository settings
 
-The `files` list in `package.json` sets what ships: `dist/cli.cjs`, `templates/` (with `!templates/*/README.md` leaving out each template's README), `ci/`, `plugins/`, `paper-base.yml` and `typst.version`.
+Releasing relies on these settings, which no file records:
+
+- Immutable releases are on (Settings > General > Releases)[^immutable].
+- A tag ruleset on `refs/tags/v*` blocks moving a tag. Deleting one stays allowed, for pruning and for the release script's cleanup after a failed cut.
+- The `conformance` environment admits `main` and `staging`. It holds `CONFORMANCE_PAT`, a fine-grained token for the test repository, and `CONFORMANCE_FORK_PAT`, a token of the account that owns the fork. The variables `CONFORMANCE_TEST_REPO` and `CONFORMANCE_FORK_REPO` name the two repositories. The test repository keeps its own Cloudflare and Zenodo sandbox secrets.
+- The `npm` environment admits `v*` tags.
+
+[^immutable]: Once a GitHub release is published, GitHub keeps its tag on the same commit and its files as they are. The GitHub release can still be deleted, and its version can never be used again.

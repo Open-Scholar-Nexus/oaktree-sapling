@@ -1,14 +1,10 @@
 name: npm-publish
 
-# Publishes a stable release tag to npm with trusted publishing (no token), once conformance
-# passed on it. See RELEASING.md.
+# Publishes a stable release to npm with trusted publishing (no token), once conformance passed on
+# it and published it. Run it on the release's tag (RELEASING.md).
 
 on:
   workflow_dispatch:
-    inputs:
-      tag:
-        description: 'Stable release tag: vX.Y.Z'
-        required: true
 
 permissions:
   contents: read
@@ -25,16 +21,21 @@ jobs:
       contents: read
       id-token: write # trusted publishing
     steps:
+      # A draft is invisible to this token, so `gh release view` fails on one.
       - name: Check the release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
         run: |
-          if ! [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "::error::not a stable release tag: $TAG"
+          if [ "$REF_TYPE" != tag ] || ! [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::run this on a stable release tag (vX.Y.Z), not $REF_TYPE '$TAG'"
             exit 1
           fi
-          gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json tagName >/dev/null
+          if [ "$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" != false ]; then
+            echo "::error::$TAG is not a published release; conformance publishes it once it passes"
+            exit 1
+          fi
           gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p conformance.json -O conformance.json
           status=$(jq -r .status conformance.json)
           if [ "$status" != ok ]; then
@@ -44,12 +45,11 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ inputs.tag }}
+          ref: refs/tags/${{ github.ref_name }}
 
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 24
-          cache: npm
           registry-url: https://registry.npmjs.org
 
       # Trusted publishing needs npm 11.5.1 or newer.
@@ -58,18 +58,14 @@ jobs:
           node -e 'const [a,b,c]=process.argv[1].split(".").map(Number); process.exit(a>11||(a==11&&(b>5||(b==5&&c>=1)))?0:1)' "$(npm --version)" \
             || { echo "::error::npm is older than 11.5.1"; exit 1; }
 
-      - run: npm ci
-
       # The package version is the tag, and provenance needs `repository` to name this repo.
       - name: Set version and repository
         env:
-          TAG: ${{ inputs.tag }}
+          TAG: ${{ github.ref_name }}
         run: |
           npm version "${TAG#v}" --no-git-tag-version --allow-same-version
           npm pkg set repository.url="git+https://github.com/${GITHUB_REPOSITORY}.git"
 
-      # prepack runs the typecheck and the bundle; OAK_VERSION makes the bundle report the tag, as a
-      # release cut does. Provenance is added by trusted publishing.
-      - run: OAK_VERSION="${TAG#v}" npm publish --tag latest
-        env:
-          TAG: ${{ inputs.tag }}
+      # --ignore-scripts skips prepack, so the package contains the dist/cli.cjs committed at the
+      # tag, the file the release attests. Provenance is added by trusted publishing.
+      - run: npm publish --tag latest --ignore-scripts

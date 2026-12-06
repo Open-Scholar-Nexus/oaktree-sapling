@@ -2,40 +2,56 @@
 
 # How oaktree-sapling is released
 
-A paper's CI runs oak from a checkout of the engine repository at the version the paper pins, and installs nothing. The steps for making a release are in [`RELEASING.md`](src:RELEASING.md).
+oaktree-sapling is released in two places:
+
+- GitHub releases, which papers run. These releases are tags on commits that carry built oaktree-sapling. A paper pins a specific release in `pins.yml` ([how](#guide-pins)), and its CI runs oak from a checkout of it.
+- The [npm package](#design-releases-npm) is a convenience release. It carries stable versions only, and does not bundle typst. Its built oaktree-sapling (`dist/cli.cjs`) is the one in the corresponding GitHub release.
+
+Published GitHub releases pass [conformance](#design-testing-conformance) and are *immutable*[^immutable].
+
+[^immutable]: [The engine repository](https://github.com/Open-Scholar-Nexus/oaktree-sapling) has GitHub's immutable releases on. A published GitHub release can still be deleted, and its version can never be used again.
+
+The release flow is as follows (commands in [`RELEASING.md`](src:RELEASING.md)):
+
+1. A maintainer runs the [cut-engine-release workflow](src:.github/workflows/cut-engine-release.yml) with a version. The workflow runs the [release script](src:scripts/cut-engine-release.sh), which builds oak, fetches typst and runs the tests. The script commits `dist/cli.cjs` and `bin/typst` on a new commit whose parent is the commit it runs on, and [tags that commit](<src:scripts/cut-engine-release.sh@"git tag -a">) ([why](#r57)). The workflow then [attests](src:.github/workflows/cut-engine-release.yml@"actions/attest") `dist/cli.cjs`, so anyone can check the file came from this workflow.
+2. The script [creates the GitHub release as a draft](<src:scripts/cut-engine-release.sh@"gh release create">) and [runs the conformance workflow](<src:scripts/cut-engine-release.sh@"gh workflow run conformance.yml">) on it.
+3. The [conformance workflow](src:.github/workflows/conformance.yml) moves the test paper onto the GitHub release and runs the paper's CI on GitHub ([what it checks](#design-testing-conformance)). It [attaches the result](<src:.github/workflows/conformance.yml@"Attach the result">) to the draft as `conformance.json`, and [publishes the GitHub release](<src:.github/workflows/conformance.yml@"Publish the release if it passed">) when that result says `ok`. A GitHub release that fails stays a draft ([below](#r114)).
+4. To include a stable version in npm, a maintainer runs [`npm-publish`](src:.github/workflows/npm-publish.yml) on the tag[^automatic-npm]. It [checks the GitHub release](<src:.github/workflows/npm-publish.yml@"Check the release">) and publishes the build committed at the tag ([below](#design-releases-npm)).
+
+A release that fails for a reason outside oak, such as a service timing out, can be tested again with the same tag. A GitHub release that fails because of oak never gets published: the fix goes out as a new version.
+
+[^automatic-npm]: This manual step may become automatic in the future.
 
 (r57)=
 
 ## Why commit the build with a tag
 
-[`ci/run.sh`](src:ci/run.sh) runs `node "$engine/dist/cli.cjs"`, so the build has to be in the checkout before a paper can run it. The [release script](src:scripts/cut-engine-release.sh) commits `dist/cli.cjs` and `bin/typst` to a new commit off HEAD and tags that commit. It then makes a GitHub release on the tag, which `releases/latest` and `oak upgrade` read. Both are gitignored, so no branch carries them. A paper that pins a branch stops at the engine action's [`ref` step](#design-paper-ci-engine-ref), with an error telling it to pin a release tag, and `ci/run.sh` refuses a checkout without `dist/cli.cjs`.
+Committing the build at the tag means: starting oak in a paper's CI takes one git checkout and no install; local runs and CI read the same committed file; the Zenodo deposit's `engine.zip`, a `git archive` of that checkout, carries typst, so a deposit contains everything needed to reproduce it (see [below](#r66)). Papers can only run releases[^constraint], and pin the commit a release's tag points to ([why](#design-paper-ci-engine-commit)).
 
-Committing the build at the tag gives three things. Starting oak in a paper's CI takes one git checkout and no install. Local runs and CI read the same committed file, so they match by git object rather than by esbuild being reproducible. And the Zenodo deposit's `engine.zip`, a `git archive` of that checkout, carries typst, so a deposited PDF can be rendered again with nothing fetched.
-
-The cost is that a branch cannot run in CI: every ref a paper can run is one a release made[^constraint].
+[`ci/run.sh`](src:ci/run.sh) runs `node "$engine/dist/cli.cjs"`, so the build has to be in the checkout before a paper can run it. The release script commits it, with `bin/typst`, on a commit that only the tag points at. Both files are gitignored, so no branch carries them.
 
 [^constraint]: So every paper build runs code that passed the release script's tests, under a version name that always means the same build.
 
-These were considered and rejected:
+We also considered:
 
-- Publishing to npm and installing it in CI. An npm version cannot be deleted after 72 hours, so every dev release made to test CI would stay published, and neither typst nor `engine.zip` works from a package (see [](#design-releases-npm)).
-- Committing the build to `main` on every commit puts a build artifact in the history people read.
+- Publishing to npm and installing it in CI. An npm version cannot be deleted after 72 hours, so every dev release made to test CI would stay published, and we can't bundle typst or git-archive `engine.zip` from a package (see [](#design-releases-npm)).
+- Committing the build to `main` on every commit puts a build artifact in the history.
 - Having CI commit the build back forces a `git pull` after every push.
-- Force-pushed `*-built` refs are standing machinery for a rare need.
-- Release assets downloaded after checkout are a second download on every run, and they are outside the git tree, so `git archive` leaves them out of `engine.zip`.
+- Release assets downloaded after checkout are a second download on every run, and they are outside the git tree, so `git archive` would leave them out of `engine.zip`.
 - Git LFS adds a dependency to every consumer.
+- Building in CI adds useless work to every CI run.
 
 (r66)=
 
 ## What is committed with the build
 
-A deposited PDF is rendered again with oak from `engine.zip` ([below](#design-releases-deposit)), so everything oak needs for it has to be in git at the tag. The PDF template already is, under `templates/typst`. Typst is a binary from its own GitHub releases, so the release script commits it as `bin/typst`. The web theme is downloaded at build time, because a deposit carries the PDF and not the website.
+A deposited PDF is rendered with oak from `engine.zip` ([below](#design-releases-deposit)), so everything oak needs for it has to be in git at the tag. The PDF template already is, under `templates/typst`. Typst is a binary from its own GitHub releases, so the release script commits it as `bin/typst`[^fetch]. The web theme is downloaded at build time.
 
-The release script downloads typst at the version in `typst.version` and runs the tests with it, so the binary that ships is the one the tests used. Bumping typst means editing `typst.version` and making a release, and it reaches a paper through the same version pin as any other change to oak.
+`bin/typst` is built for linux x86_64 (musl) only, which is what CI uses (`ubuntu-latest`). So a deposited PDF renders again with nothing fetched on that platform only. On macOS or arm64 the PDF export uses the system typst[^exec].
 
-`bin/typst` is built for linux x86_64 (musl) only, which is what CI uses: every workflow in this repository and in the paper templates runs on `ubuntu-latest`. So a deposited PDF renders again with nothing fetched on that platform only. On macOS or arm64 the PDF export uses the system typst[^exec].
+[^fetch]: The [fetch script](src:scripts/fetch-typst.sh) installs the typst in `typst.version`, checked against `typst.sha256`. The release script and the test workflow both run it, so the tests render with the typst that ships.
 
-[^exec]: A Linux binary keeps its executable bit on macOS, so `ci/run.sh` runs `bin/typst --version` before putting it on `PATH`. Checking `-x` alone would put a binary that fails with `Exec format error` ahead of a working one.
+[^exec]: A Linux binary keeps its executable bit on macOS, so `ci/run.sh` runs `bin/typst --version` before putting it on `PATH` (just checking `-x` is not enough).
 
 (design-releases-deposit)=
 
@@ -61,26 +77,34 @@ When the deposit has a `template.zip`, unzip it too and add `--typst-template <t
 | `publication-provenance.json` | the paper's and the journal's repository and commit, the paper's website, the DOIs, and where, when and with which typst the PDF was built |
 
 (r28)=
-The files in the paper's `deposit/` folder are added beside them, and these names are reserved: `oak validate` reports a `deposit/` file that takes one, and `oak release` refuses it before writing to Zenodo. Before the upload, `oak release` removes every file the draft has, so the deposit is exactly these files.
+The files in the paper's `deposit/` folder are added beside them, and these names are reserved (checked by both `oak validate` and `oak release`). `oak release` replaces all draft content.
 
-`journal.zip` holds the journal commit the build used, which the build records in `myst.oak.yml` under `project.options.oaktree-sapling.journal`. The deposit runs in a job of its own and fetches that commit, so the archive matches the PDF even when the journal has changed since the build, as when a failed deposit job is re-run, or an editor deposits [from the terminal](#from-terminal), days later. The record's Zenodo metadata follows the journal's `zenodo:` settings as they are when the deposit runs. A build from journal files that are not a commit of their own repository, such as local changes, cannot be deposited.
+`journal.zip` contains the journal commit the build used, recorded in `myst.oak.yml` under `project.options.oaktree-sapling.journal`. The deposit runs in a job of its own and fetches that commit, so the archive matches the PDF even when the journal has changed since the build, as when a failed deposit job is re-run, or an editor deposits [from the terminal](#from-terminal), days later. The record's Zenodo metadata follows the journal's `zenodo:` settings as they are when the deposit runs. A build from journal files that are not a commit of their own repository, such as local changes, cannot be deposited.
 
-When `journal.yml` sets `zenodo.community`, `oak release` asks Zenodo to have that community review a paper's first-version draft (`/api/records/<id>/draft/review`), so the editor's **Submit for review** on Zenodo sends the draft to the community.[^legacy-communities] A later version's draft gets no review, since Zenodo refuses one; it stays in the communities the record is already in. A published record joins a community when an editor submits it on Zenodo. `--publish-without-review` publishes with no review, so a first version published this way is in no community until an editor submits it on Zenodo.
+When `journal.yml` sets `zenodo.community`, `oak release` asks Zenodo to have that community review a paper's first-version draft (`/api/records/<id>/draft/review`), so the editor's **Submit for review** on Zenodo sends the draft to the community[^legacy-communities]. A later version's draft gets no review: it stays in the communities the record is already in. `--publish-without-review` publishes with no review, so a first version published this way is in no community until an editor submits it on Zenodo.
 
-A paper repository that is its own journal (`journal_repo: "."` in `pins.yml`)[^own-journal] gets no `journal.zip`, because its journal files are in `source.zip` at the same commit; the provenance names the paper's repository and commit as the journal's. A paper built with `--no-journal` has no journal to archive.
+A paper repository that is its own journal (`journal_repo: "."` in `pins.yml`)[^own-journal] gets no `journal.zip`; the provenance names the paper's repository and commit as the journal's. A paper built with `--no-journal` has no journal to archive.
 
 [^own-journal]: Planned, in development.
 [^legacy-communities]: oak leaves the `communities` field of the legacy Zenodo API unset.
 
 (r114)=
 
-## Stable releases, `latest` and conformance
+## Drafts, conformance and `latest`
 
-A stable `vX.Y.Z` becomes `releases/latest` on GitHub as soon as it is released, and [conformance](#design-testing-conformance) runs on it after that. `oak upgrade` with no version moves a paper to `releases/latest`, so it can move a paper onto a release that has not passed conformance yet. A release that fails conformance stays `latest` until someone deletes it or releases a newer one ([#101](https://github.com/Open-Scholar-Nexus/oaktree-sapling/issues/101)). npm gets a release only once conformance passed on it. `oak bootstrap` pins the running `oak`'s version, and names the npm package's `latest` in its plan when that is newer.
+Conformance attaches its result while the release is still a draft, because a published release is immutable.
+
+Conformance publishes with `make_latest` set to `legacy`, so GitHub marks a release `latest` only when it is the highest version: publishing v1.4.1 after v1.5.0 leaves v1.5.0 as `latest`.
+
+The publish step decides from the `conformance.json` attached to the GitHub release, not from its own run. So when the tests passed but publishing failed, as on a GitHub API error, re-running the run finishes the job: the test paper already pins the GitHub release, so the tests end `NOT RUN` and attach nothing, and the publish step reads the `ok` attached the first time. If publishing fails again, the GitHub release stays a draft until the next re-run.
+
+A run on a published GitHub release attaches nothing. The run's own log still shows the later result.
+
+Anyone with write access could also publish a draft by hand, so `npm-publish` and `oak upgrade` with no version each refuse a GitHub release whose `conformance.json` does not say `ok` ([code](src:src/gh.ts@latestEngineRelease)).
 
 ## Dev releases
 
-The release script refuses a tag that already exists, pre-releases included, because a paper pinned to a moved tag would run a different build under the same name. So each dev release gets a new number, and old ones are deleted in batches, tag included. A paper deposited against one keeps its `engine.zip` on Zenodo, but the version it names no longer exists.
+Each dev release gets a new number. Old dev releases may be deleted (GitHub allows deleting an immutable GitHub release and then its tag, and never lets the name be used again). No paper should be deposited using a dev release; still, it would keep its `engine.zip` on Zenodo.
 
 (design-releases-npm)=
 
@@ -88,13 +112,8 @@ The release script refuses a tag that already exists, pre-releases included, bec
 
 The npm package is a second way to get oak, and papers do not use it: their CI runs oak from a checkout, as above.
 
-`npm-publish.yml` publishes a stable release tag with npm trusted publishing, once its `conformance.json` says `ok`, and sets the package version to the tag. It refuses a dev tag: npm versions stay published for good once the 72 hour unpublish window closes, and a dev tag is deleted when pruned.
+`npm-publish.yml` adds a published stable release to npm with trusted publishing, once its `conformance.json` says `ok`, and sets the package version to the tag. It runs on the tag, so the package's provenance names the tag. It refuses a dev tag.
 
-`repository` in `package.json` has to name the repository whose Actions run publishes, because provenance checks it. The workflow sets it to the repository it runs in.
+The package contains the `dist/cli.cjs` committed at the tag. A paper's CI, a local hand-off and an npm install then run the same file. `repository` in `package.json` has to name the repository whose Actions run publishes, because provenance checks it. The workflow sets it to the repository it runs in.
 
-`files` in `package.json` is an allowlist. It carries what the CLI reads at runtime, plus all of `ci/` and `plugins/`: papers run `ci/` from the checkout and the journal website loads `plugins/` from a pinned raw URL, but they are small, and shipping them keeps the tarball a subset of the checkout. `prepack` runs the typecheck and the bundle. `dist/` is gitignored, and `npm pack` leaves out a missing file without an error, so the bundle has to be built by a hook that runs on both `npm pack` and `npm publish`, which `prepublishOnly` does not.
-
-`oak bootstrap` and `upgrade` run from the package. `validate`, `build` and `start` run the version the paper pins, from a clone of its tag when the package is another version ([](#design-paper-ci-local-ref)), and so does `bootstrap --engine-version` naming another version. `oak release` and its subcommands, such as `oak release deposit`, always run from a clone of the pinned tag, and the workflow commands from a checkout of it, which carries two things the tarball leaves out:
-
-- `bin/typst`, built for linux x86_64 only. A build run from the package exports the PDF with the typst on the system, and one handed to a clone uses the clone's when it runs.
-- The git history the `oak release` subcommands need: they make `engine.zip` with `git archive` over the engine directory, and `node_modules/oaktree-sapling` is not a git repository.
+The package has no `bin/typst`, so a build run from it uses the typst installed on the system. An npm install is also not a git repository, and the `oak release` subcommands make `engine.zip` with `git archive`, so they run from a clone of the pinned tag ([how](#design-paper-ci-local-ref)).

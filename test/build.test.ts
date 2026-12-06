@@ -9,7 +9,7 @@ import {
   utimesSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseDocument } from 'yaml';
 import { runBuild, runStart, type MystEdge } from '../src/build.js';
@@ -21,11 +21,21 @@ import { themeZipUrl } from '../src/assets.js';
 import { TYPST_OUTPUT } from '../src/compose.js';
 
 const fixturePaper = fileURLToPath(new URL('./fixture-paper/myst.yml', import.meta.url));
+const PINS = join('.github', 'actions', 'engine', 'pins.yml');
+
+/** The fixture paper's myst.yml and pins.yml in a temporary directory, so the build does not
+ *  change them. */
+function pinnedPaper(prefix: string): string {
+  const dir = mkdtempSync(join(tmpdir(), prefix));
+  copyFileSync(fixturePaper, join(dir, 'myst.yml'));
+  mkdirSync(join(dir, dirname(PINS)), { recursive: true });
+  copyFileSync(join(dirname(fixturePaper), PINS), join(dir, PINS));
+  return dir;
+}
 
 /** A copy of the fixture paper in a temporary directory, so the build does not change it. */
 function tmpPaper(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'oak-build-'));
-  copyFileSync(fixturePaper, join(dir, 'myst.yml'));
+  const dir = pinnedPaper('oak-build-');
   writeFileSync(join(dir, 'index.md'), '# Fixture\n');
   return dir;
 }
@@ -46,7 +56,7 @@ function fakeEdge(): { edge: MystEdge; calls: string[] } {
     title: 'A Fixture Paper',
     options: {
       youtube: 'https://youtu.be/x',
-      'oaktree-sapling': { version: 'v0.3.0', edition: 'fixture-edition' },
+      'oaktree-sapling': { edition: 'fixture-edition' },
     },
     exports: [{ id: 'typst-pdf', format: 'typst', articles: [{ file: 'index.md', level: 0 }] }],
   };
@@ -323,12 +333,12 @@ describe('a build whose export myst did not write', () => {
   });
 });
 
-describe('a missing version key is a sentence, not a stack', () => {
-  it('names the file and the line to put back, as a UserError', async () => {
-    // A missing version key is a UserError, printed as a sentence without a stack.
+describe('a missing engine version is a sentence, not a stack', () => {
+  it('names the file and the key to put back, as a UserError', async () => {
+    // A missing engine_version is a UserError, printed as a sentence without a stack.
     const paperRoot = tmpPaper();
-    const authorPath = join(paperRoot, 'myst.yml');
-    writeFileSync(authorPath, readFileSync(authorPath, 'utf8').replace(/\n\s*version: .*/, ''));
+    const pinsPath = join(paperRoot, PINS);
+    writeFileSync(pinsPath, readFileSync(pinsPath, 'utf8').replace(/\nengine_version: .*/, ''));
 
     const err = await runBuild({
       paperRoot,
@@ -339,17 +349,17 @@ describe('a missing version key is a sentence, not a stack', () => {
     }).catch((e) => e);
 
     expect(err).toBeInstanceOf(UserError);
-    expect(err.message).toContain(authorPath); // the file to edit
-    expect(err.message).toContain('project.options.oaktree-sapling'); // where in it
+    expect(err.message).toContain(PINS); // the file to edit
+    expect(err.message).toContain('engine_version'); // where in it
     expect(err.message).toContain('oak upgrade'); // and what changes it for you
   });
 
   it('refuses the versions the engine action refuses, such as a branch', async () => {
     for (const bad of ['main', 'v1.2.3-rc.1']) {
       const paperRoot = tmpPaper();
-      const authorPath = join(paperRoot, 'myst.yml');
-      const src = readFileSync(authorPath, 'utf8').replace(/(\n\s*version: ).*/, `$1${bad}`);
-      writeFileSync(authorPath, src);
+      const pinsPath = join(paperRoot, PINS);
+      const src = readFileSync(pinsPath, 'utf8').replace(/(\nengine_version: ).*/, `$1${bad}`);
+      writeFileSync(pinsPath, src);
       const err = await runBuild({
         paperRoot,
         engineRoot: '.engine',
@@ -393,8 +403,7 @@ describe('runStart: compose, then hand off to myst', () => {
   it("does not stop a preview on oak's findings, as a build does", async () => {
     // A new repo has the placeholder id, and that does not stop a preview. (index.md is
     // absent here, which does block `oak build`.)
-    const paperRoot = mkdtempSync(join(tmpdir(), 'oak-start-'));
-    copyFileSync(fixturePaper, join(paperRoot, 'myst.yml'));
+    const paperRoot = pinnedPaper('oak-start-');
     const { edge, calls } = fakeEdge();
 
     await runStart({

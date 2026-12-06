@@ -2,7 +2,7 @@
 
 # How a paper repository's CI is built
 
-Every paper repository carries a set of workflow files created by `oak bootstrap` on initialization, together with a composite action they all call. These files act as **launchers**: each one resolves an engine version, checks the engine out at it, and runs it, holding as little logic as possible. A paper moves to a newer engine by changing the version its `myst.yml` points to, so the launchers are identical across every paper and stay frozen once copied[^why-indirect]. A change that needs new launchers is a breaking release, and `oak upgrade` re-copies the files (opening a PR).
+Every paper repository carries a set of workflow files created by `oak bootstrap` on initialization, together with a composite action they all call. These files act as **launchers**: each one resolves an engine version, checks the engine out at it, and runs it, holding as little logic as possible. A paper moves to a newer engine by changing the version its `pins.yml` points to, so the launchers are identical across every paper and stay frozen once copied[^why-indirect]. A change that needs new launchers is a breaking release, and `oak upgrade` re-copies the files (opening a PR).
 
 The rest of the launchers' shape comes from the need to build content you don't trust.
 
@@ -39,24 +39,24 @@ A pull request from a fork, the default for an outside contributor, adds a step 
 ### Who can change what
 
 :::{figure} img/paper-ci-code.svg
-:alt: Every workflow calls action.yml. The action takes the engine repository and the oldest engine version it accepts from pins.yml, installs paper-environment.yml in the build jobs, and takes the version from myst.yml, then checks out the engine at that version and runs the verb. Everything except myst.yml is inside the CODEOWNERS gate. Local oak also reads pins.yml.
+:alt: Every workflow calls action.yml. The action takes the engine repository, the engine version and its commit, and the oldest engine version it accepts from pins.yml, installs paper-environment.yml in the build jobs, then checks out the engine's tag, checks that it is the pinned commit, and runs the verb. All of it is inside the CODEOWNERS gate. Local oak also reads pins.yml.
 
-The gate covers the launchers, the repository pins and the environment. `myst.yml`, with its plugins and the engine version, stays with the author.
+The gate covers the launchers, the engine pin and the environment. `myst.yml`, with its plugins, stays with the author.
 :::
 
-The author changes the content and `myst.yml`, including the engine version, without an editor's review. Tags, secrets and repository settings stay with the editors through GitHub's own permissions.
+The author changes the content and `myst.yml` without an editor's review. A different engine version reaches `main` only with an editor's review, since it is set in `pins.yml`. Tags, secrets and repository settings stay with the editors through GitHub's own permissions.
 
 (r92)=
 
 [`CODEOWNERS`](src:templates/paper/CODEOWNERS#L3-L7) tells GitHub who must review a change to the files it names. It only blocks a merge behind a branch rule that requires a code owner's review, and the pull request's workflows still run before anyone reviews it. `oak bootstrap` creates that rule as `protect-main` ([code](src:src/bootstrap.ts@protectMainBody)). Our CODEOWNERS names:
 
-- `.github/`, so an editor approves any change to the launchers or to `pins.yml`, which could otherwise name a different engine repository, or a journal repository whose MyST plugins run at build time.
+- `.github/`, so an editor approves any change to the launchers or to `pins.yml`. `pins.yml` names the engine repository and version, and the journal repository, whose MyST plugins run at build time.
 - `CODEOWNERS` itself, so a pull request cannot remove the gate in the same change.
 - `paper-environment.yml`. Installing a conda package runs its install scripts, so the file decides code that runs in every build. The action installs it only in jobs that hold no secret, as [below](#r207).
 - `node_modules/` and `.engine/`. The engine runs from `.engine/` in the paper checkout, so Node looks up any package the bundle does not contain in those two folders, including in the jobs that hold a token.
 
 (design-paper-ci-upgrade)=
-A paper moves to a new release when an editor runs `oak upgrade` with their own login. It opens one pull request that sets the version in `myst.yml` and replaces the launchers with the release's own, and that pull request goes through the code-owner review like any other change under `.github/`.[^why-no-scheduled-upgrade]
+A paper moves to a new release when an editor runs `oak upgrade` with their own login. It opens one pull request that sets the version and its commit in `pins.yml` and replaces the launchers with the release's own, and that pull request goes through the code-owner review like any other change under `.github/`.[^why-no-scheduled-upgrade]
 
 [^why-no-scheduled-upgrade]: A scheduled workflow could change only the version: it runs with its own `GITHUB_TOKEN`, and GitHub only accepts a change under `.github/workflows/` from a token with the `workflows` permission, which is not among the [permissions a `GITHUB_TOKEN` can have](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions). That version works only while the new engine still runs with the paper's launchers, and nothing records which launchers a paper has, so nothing can check it; when it fails, the author is left with a red pull request that only an editor can fix. A paper needs the engine for the few weeks of its review, and a fix that matters in that time usually changes both the engine and the launchers.
 
@@ -105,7 +105,7 @@ Inside those jobs the paper's code never runs. `deposit-version.yml` builds in a
 (design-paper-ci-zenodo)=
 The Zenodo tokens are optional, since Zenodo does not check a token's scopes ([what a token allows](#ref-secrets)). A journal can leave them off GitHub and have an editor [deposit from the terminal](#from-terminal). The deposit job then ends with a notice, and the build job's artifact is what the editor's [`oak release`](src:src/release.ts) downloads, after checking that the run is the push of that tag at the tag's commit. It only reads and uploads that build, since the paper's code wrote it. It is also possible to build on the editor's computer, with `oak build` in a shell without the token, and deposit that build with `oak release deposit --use-local-build`, which refuses a PDF or page older than the tag's commit.
 
-Two `oak` versions take part in [`oak release`](#release) from the terminal. The one the editor runs does the GitHub side with the editor's gh login (the DOI pull request, the tag, the wait) and never builds or runs the paper's code. The one the paper pins runs the subcommands that write to Zenodo, read from the commit each works on: `main` for the DOI, the tag for the deposit, the same commit CI's **Deposit version** reads. It merges the DOI pull request only at the commit it pushed in the same run (`--match-head-commit`), after posting the same skipped `Journal checks` status as `reserve-doi.yml`, so it cannot be used to merge other changes past an editor, such as a change to the engine version in `myst.yml`. Run locally, `oak release vX` does the whole publish, from the DOI to the deposit ([Publishing from the terminal](#from-terminal)). The workflows run only those subcommands, so the merge and the tag stay with the editor.[^editor-tag]
+Two `oak` versions take part in [`oak release`](#release) from the terminal. The one the editor runs does the GitHub side with the editor's gh login (the DOI pull request, the tag, the wait) and never builds or runs the paper's code. The one the paper pins runs the subcommands that write to Zenodo, read from the commit each works on: `main` for the DOI, the tag for the deposit, the same commit CI's **Deposit version** reads. It merges the DOI pull request only at the commit it pushed in the same run (`--match-head-commit`), after posting the same skipped `Journal checks` status as `reserve-doi.yml`, so it cannot be used to merge other changes past an editor, such as a change to the paper's plugins in `myst.yml`. Run locally, `oak release vX` does the whole publish, from the DOI to the deposit ([Publishing from the terminal](#from-terminal)). The workflows run only those subcommands, so the merge and the tag stay with the editor.[^editor-tag]
 
 [^editor-tag]: Two reasons the tag comes from the editor:
 
@@ -140,10 +140,13 @@ The artifact's files are untrusted in the same way its values are. A paper previ
 
 ### Which engine code runs
 
-The composite action [checks the engine out](src:templates/paper/.github/actions/engine/action.yml#L70-L74) from two settings:
+The composite action [checks the engine out](<src:templates/paper/.github/actions/engine/action.yml@"ref: refs/tags/">) from these settings in `pins.yml`, which is gated (see [Who can change what](#design-paper-ci-codeowners)):
 
-- `pins.yml` names the engine repository (gated, see [Who can change what](#design-paper-ci-codeowners)).
-- The paper's own `myst.yml` names the version, under `project.options.oaktree-sapling.version`. It is ungated, so an author can move their paper to a newer engine in an ordinary pull request.
+- `engine_repo`, the engine repository.
+- `engine_version`, the release tag.
+- `engine_commit`, the commit that tag pointed at when the pin was written. `oak bootstrap` and `oak upgrade` write it with the version.
+
+A pull request's checks run with its own `pins.yml`, so an author can try another engine there.
 
 (r196)=
 
@@ -152,9 +155,12 @@ Pinning the repository and letting only the version float keeps the version insi
 
 (r41)=
 
-The action's [`ref` step](src:templates/paper/.github/actions/engine/action.yml) limits the version to a release tag, `vX.Y.Z` or a dev release `vX.Y.Z-dev.N`, on every event, before the engine is checked out. A raw commit, a `refs/pull/N/merge` or a branch is refused, so a paper's pull request naming one goes red while it is still under review, and a version on `main` that names one stops every job there. The rule holds on `main` too because `myst.yml` is ungated, and because GitHub serves a commit pushed to any fork of the engine under the engine repository's own name. Engine changes are tested from a `-dev.N` pre-release ([Releasing](src:RELEASING.md)). The engine's [`ci/run.sh`](src:ci/run.sh) also refuses to run without `dist/cli.cjs`, which is committed onto [release tags](#r57) and nothing else.
+The action's [`pin` step](src:templates/paper/.github/actions/engine/action.yml) limits the version to a release tag, `vX.Y.Z` or a dev release `vX.Y.Z-dev.N`, on every event, before the engine is checked out. A raw commit, a `refs/pull/N/merge` or a branch is refused, so a paper's pull request naming one goes red while it is still under review, and a version on `main` that names one stops every job there. The rule holds on every event because a pull request's checks run with its own `pins.yml`, and because GitHub serves a commit pushed to any fork of the engine under the engine repository's own name. For the same reason the action checks out the tag, never `engine_commit` itself, and then compares the two. Engine changes are tested from a `-dev.N` pre-release ([Releasing](src:RELEASING.md)). The engine's [`ci/run.sh`](src:ci/run.sh) also refuses to run without `dist/cli.cjs`, which is committed onto [release tags](#r57) and nothing else.
 
-The same step refuses a version below `min_engine_version` in `pins.yml`, the oldest engine the workflows beside it work with. The workflows leave some checks to the engine, such as [checking the pull request number](#design-paper-ci-stage2-inputs) a fork's artifact names, and read outputs an older engine lacks. A missing output reads as empty, so an older engine skips those checks without an error. [`oak upgrade`](src:src/upgrade.ts) keeps the version at or above it too, ordering versions the same way (a dev release before its release), but the version can also change in an ordinary pull request. `oak build`, `oak validate`, `oak start` and `oak upgrade` accept the same versions as this step, from `ENGINE_VERSION` in [`schema.ts`](src:src/schema.ts).
+(design-paper-ci-engine-commit)=
+The action checks out `refs/tags/<version>`, the tag's full ref, so a branch named like the version is never checked out in its place; given a bare name, `actions/checkout` picks a branch before a tag. Its [`commit` step](<src:templates/paper/.github/actions/engine/action.yml@"id: commit">) then stops the job unless the checkout is `engine_commit`, so a tag moved after the pin was written runs nothing. The tag of a published GitHub release cannot move, since the engine repository has immutable releases on. The check also covers a draft, whose tag is not protected, and holds if that setting is ever turned off.
+
+The same step refuses a version below `min_engine_version` in `pins.yml`, the oldest engine the workflows beside it work with. The workflows leave some checks to the engine, such as [checking the pull request number](#design-paper-ci-stage2-inputs) a fork's artifact names, and read outputs an older engine lacks. A missing output reads as empty, so an older engine skips those checks without an error. [`oak upgrade`](src:src/upgrade.ts) keeps the version at or above it too, ordering versions the same way (a dev release before its release), but `pins.yml` can also be edited by hand. `oak build`, `oak validate`, `oak start` and `oak upgrade` accept the same versions as this step, from `ENGINE_VERSION` in [`schema.ts`](src:src/schema.ts).
 
 The check runs in the workflow because it decides which engine to fetch, so there is no engine yet to run it.
 
@@ -162,14 +168,14 @@ The check runs in the workflow because it decides which engine to fetch, so ther
 
 ### Which engine code runs locally
 
-In CI the engine action checks out the version the paper pins, while locally an author runs whichever `oak` they installed, which can be several releases older or newer. A paper built with another engine can come out different or fail its checks. `oak build`, `oak validate`, `oak start` and the `oak release` subcommands read the version from `myst.yml` and the repository from `pins.yml`, as CI does, so a local run uses the engine the paper's CI uses. When the running oak is another version, `handOff` ([code](src:src/pinned.ts@handOff)) shallow-clones the pinned tag (`git clone --depth 1 --branch`) into `$XDG_CACHE_HOME/oak/<owner>/<name>/<tag>`, or `~/.cache/oak/...`, and runs that clone's `dist/cli.cjs` with the same arguments.
+In CI the engine action checks out the version the paper pins, while locally an author runs whichever `oak` they installed, which can be several releases older or newer. A paper built with another engine can come out different or fail its checks. `oak build`, `oak validate`, `oak start` and the `oak release` subcommands read the repository, the version and its commit from `pins.yml`, as CI does, so a local run uses the engine the paper's CI uses. When the running oak is another version, `handOff` ([code](src:src/pinned.ts@handOff)) fetches only the pinned tag's full ref, `refs/tags/<tag>`, into `$XDG_CACHE_HOME/oak/<owner>/<name>/<tag>`, or `~/.cache/oak/...`, checks that it is `engine_commit`, and runs that clone's `dist/cli.cjs` with the same arguments. The check runs on a cached clone too, so a copy fetched before a tag moved is refused as well.
 
 As in `ci/run.sh`, only a [release tag](#r57), the commit that carries `dist/cli.cjs`, runs. The clone's `bin/typst` goes on `PATH` when it runs on the machine. oak clones into a temporary folder next to the cache folder and renames it into place once the clone has finished, so an interrupted download leaves nothing behind that a later run would use.
 
 For each subcommand, `oak release vX` builds its command line, such as `oak release deposit --tag vX --paper <clone>`, and runs it the same way: with the pinned oak, or with itself when the pinned version is the same as the running one. The command line is what an older or newer oak shares with the running one. When the running oak is the pinned version but not a git checkout, such as an npm install, the subcommands still fetch the pinned version, because the deposit's `engine.zip` is a `git archive` of the engine.
 
 (design-paper-ci-deposit-min)=
-The `oak release` subcommands refuse a pinned version older than `DEPOSIT_MIN_VERSION` in [`pinned.ts`](src:src/pinned.ts), and `oak release` refuses it before it creates the tag. Older versions of `oak release` built the paper, and so ran its plugins, in a process that had the Zenodo token in its environment. The version sits in `myst.yml`, which authors change without an editor's review, so refusing those versions keeps a pull request that lowers it from running the paper's plugins beside the editor's token at the next deposit.
+The `oak release` subcommands refuse a pinned version older than `DEPOSIT_MIN_VERSION` in [`pinned.ts`](src:src/pinned.ts), and `oak release` refuses it before it creates the tag. Older versions of `oak release` built the paper, and so ran its plugins, in a process that had the Zenodo token in its environment. A checkout of a pull request can name any version in its `pins.yml`, so refusing those versions keeps a branch that lowers it from running the paper's plugins beside the editor's token.
 
 `oak bootstrap --engine-version` naming another version also runs that version, cloned from `--engine-repo`, so a new repo's files come from the version it pins.
 
@@ -202,7 +208,7 @@ A workflow passes a value to a `run:` script through `env:`, not by splicing `${
 
 (r155)=
 
-Any value written to `$GITHUB_OUTPUT` is checked before writing. The file is line-oriented, so a value containing a newline appends a second `name=value` pair of the writer's choosing to the step's outputs. The engine version can carry fork-controlled text: the action's [`ref` step](src:templates/paper/.github/actions/engine/action.yml) reads it out of the paper's own `myst.yml`, where a YAML block scalar can span two lines, and refuses anything that is not a release tag. So can the verb's result: [`ci/run.sh`](src:ci/run.sh) writes it as one `result=` line of JSON, with any line break removed, and the workflows read it with `fromJSON`.
+Any value written to `$GITHUB_OUTPUT` is checked before writing. The file is line-oriented, so a value containing a newline appends a second `name=value` pair of the writer's choosing to the step's outputs. The engine pin can contain fork-controlled text: the action's [`pin` step](src:templates/paper/.github/actions/engine/action.yml) reads it out of the pull request's own `pins.yml`, where a YAML block scalar can span two lines, and refuses a version that is not a release tag and a commit that is not a full hash. So can the verb's result: [`ci/run.sh`](src:ci/run.sh) writes it as one `result=` line of JSON, with any line break removed, and the workflows read it with `fromJSON`.
 
 (design-paper-ci-bad-input)=
 
@@ -210,7 +216,7 @@ Any value written to `$GITHUB_OUTPUT` is checked before writing. The file is lin
 
 (r97)=
 
-When the engine repository in `pins.yml` or the version in `myst.yml` is missing, the [`ref` and `pins` steps](src:templates/paper/.github/actions/engine/action.yml) stop with an error naming the file and the key. `yq` prints the literal `null` for a missing key, so both steps test for it.
+When the engine repository, the version or the commit in `pins.yml` is missing, the [`pin` step](src:templates/paper/.github/actions/engine/action.yml) stops with an error naming the file and the key. `yq` prints the literal `null` for a missing key, so the step tests for it.
 
 (r137)=
 
@@ -228,7 +234,7 @@ The artifact is an interface between two versions of the launchers. Stage 1 runs
 
 (design-paper-ci-min-engine)=
 
-A launcher change that needs a verb or an output an older engine lacks raises `min_engine_version` in [`pins.yml`](src:templates/paper/.github/actions/engine/pins.yml#L9-L10) to the release that adds it, so the [`ref` step](#design-paper-ci-engine-ref) refuses an engine that would skip it.
+A launcher change that needs a verb or an output an older engine lacks raises `min_engine_version` in [`pins.yml`](<src:templates/paper/.github/actions/engine/pins.yml@"min_engine_version:">) to the release that adds it, so the [`pin` step](#design-paper-ci-engine-ref) refuses an engine that would skip it.
 
 (design-paper-ci-concurrency)=
 
@@ -262,6 +268,6 @@ A workflow reads a secret into `env:` and tests it in `run:`[^why-test-secret-in
 
 (r90)=
 
-Each guard has a test that fails when the guard is removed, for example `refuses an unmerged oak pull request, a raw commit or a branch, on any event` in [`test/workflow-guards.test.ts`](src:test/workflow-guards.test.ts) for the `ref` step, and `refuses a real pull request whose head is another commit` in [`test/artifact.test.ts`](src:test/artifact.test.ts) for `verifyPrHead`. A guard written against a specific attack is tested with that attack's input.
+Each guard has a test that fails when the guard is removed, for example `refuses an unmerged oak pull request, a raw commit or a branch, on any event` in [`test/workflow-guards.test.ts`](src:test/workflow-guards.test.ts) for the `pin` step, and `refuses a real pull request whose head is another commit` in [`test/artifact.test.ts`](src:test/artifact.test.ts) for `verifyPrHead`. A guard written against a specific attack is tested with that attack's input.
 
 `stepScript` runs a script in bash on the machine running the tests. On a runner, GitHub resolves `${{ }}` before the step starts, `$GITHUB_OUTPUT` is a file, and the shell is set up differently. So these tests check the scripts' logic, and the tests that read the workflow files check their `${{ }}` expressions. The live conformance run then runs the workflows on a real runner.

@@ -36,14 +36,23 @@ const PR_URL = 'https://github.com/o/paper/pull/9';
 const RUN_URL = 'https://github.com/o/paper/actions/runs/7';
 const DRAFT_URL = 'https://zenodo.org/uploads/5';
 
-const myst = (doi?: string, oak: string | null = 'v0.4.0-dev.6') =>
-  `version: 1\nproject:\n  title: Paper\n${doi ? `  doi: ${doi}\n` : ''}` +
-  (oak ? `  options:\n    oaktree-sapling:\n      version: ${oak}\n` : '');
+/** A paper repo's files at a commit: myst.yml with `doi`, and pins.yml pinning `oak`. */
+const paper = (doi?: string, oak: string | null = 'v0.4.0-dev.6'): PaperFiles => ({
+  myst: `version: 1\nproject:\n  title: Paper\n${doi ? `  doi: ${doi}\n` : ''}`,
+  pins: oak
+    ? `engine_repo: o/engine\nengine_version: ${oak}\nengine_commit: ${'f'.repeat(40)}\n`
+    : null,
+});
+
+interface PaperFiles {
+  myst: string;
+  pins: string | null;
+}
 
 /** GitHub and Zenodo as a run finds them; each test sets where the release stands. */
 interface World {
   head: { sha: string; subject: string };
-  files: Record<string, string>;
+  files: Record<string, PaperFiles>;
   tags: Record<string, string>;
   pr: { number: number; url: string } | null;
   allowMerge: boolean;
@@ -69,7 +78,7 @@ const built: CiJob[] = [
 function world(over: Partial<World> = {}): World {
   return {
     head: { sha: MAIN, subject: 'Fix figure 2' },
-    files: { [MAIN]: myst() },
+    files: { [MAIN]: paper() },
     tags: {},
     pr: null,
     allowMerge: true,
@@ -104,7 +113,8 @@ function harness(w: World, input: Partial<ReleaseInput> = {}) {
     fetch: () => {},
     head: () => w.head,
     tagCommit: (_c, tag) => w.tags[tag] ?? null,
-    fileAt: (_c, ref) => w.files[ref] ?? null,
+    fileAt: (_c, ref, path) =>
+      (path === 'myst.yml' ? w.files[ref]?.myst : w.files[ref]?.pins) ?? null,
     checkout: (_c, ref) => {
       checkedOut = ref;
       outward.push(`checkout ${ref}`);
@@ -150,7 +160,7 @@ function harness(w: World, input: Partial<ReleaseInput> = {}) {
     reserveDoi: async () => {
       outward.push('prepare');
       pushed = DOI_COMMIT;
-      w.files[DOI_COMMIT] = myst(input.sandbox ? SANDBOX_DOI : PROD_DOI);
+      w.files[DOI_COMMIT] = paper(input.sandbox ? SANDBOX_DOI : PROD_DOI);
       w.pr = { number: 9, url: PR_URL };
       return { code: 0, result: { concept_doi: PROD_DOI }, log: '' };
     },
@@ -223,7 +233,7 @@ describe('oak release from the terminal: a first deposit', () => {
 
   it('with the DOI pull request open from an earlier run, pushes again and merges the new commit', async () => {
     const w = world({ pr: { number: 9, url: PR_URL } });
-    w.files[OLD_DOI_COMMIT] = myst(PROD_DOI);
+    w.files[OLD_DOI_COMMIT] = paper(PROD_DOI);
     const h = harness(w);
     expect(await h.run()).toBe(0);
     expect(h.plans[0]!.join('\n')).toContain("replace the open DOI pull request's commit");
@@ -262,7 +272,7 @@ describe('oak release from the terminal: a first deposit', () => {
 
 describe('oak release from the terminal: a rerun continues where the release stands', () => {
   it('merged but untagged: tags the head shown in the confirmation', async () => {
-    const h = harness(world({ files: { [MAIN]: myst(PROD_DOI) } }));
+    const h = harness(world({ files: { [MAIN]: paper(PROD_DOI) } }));
     expect(await h.run()).toBe(0);
     expect(h.plans[0]!.join('\n')).toContain(`tag ${TAG} at ${MAIN.slice(0, 7)} "Fix figure 2"`);
     expect(h.outward).toEqual([
@@ -274,7 +284,7 @@ describe('oak release from the terminal: a rerun continues where the release sta
 
   it('tagged with no run yet: waits for the run, asks nothing', async () => {
     const h = harness(
-      world({ files: { [MAIN]: myst(PROD_DOI) }, tags: { [TAG]: MAIN }, runAfter: 3 }),
+      world({ files: { [MAIN]: paper(PROD_DOI) }, tags: { [TAG]: MAIN }, runAfter: 3 }),
     );
     expect(await h.run()).toBe(0);
     expect(h.plans).toEqual([]);
@@ -284,7 +294,7 @@ describe('oak release from the terminal: a rerun continues where the release sta
   it('build running: prints each state change, then deposits', async () => {
     const h = harness(
       world({
-        files: { [MAIN]: myst(PROD_DOI) },
+        files: { [MAIN]: paper(PROD_DOI) },
         tags: { [TAG]: MAIN },
         jobSteps: [
           [],
@@ -310,7 +320,7 @@ describe('oak release from the terminal: a rerun continues where the release sta
   it('published on Zenodo with this version: hands to oak release deposit, which finishes it', async () => {
     const h = harness(
       world({
-        files: { [MAIN]: myst(PROD_DOI) },
+        files: { [MAIN]: paper(PROD_DOI) },
         tags: { [TAG]: MAIN },
         zenodo: { kind: 'published', version: '1.0.0', recordUrl: 'r' },
       }),
@@ -322,7 +332,7 @@ describe('oak release from the terminal: a rerun continues where the release sta
   it('everything done: changes nothing and needs no token', async () => {
     const h = harness(
       world({
-        files: { [MAIN]: myst(PROD_DOI) },
+        files: { [MAIN]: paper(PROD_DOI) },
         tags: { [TAG]: MAIN },
         assets: [DEPOSITED_ASSET],
         token: false,
@@ -335,7 +345,7 @@ describe('oak release from the terminal: a rerun continues where the release sta
 
   it('deposited by the Deposit version run: ends after the wait, with no oak release deposit', async () => {
     const h = harness(
-      world({ files: { [MAIN]: myst(PROD_DOI) }, tags: { [TAG]: MAIN }, ciAttaches: true }),
+      world({ files: { [MAIN]: paper(PROD_DOI) }, tags: { [TAG]: MAIN }, ciAttaches: true }),
     );
     expect(await h.run()).toBe(0);
     expect(h.outward).toEqual([]);
@@ -358,12 +368,12 @@ describe('oak release from the terminal: refusals before anything changes', () =
     refuses(world({ tags: { [TAG]: MAIN } }), {}, 'tagged before the DOI pull request was merged'));
 
   it('--sandbox with a production DOI on the default branch', () =>
-    refuses(world({ files: { [MAIN]: myst(PROD_DOI) } }), { sandbox: true }, 'Drop --sandbox'));
+    refuses(world({ files: { [MAIN]: paper(PROD_DOI) } }), { sandbox: true }, 'Drop --sandbox'));
 
   it('a later version whose Zenodo draft is missing, before the tag is made', () =>
     refuses(
       world({
-        files: { [MAIN]: myst(PROD_DOI) },
+        files: { [MAIN]: paper(PROD_DOI) },
         zenodo: { kind: 'published', version: '0.9.0', recordUrl: 'https://zenodo.org/records/9' },
       }),
       {},
@@ -371,13 +381,13 @@ describe('oak release from the terminal: refusals before anything changes', () =
     ));
 
   it('no record for the committed DOI', () =>
-    refuses(world({ files: { [MAIN]: myst(PROD_DOI) }, zenodo: { kind: 'none' } })));
+    refuses(world({ files: { [MAIN]: paper(PROD_DOI) }, zenodo: { kind: 'none' } })));
 
-  it('a repo whose myst.yml names no oak version, which is no oak paper', () =>
-    refuses(world({ files: { [MAIN]: myst(PROD_DOI, null) } }), {}, 'is not an oak paper repo'));
+  it('a repo whose pins.yml names no oak version, which is no oak paper', () =>
+    refuses(world({ files: { [MAIN]: paper(PROD_DOI, null) } }), {}, 'is not an oak paper repo'));
 
   it('a pinned oak whose subcommands would refuse, checked at the commit to be tagged', async () => {
-    const pinned = myst(PROD_DOI, 'v0.2.0');
+    const pinned = paper(PROD_DOI, 'v0.2.0');
     const h = harness(world({ files: { [MAIN]: pinned } }));
     const seen: string[] = [];
     h.deps.checkPin = (version) => {
@@ -403,7 +413,7 @@ describe('oak release from the terminal: refusals before anything changes', () =
 
 describe('oak release from the terminal: the build', () => {
   const tagged = (over: Partial<World>) =>
-    world({ files: { [MAIN]: myst(PROD_DOI) }, tags: { [TAG]: MAIN }, ...over });
+    world({ files: { [MAIN]: paper(PROD_DOI) }, tags: { [TAG]: MAIN }, ...over });
 
   it('a failed build stops with its link, and nothing is deposited', async () => {
     const h = harness(
@@ -441,7 +451,7 @@ describe('oak release from the terminal: the build', () => {
 });
 
 describe('oak release from the terminal: how it ended', () => {
-  const done = { files: { [MAIN]: myst(PROD_DOI) }, tags: { [TAG]: MAIN } };
+  const done = { files: { [MAIN]: paper(PROD_DOI) }, tags: { [TAG]: MAIN } };
 
   it('names the reason with the exit code', async () => {
     expect(await harness(world(done)).outcome()).toEqual({ code: 0, reason: 'deposited' });

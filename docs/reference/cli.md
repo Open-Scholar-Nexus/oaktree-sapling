@@ -79,7 +79,7 @@ It refuses, before changing anything:
 
 - a word after `release` that is neither a version nor a subcommand;
 - `--tag` and `--use-local-build`, which belong to `oak release deposit`;
-- a repository whose `myst.yml` names no oak version;
+- a repository whose `.github/actions/engine/pins.yml` names no oak version;
 - a pinned version older than `DEPOSIT_MIN_VERSION`, the first whose subcommands never build beside the Zenodo token ([why](#design-paper-ci-deposit-min));
 - `--sandbox` once a production DOI is committed;
 - an existing tag whose `myst.yml` holds no DOI;
@@ -139,9 +139,9 @@ It also shows the size of `~/.cache/oak` (`$XDG_CACHE_HOME/oak` when set), which
 
 Each template file is copied, except for these values, which bootstrap fills in:
 
-- In a paper repository: the engine version and the edition, under `project.options.oaktree-sapling` in `myst.yml`; the repository's address, as `project.github`; the engine repository and the journal repository, in `.github/actions/engine/pins.yml`; the owner, in `CODEOWNERS`.
+- In a paper repository: the edition, under `project.options.oaktree-sapling` in `myst.yml`; the repository's address, as `project.github`; the engine repository, the engine version and the commit its tag points at, and the journal repository, in `.github/actions/engine/pins.yml`; the owner, in `CODEOWNERS`.
 - In a journal repository: the journal's name, in `journal.yml`, the brand's `logo_text`, the edition's `venue`, the website's title and the heading of `pages/index.md`; the website's address, as the brand's `logo_url`; the edition, as the name of the edition file.
-- In the journal website: the address of the `paper-cards` plugin at the engine version, the theme, and the range of MyST versions in `package.json`. See [the journal website's versions](../guide/pins.md#site-pins).
+- In the journal website: the address of the `paper-cards` plugin at the commit of the engine version, the theme, and the range of MyST versions in `package.json`. See [the journal website's versions](../guide/pins.md#site-pins).
 
 Bootstrap also sets up the repository on GitHub: [what it sets up](../guide/add-paper.md#what-it-sets-up).
 
@@ -170,17 +170,17 @@ Without a token flag, bootstrap uses the environment variable with the secret's 
 (upgrade)=
 ### upgrade
 
-`oak upgrade` moves a paper repository to a newer `oak` release, through a pull request. A paper keeps the version its `myst.yml` names until an editor runs `oak upgrade`. A change to the journal repository needs no upgrade: each paper reads it on its next run ([when](../guide/journal-settings.md)).
+`oak upgrade` moves a paper repository to a newer `oak` release, through a pull request. A paper keeps the version its `pins.yml` names until an editor runs `oak upgrade`. A change to the journal repository needs no upgrade: each paper reads it on its next run ([when](../guide/journal-settings.md)).
 
-It fills in the release's `.github/` folder and `CODEOWNERS` with the repository's own values from `pins.yml` and `CODEOWNERS`, and compares them with the repository's files. It then opens a pull request that sets the version in `myst.yml` and replaces each file that differs. Code owners added to `CODEOWNERS` are kept. A file under `.github/` that the release no longer has is listed, and left in place.
+It fills in the release's `.github/` folder and `CODEOWNERS` with the repository's own values from `pins.yml` and `CODEOWNERS`, and compares them with the repository's files. It then opens a pull request that sets the version and the commit its tag points at in `pins.yml`, and replaces each file that differs. When the tag points at another commit than the one pinned, the plan says the tag moved. Code owners added to `CODEOWNERS` are kept. A file under `.github/` that the release no longer has is listed, and left in place. When the release's workflows need a newer engine than the version the pull request would set, `oak` stops before changing anything and names the oldest version they run with.
 
 The pull request goes through the Journal checks and an editor's review like any other. When nothing differs, it opens none. Running it again for the same release updates the open pull request. How to use it: [Keeping versions current](../guide/pins.md).
 
 `--to <tag>`
-: The release to move to. Defaults to the newest stable release.
+: The release to move to, named `vX.Y.Z` or `vX.Y.Z-dev.N`. Defaults to the newest stable release that passed conformance. A paper already on a newer version keeps it, and one pinned to something that is not a release tag, such as a branch, moves to that release.
 
 `--files-only`
-: Replaces the files and leaves the version in `myst.yml`.
+: Replaces the files and leaves the version and commit in `pins.yml`.
 
 ## Commands the workflows run
 
@@ -211,16 +211,16 @@ It fails when the pull request's head is another commit (or when gh cannot post 
 (conformance)=
 ### conformance
 
-`oak conformance` tests a release of `oak` on GitHub, with a paper repository kept for testing. The engine's **Conformance** workflow runs it after each release. [RELEASING.md](src:RELEASING.md) covers the workflow, and [How oaktree-sapling is tested](#design-testing-conformance) what a run checks.
+`oak conformance` tests a release of `oak` on GitHub, with a paper repository kept for testing. The engine's **Conformance** workflow runs it on each release, and publishes the GitHub release when it passes. [RELEASING.md](src:RELEASING.md) covers the workflow, and [How oaktree-sapling is tested](#design-testing-conformance) what a run checks.
 
 `oak conformance run --repo <owner/name> --tag <vX.Y.Z>`
-: Moves the test repository to the release with `oak upgrade`, then checks each path its CI takes: the build and GitHub Pages, the Journal checks passing and failing, a preview from a branch, the Zenodo deposit and, with a fork, a preview from the fork. It exits 0 when all pass, 1 when one fails, 3 when GitHub, Cloudflare or Zenodo did not finish in time, and 4 when the test repository already uses the release, so nothing was tested.
+: Moves the test repository to the release with `oak upgrade`, then checks each path its CI takes: the build and GitHub Pages, the Journal checks passing and failing, a preview from a branch, the Zenodo deposit and a preview from the fork. It exits 0 when all pass, 1 when one fails, 3 when GitHub, Cloudflare or Zenodo did not finish in time, and 4 when the test repository already uses the release, so nothing was tested.
 
 `--fork-repo <owner/name>`
-: The fork to open the fork pull request from, else `CONFORMANCE_FORK_REPO`. The fork preview runs only when `CONFORMANCE_FORK_PAT` holds a token for the fork's owner.
+: The fork to open the fork pull request from, else `CONFORMANCE_FORK_REPO`. `CONFORMANCE_FORK_PAT` holds a token for the fork's owner. A run refuses to start without both.
 
 `--record <path>`
-: Writes the result as JSON to `<path>`. The workflow uploads it to the release as `conformance.json`.
+: Writes the result as JSON to `<path>`. The workflow attaches it to the draft GitHub release as `conformance.json`.
 
 `oak conformance reset --repo <owner/name>`
 : Removes the branches, pull requests and tags earlier runs left in the test repository. Running it twice does no harm.

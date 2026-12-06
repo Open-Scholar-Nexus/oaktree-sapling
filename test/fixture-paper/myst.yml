@@ -27,5 +27,4 @@ project:
   options:
     youtube: https://youtu.be/dQw4w9WgXcQ
     oaktree-sapling:
-      version: v0.3.0
       edition: fixture-edition

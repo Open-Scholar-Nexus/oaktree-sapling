@@ -35,8 +35,10 @@ export interface TemplateAnswers {
   journalRepo: string;
   /** The CODEOWNERS owner: `@user` or `@org/team`. */
   owner: string;
-  /** The oak release written into the starter myst.yml. */
+  /** The oak release written into pins.yml as `engine_version`. */
   version: string;
+  /** The commit `version` tags, written into pins.yml as `engine_commit`. */
+  commit: string;
   /** The edition, written into the starter myst.yml and used to name the edition file. */
   edition: string;
   /** The journal's name, for `journal.yml`, the brand's `logo_text` and the edition's `venue`. */
@@ -141,6 +143,8 @@ export function renderPins(templateRoot: string, answers: TemplateAnswers): stri
   const doc = readDoc(join(templateRoot, RENDER_PINS));
   doc.set('engine_repo', answers.engineRepo);
   doc.set('journal_repo', answers.journalRepo);
+  doc.set('engine_version', answers.version);
+  doc.set('engine_commit', answers.commit);
   return doc.toString();
 }
 
@@ -182,11 +186,10 @@ export function renderCodeowners(
     .join('\n');
 }
 
-/** The starter myst.yml with the version, the edition and `project.github` set through the
- *  Document API. `github` goes right after `title`, where an author looks for it. */
+/** The starter myst.yml with the edition and `project.github` set through the Document API.
+ *  `github` goes right after `title`, where an author looks for it. */
 export function renderMyst(templateRoot: string, answers: TemplateAnswers): string {
   const doc = readDoc(join(templateRoot, RENDER_MYST));
-  doc.setIn(['project', 'options', 'oaktree-sapling', 'version'], answers.version);
   doc.setIn(['project', 'options', 'oaktree-sapling', 'edition'], answers.edition);
   if (answers.repo) {
     const url = `https://github.com/${answers.repo}`;
@@ -274,10 +277,11 @@ export function renderJournalTemplate(
   return written.sort();
 }
 
-/** The gallery plugin's URL at the release tag. The site loads it from oak's repo, so it takes a
- *  newer gallery only when the journal bumps the tag. */
-export function galleryPluginUrl(engineRepo: string, engineVersion: string): string {
-  return `https://raw.githubusercontent.com/${engineRepo}/${engineVersion}/plugins/gallery.mjs`;
+/** The gallery plugin's URL at the commit the release tag points at, so a moved tag cannot change
+ *  it. The site loads it from oak's repo, and takes a newer gallery only when the journal bumps
+ *  the URL. */
+export function galleryPluginUrl(engineRepo: string, engineCommit: string): string {
+  return `https://raw.githubusercontent.com/${engineRepo}/${engineCommit}/plugins/gallery.mjs`;
 }
 
 /**
@@ -303,7 +307,7 @@ export function renderSiteTemplate(
     if (rel === RENDER_MYST) {
       const doc = readDoc(join(siteRoot, rel));
       doc.setIn(['project', 'title'], journalName);
-      doc.setIn(['project', 'plugins', 0], galleryPluginUrl(answers.engineRepo, answers.version));
+      doc.setIn(['project', 'plugins', 0], galleryPluginUrl(answers.engineRepo, answers.commit));
       doc.setIn(['site', 'template'], themeZipUrl());
       writeRel(destRoot, rel, doc.toString());
     } else if (rel === RENDER_SITE_INDEX || rel === RENDER_SITE_PKG) {
@@ -616,6 +620,8 @@ export interface BootstrapPaperInput {
   /** The paper's edition in its journal. Required (see cmdBootstrapPaper). */
   edition?: string;
   engineVersion: string;
+  /** The commit `engineVersion` tags. */
+  engineCommit: string;
   engineRepo: string; // resolved engine repo for pins.yml
   owner?: string; // @user | @org/team
   authedUser: string; // gh api user login (personal-account default owner)
@@ -962,6 +968,7 @@ export async function cmdBootstrapPaper(
     journalRepo,
     owner: owner.ownerToken,
     version: input.engineVersion,
+    commit: input.engineCommit,
     edition: input.edition,
     repo,
   };
@@ -1121,6 +1128,8 @@ export interface BootstrapJournalInput {
   /** Defaults to {@link DEFAULT_EDITION}, shown in the plan. */
   edition?: string;
   engineVersion: string;
+  /** The commit `engineVersion` tags. */
+  engineCommit: string;
   engineRepo: string;
   owner?: string;
   authedUser: string;
@@ -1160,6 +1169,7 @@ export async function cmdBootstrapJournal(
     journalRepo: '.', // co-located: this repo is the journal; unused for an external journal
     owner: owner.ownerToken,
     version: input.engineVersion,
+    commit: input.engineCommit,
     edition,
     journalName: input.name,
     repo,
