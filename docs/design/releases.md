@@ -100,7 +100,7 @@ The publish step decides from the `conformance.json` attached to the GitHub rele
 
 A run on a published GitHub release attaches nothing. The run's own log still shows the later result.
 
-Anyone with write access could also publish a draft by hand, so `npm-publish` and `oak upgrade` with no version check for themselves: each refuses a GitHub release whose `conformance.json` does not say `ok` ([code](src:src/gh.ts@latestEngineRelease)).
+Anyone with write access could also publish a draft by hand, so `npm-publish` and `oak upgrade` with no version each refuse a GitHub release whose `conformance.json` does not say `ok` ([code](src:src/gh.ts@latestEngineRelease)).
 
 ## Dev releases
 
@@ -116,4 +116,4 @@ The npm package is a second way to get oak, and papers do not use it: their CI r
 
 The package contains the `dist/cli.cjs` committed at the tag. A paper's CI, a local hand-off and an npm install then run the same file. `repository` in `package.json` has to name the repository whose Actions run publishes, because provenance checks it. The workflow sets it to the repository it runs in.
 
-The package leaves out `bin/typst`, so a build run from it uses the typst on the system. It also leaves out the git history, which the `oak release` subcommands need for `engine.zip`, so they run from a clone of the pinned tag ([how](#design-paper-ci-local-ref)).
+The package has no `bin/typst`, so a build run from it uses the typst installed on the system. An npm install is also not a git repository, and the `oak release` subcommands make `engine.zip` with `git archive`, so they run from a clone of the pinned tag ([how](#design-paper-ci-local-ref)).
