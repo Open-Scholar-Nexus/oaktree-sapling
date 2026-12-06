@@ -4,13 +4,13 @@ The commands for releasing the engine. How a release is published, and why, is i
 
 ## Cut a release
 
-The cut-engine-release workflow creates the release as a draft and starts conformance, which publishes it if it passes. Cut stable releases from the workflow: only a run on GitHub can attest `dist/cli.cjs`, since an attestation is signed with the workflow's GitHub identity.
+The cut-engine-release workflow creates the GitHub release as a draft and runs the conformance workflow, which publishes it if it passes. Cut stable releases from the workflow: only a run on GitHub can attest `dist/cli.cjs`, since an attestation is signed with the workflow's GitHub identity.
 
 ```bash
 gh workflow run cut-engine-release.yml -f version=v1.0.0
 ```
 
-A version is `vX.Y.Z` or `vX.Y.Z-dev.N`, and is never cut twice. To check a release's `dist/cli.cjs` and the release itself:
+A version is `vX.Y.Z` or `vX.Y.Z-dev.N`, and is never cut twice. To check a release's `dist/cli.cjs` and its GitHub release:
 
 ```bash
 gh attestation verify dist/cli.cjs --repo Open-Scholar-Nexus/oaktree-sapling
@@ -39,7 +39,7 @@ gh workflow run cut-engine-release.yml --ref staging -f version=v0.3.0-dev.16
 
 ## When conformance fails
 
-A release that fails conformance stays a draft. Read the run's log to see why.
+A GitHub release that fails conformance stays a draft. Read the run's log to see why.
 
 - If oak caused it, fix it on `main` and cut a new version.
 - If something outside oak caused it, such as GitHub, Cloudflare or Zenodo timing out, test the same tag again. When the run had already merged the upgrade pull request on the test repository, revert that pull request first (**Revert** on the pull request, then merge the revert): a run on a release the test paper already pins ends `NOT RUN`.
@@ -51,7 +51,7 @@ gh workflow run conformance.yml --ref main -f tag=v1.0.0
 
 Also start conformance by hand when the release script could not start it (it prints this command), or when a second cut cancelled the first one's waiting run. With no tag, a run only resets the test repository, after a run that crashed midway.
 
-To delete a release that will not be fixed:
+To delete a GitHub release that will not be fixed, with its tag:
 
 ```bash
 gh release delete v1.0.0 --cleanup-tag --yes
@@ -67,7 +67,7 @@ Once conformance has published a stable release, run `npm-publish` on its tag:
 gh workflow run npm-publish.yml --ref v1.0.0
 ```
 
-It refuses a draft, a dev release and a release whose `conformance.json` is not `ok`. `files` in [`package.json`](package.json) sets what the package contains ([why](https://scholar.nexus/oaktree-sapling/design/releases#design-releases-npm)).
+It refuses a draft, a dev release and a GitHub release whose `conformance.json` is not `ok`. `files` in [`package.json`](package.json) sets what the package contains ([why](https://scholar.nexus/oaktree-sapling/design/releases#design-releases-npm)).
 
 ## Prune dev releases
 
@@ -100,4 +100,4 @@ Releasing relies on these settings, which no file records:
 - The `conformance` environment admits `main` and `staging`. It holds `CONFORMANCE_PAT`, a fine-grained token for the test repository, and `CONFORMANCE_FORK_PAT`, a token of the account that owns the fork. The variables `CONFORMANCE_TEST_REPO` and `CONFORMANCE_FORK_REPO` name the two repositories. The test repository keeps its own Cloudflare and Zenodo sandbox secrets.
 - The `npm` environment admits `v*` tags.
 
-[^immutable]: Once a release is published, GitHub keeps its tag on the same commit and its files as they are. The release can still be deleted, and its version can never be used again.
+[^immutable]: Once a GitHub release is published, GitHub keeps its tag on the same commit and its files as they are. The GitHub release can still be deleted, and its version can never be used again.

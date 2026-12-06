@@ -50,7 +50,7 @@ The author changes the content and `myst.yml` without an editor's review. A diff
 
 [`CODEOWNERS`](src:templates/paper/CODEOWNERS#L3-L7) tells GitHub who must review a change to the files it names. It only blocks a merge behind a branch rule that requires a code owner's review, and the pull request's workflows still run before anyone reviews it. `oak bootstrap` creates that rule as `protect-main` ([code](src:src/bootstrap.ts@protectMainBody)). Our CODEOWNERS names:
 
-- `.github/`, so an editor approves any change to the launchers or to `pins.yml`, which could otherwise name a different engine repository or version, or a journal repository whose MyST plugins run at build time.
+- `.github/`, so an editor approves any change to the launchers or to `pins.yml`. `pins.yml` names the engine repository and version, and the journal repository, whose MyST plugins run at build time.
 - `CODEOWNERS` itself, so a pull request cannot remove the gate in the same change.
 - `paper-environment.yml`. Installing a conda package runs its install scripts, so the file decides code that runs in every build. The action installs it only in jobs that hold no secret, as [below](#r207).
 - `node_modules/` and `.engine/`. The engine runs from `.engine/` in the paper checkout, so Node looks up any package the bundle does not contain in those two folders, including in the jobs that hold a token.
@@ -140,7 +140,7 @@ The artifact's files are untrusted in the same way its values are. A paper previ
 
 ### Which engine code runs
 
-The composite action [checks the engine out](src:templates/paper/.github/actions/engine/action.yml#L68-L72) from these settings in `pins.yml`, which is gated (see [Who can change what](#design-paper-ci-codeowners)):
+The composite action [checks the engine out](<src:templates/paper/.github/actions/engine/action.yml@"ref: refs/tags/">) from these settings in `pins.yml`, which is gated (see [Who can change what](#design-paper-ci-codeowners)):
 
 - `engine_repo`, the engine repository.
 - `engine_version`, the release tag.
@@ -158,7 +158,7 @@ Pinning the repository and letting only the version float keeps the version insi
 The action's [`pin` step](src:templates/paper/.github/actions/engine/action.yml) limits the version to a release tag, `vX.Y.Z` or a dev release `vX.Y.Z-dev.N`, on every event, before the engine is checked out. A raw commit, a `refs/pull/N/merge` or a branch is refused, so a paper's pull request naming one goes red while it is still under review, and a version on `main` that names one stops every job there. The rule holds on every event because a pull request's checks run with its own `pins.yml`, and because GitHub serves a commit pushed to any fork of the engine under the engine repository's own name. For the same reason the action checks out the tag, never `engine_commit` itself, and then compares the two. Engine changes are tested from a `-dev.N` pre-release ([Releasing](src:RELEASING.md)). The engine's [`ci/run.sh`](src:ci/run.sh) also refuses to run without `dist/cli.cjs`, which is committed onto [release tags](#r57) and nothing else.
 
 (design-paper-ci-engine-commit)=
-The action checks out `refs/tags/<version>`, the tag's full ref, so a branch named like the version is never checked out in its place; given a bare name, `actions/checkout` picks a branch before a tag. Its [`commit` step](src:templates/paper/.github/actions/engine/action.yml#L74-L85) then stops the job unless the checkout is `engine_commit`, so a tag moved after the pin was written runs nothing. A published engine release is immutable on GitHub, so its tag cannot move; the check also covers a dev release, and holds if that setting is ever turned off.
+The action checks out `refs/tags/<version>`, the tag's full ref, so a branch named like the version is never checked out in its place; given a bare name, `actions/checkout` picks a branch before a tag. Its [`commit` step](<src:templates/paper/.github/actions/engine/action.yml@"id: commit">) then stops the job unless the checkout is `engine_commit`, so a tag moved after the pin was written runs nothing. The tag of a published GitHub release cannot move, since the engine repository has immutable releases on. The check also covers a draft, whose tag is not protected, and holds if that setting is ever turned off.
 
 The same step refuses a version below `min_engine_version` in `pins.yml`, the oldest engine the workflows beside it work with. The workflows leave some checks to the engine, such as [checking the pull request number](#design-paper-ci-stage2-inputs) a fork's artifact names, and read outputs an older engine lacks. A missing output reads as empty, so an older engine skips those checks without an error. [`oak upgrade`](src:src/upgrade.ts) keeps the version at or above it too, ordering versions the same way (a dev release before its release), but `pins.yml` can also be edited by hand. `oak build`, `oak validate`, `oak start` and `oak upgrade` accept the same versions as this step, from `ENGINE_VERSION` in [`schema.ts`](src:src/schema.ts).
 
@@ -234,7 +234,7 @@ The artifact is an interface between two versions of the launchers. Stage 1 runs
 
 (design-paper-ci-min-engine)=
 
-A launcher change that needs a verb or an output an older engine lacks raises `min_engine_version` in [`pins.yml`](src:templates/paper/.github/actions/engine/pins.yml#L14-L15) to the release that adds it, so the [`pin` step](#design-paper-ci-engine-ref) refuses an engine that would skip it.
+A launcher change that needs a verb or an output an older engine lacks raises `min_engine_version` in [`pins.yml`](<src:templates/paper/.github/actions/engine/pins.yml@"min_engine_version:">) to the release that adds it, so the [`pin` step](#design-paper-ci-engine-ref) refuses an engine that would skip it.
 
 (design-paper-ci-concurrency)=
 
