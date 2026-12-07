@@ -8,6 +8,8 @@ My attempt at a general rule: make it clear, concise and helpful to the person r
 
 The rest of this file lists the patterns I keep editing out of LLM drafts. Most of them are ways a sentence breaks the rule above. "Patterns" are considered as such when they show up across multiple times. This list is LLM-maintained, with my occasional review.
 
+Current LLMs have a tendency to create dedicated words or periphrases to define concepts. This would be fine in general, but (with their difficulty in adapting writing to the context and place in the document) it causes a chain of abstractions where the reader has to keep track of all meanings to follow the argument, which makes it difficult for anyone (but LLMs, and only sometimes) to reason about a problem. Additionally, it's not easy to distinguish when a word is "a precise term, well known to the community" vs "a made-up name". This is related to the rule about anthropomorphic and general language ("hold" etc). To handle this, these writing rules push LLMs to use commonly used words, but some exceptions can be helpful.
+
 ## What each section is for
 
 | | reader | density |
@@ -15,6 +17,11 @@ The rest of this file lists the patterns I keep editing out of LLM drafts. Most 
 | `docs/start/`, `docs/guide/` | a researcher who wants to publish and leave | task-shaped, no design rationale |
 | `docs/reference/` | someone looking a fact up | one home per fact, no narrative |
 | `docs/design/` | a forker asking why it is shaped like this | mechanism and trade-off, the only place rationale belongs |
+
+## Exceptions
+
+- **[EXC-CUT]**: to "cut a release" means to run the release script, documented in `RELEASING.md`. In `docs/start/` and `docs/guide/`, avoid using "cut" and just use "create".
+- **[EXC-PAGE-TERM]**: a main concept can have a term if the page defines the term once, near the top, where the reader looks for definitions ("launchers" in `docs/design/paper-ci.md`). Everything else is said in full each time.
 
 ## Rules
 
@@ -117,7 +124,9 @@ Bad:   "a file reachable only by workflow_dispatch can sit dead"
 Good:  "the rejection shows only when someone runs it"
 ```
 
-The same goes for coined terms. A private word that stands for a concept, then recurs across the page, makes every later sentence depend on having read the one that coined it. A main concept can have a term if the page defines the term once, near the top, where the reader looks for definitions ("launchers" in `docs/design/paper-ci.md`). Everything else is said in full each time.
+### Use literal verbs
+
+Do not anthropomorphize files and code. A file contains or sets a value, a check reports, a command writes. It does not carry, hold, judge, believe or leave alone. "What a deposit carries" became "what a deposit contains", "an id holds letters" became "an id is made of letters", "what a job holding a token is allowed to believe" became "what a job with a token uses from a pull request's build", and "the checks judge the config" and "each set keys the other two leave alone" were rewritten whole.
 
 ### Write sentences that read word by word
 
@@ -236,5 +245,4 @@ Staging area. Nothing here is in force, and nothing here should be raised in rev
 - `[unverified]` **Do not signpost what the page is about to do.** "It covers the three things the rest of the section assumes you already know" was cut whole, and the sections covered them anyway.
 - `[unverified]` **Repeat the noun when a pronoun could point at two things.** A pronoun is fine when only one noun fits. "GitHub holds the checks on a pull request a workflow opens, and approving them does not run the preview, so close and reopen it to run both, then merge it" asks the reader to work out *them*, *it* and *both*. Name the pull request, and name the checks and the preview.
 - `[unverified]` **One word, one meaning per page.** When a word already means one thing on a page, say the second thing in full. `docs/design/releases.md` uses "the build" for `dist/cli.cjs` ("the build has to be in the checkout") and for building a paper ("the journal commit the build used"). Write `dist/cli.cjs` for the first and keep "build" for the second.
-- **Do not anthropomorphize files and code; use literal verbs.** A file contains or sets a value, a check reports, a command writes. It does not carry, hold, judge, believe or leave alone. "What a deposit carries" became "what a deposit contains", "an id holds letters" became "an id is made of letters", "what a job holding a token is allowed to believe" became "what a job with a token uses from a pull request's build", and "the checks judge the config" and "each set keys the other two leave alone" were rewritten whole.
 - `[unverified]` **Give an instruction its own sentence, after its reason.** Keep the reason the reader needs to act, and end the sentence with it. Start a new sentence for what to do. Check: an instruction after a colon, or after "so" or "then", at the end of a long sentence. "It does not rewrite files already on `main`, so a different `--name` on a second run changes nothing: edit the files instead" would become "A second run does not rewrite files already on `main`, so a different `--name` changes nothing. To change the name, edit the files on `main`."
