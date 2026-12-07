@@ -1,5 +1,5 @@
 (start-journal)=
-# You just bootstrapped a journal
+# You just created a journal
 
 `oak bootstrap journal` created a public repository on GitHub with one commit in it, turned on GitHub Pages for the journal website, and linked the website from the repository page. Nothing was written to your machine, so the next steps are to clone the repository and edit its settings.
 
@@ -23,17 +23,14 @@ package.json                 the website's build dependencies
 .github/workflows/site.yml   builds and deploys the website on every push to main
 ```
 
-Every file here is yours to rewrite: `oak upgrade` updates paper repositories and leaves this one alone. The next steps cover the files to edit first; [Files in a journal repository](../reference/files.md) describes each one.
+Every file here is yours to rewrite. The next steps cover the files to edit first (for each file in full, see [Files in a journal repository](../reference/files.md)).
 
 ## 2. Edit journal.yml and the brand
 
 Every paper build reads [`journal.yml`](../guide/journal-yml.md). Before the first paper, set:
 
 `name`
-: The journal's name. `--name` wrote it here and everywhere else the name appears: the text beside the logo, the venue printed on each paper's PDF, and the website's title. Without `--name`, each of those says `Acorn Annals`, a placeholder.
-
-`id_pattern`
-: The shape every paper's id must have. It starts as `^[a-z0-9]+-\d{4}-[a-z0-9-]+$`, which accepts `oak-2026-tidal-flats`. A paper whose id does not match fails its checks and cannot merge. See [id_pattern](../guide/journal-yml.md#id-pattern), including how to turn it off.
+: The journal's name. It also appears as the text beside the logo (`logo_text` in `brand/brand.yml`), the venue printed on each paper's PDF (`venue` in `editions/<edition>.yml`) the website's title (`myst.yml`) and the heading of `pages/index.md`. If you did not pass `--name`, each of these says `Acorn Annals`. Change all of them to rename the journal.
 
 `checks`
 : The editorial checks a paper has to pass. See [editorial checks](../guide/checks.md).
@@ -47,7 +44,7 @@ The journal repository has no branch rules, so a push to `main` is enough:
 
 ```bash
 git add -A
-git commit -m "Set the journal's name and id pattern"
+git commit -m "Set the journal's name and logo"
 git push
 ```
 
