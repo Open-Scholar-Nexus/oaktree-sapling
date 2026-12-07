@@ -34,6 +34,7 @@ project:
   downloads:
     - id: typst-pdf
       title: PDF export
+      filename: my-paper.pdf
 extends:
   - .../.engine/paper-base.yml
   - .../_build/journal/acme/journal/editions/seedling.yml
@@ -45,15 +46,15 @@ site:
     favicon: .../_build/journal/acme/journal/brand/favicon.svg
 ```
 
-:::{scroll-step} 24-27
-Lines 24 to 27 list oak's `paper-base.yml` and the journal's files; [Processing MyST markdown](#processing-myst) says what each one sets.
+:::{scroll-step} 25-28
+Lines 25 to 28 list oak's `paper-base.yml` and the journal's files; [Processing MyST markdown](#processing-myst) says what each one sets.
 :::
 
 :::{scroll-step} 1-11
 Lines 1 to 11 are the paper's own `myst.yml`.
 :::
 
-:::{scroll-step} 12-23, 28-32
+:::{scroll-step} 12-24, 29-33
 oak adds the rest.
 :::
 ::::
@@ -73,7 +74,7 @@ MyST loads the files under `extends:` in parallel, so when two of them set the s
 (r62)=
 ## Paths in the brand
 
-A path in `brand/brand.yml`, such as `logo` or `favicon`, starts at the journal repository's root, and MyST resolves it against the paper. oak reads these fields from `brand/brand.yml` and writes them into `myst.oak.yml` as absolute paths under the journal repository, as on lines 12, 31 and 32. A relative path in the paper's own `myst.yml` stays as it is.
+A path in `brand/brand.yml`, such as `logo` or `favicon`, starts at the journal repository's root, and MyST resolves it against the paper. oak reads these fields from `brand/brand.yml` and writes them into `myst.oak.yml` as absolute paths under the journal repository, as on lines 12, 32 and 33. A relative path in the paper's own `myst.yml` stays as it is.
 
 (r76)=
 ## The PDF template

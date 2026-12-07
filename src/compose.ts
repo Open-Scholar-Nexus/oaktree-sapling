@@ -10,7 +10,7 @@
  */
 import * as msg from './messages.js';
 import { isAbsolute, join } from 'node:path';
-import { pdfFileName, readEngineOptions, type JournalStamp } from './schema.js';
+import { FILE_SAFE_ID, pdfFileName, readEngineOptions, type JournalStamp } from './schema.js';
 import { engineTypstTemplate, themeZipUrl } from './assets.js';
 
 /**
@@ -260,7 +260,9 @@ export function compose(input: ComposeInput): ComposeResult {
         id: TYPST_EXPORT_ID,
         title: msg.build.pdfDownloadTitle,
       };
-      if (resolvedProject.id) download['filename'] = pdfFileName(resolvedProject.id);
+      // An id that cannot name a file keeps MyST's name; the id-shape check reports it.
+      const id = resolvedProject.id;
+      if (id && FILE_SAFE_ID.test(id)) download['filename'] = pdfFileName(id);
       ownOverride.project.downloads = [download];
     }
   } else {

@@ -6,7 +6,6 @@ import {
   type ResolvedProject,
 } from '../src/compose.js';
 import { themeZipUrl } from '../src/assets.js';
-import { UserError } from '../src/messages.js';
 
 const ENGINE = '.engine';
 const JOURNAL = '.journal';
@@ -178,10 +177,9 @@ describe('compose: the PDF download', () => {
     expect(r.ownOverride.project!.downloads![0]).not.toHaveProperty('filename');
   });
 
-  it('refuses an id that cannot name a file', () => {
-    expect(() => compose(base({ resolvedProject: { ...resolvedProject, id: '../x' } }))).toThrow(
-      UserError,
-    );
+  it("keeps myst's own file name for an id that cannot name a file", () => {
+    const r = compose(base({ resolvedProject: { ...resolvedProject, id: '../x' } }));
+    expect(r.ownOverride.project!.downloads![0]).not.toHaveProperty('filename');
   });
 
   it('is left out when there is no typst export to download', () => {
