@@ -1,7 +1,7 @@
 name: cut-engine-release
 
-# Builds oak, commits the build to a new tag (never to a branch), creates the GitHub release as a
-# draft, starts conformance on it and attests the build. See RELEASING.md.
+# Builds oak, commits the build to a new tag, creates the GitHub release as a draft, starts
+# conformance on it and attests the build. See RELEASING.md.
 
 on:
   workflow_dispatch:
@@ -38,8 +38,6 @@ jobs:
           node-version: 24
           cache: npm
 
-      # The script fetches the typst named in typst.version and checks it against typst.sha256
-      # [R66].
       - name: Cut the release
         env:
           GH_TOKEN: ${{ github.token }}
