@@ -4,8 +4,9 @@
  * request that sets the target and its commit in `pins.yml` and overwrites the files that differ
  * (CODEOWNERS review applies). `--files-only` leaves the pin as it is. Engine-managed files
  * are never edited by hand, so every difference is reset to the template; a deliberate edit still
- * shows in the pull request. The differences come from rendering the template again;
- * `launchers-metadata.yml`, which names the release the launchers come from, is replaced with them.
+ * shows in the pull request. The differences come from rendering the template again.
+ * `launchers-metadata.yml`, which names the release that the launchers come from, is rewritten on
+ * every upgrade to a new target.
  *
  * An up-to-date repo gets no pull request. Without `--to`, the target is the newest stable
  * release, and a pin already past it stays. Each target has its own branch, and running again
@@ -42,7 +43,7 @@ export const UPGRADE_BRANCH_PREFIX = 'oak/upgrade-';
 
 const PINS_REL = posix.join('.github', 'actions', 'engine', 'pins.yml');
 
-/** The launchers-metadata.yml key naming the oldest engine the launchers run with. */
+/** The launchers-metadata.yml key naming the oldest engine that the launchers run with. */
 export const MIN_ENGINE_KEY = 'min_engine_version';
 
 /** `min_engine_version` from the launchers-metadata.yml under `root` (a repo or a template), or

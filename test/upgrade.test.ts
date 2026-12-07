@@ -240,7 +240,7 @@ describe('an engine-managed file the target no longer ships', () => {
 });
 
 describe('cmdUpgrade', () => {
-  it("replaces launchers-metadata.yml with the target's and keeps pins.yml's settings", async () => {
+  it('replaces launchers-metadata.yml with the copy from the target and keeps the settings in pins.yml', async () => {
     const repo = makeRepo();
     const meta = join(repo, META);
     writeFileSync(

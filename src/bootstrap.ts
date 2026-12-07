@@ -156,8 +156,8 @@ export function renderPins(templateRoot: string, answers: TemplateAnswers): stri
   return doc.toString();
 }
 
-/** launchers-metadata.yml with `launchers_version` set to `version`, the release the template
- *  comes from. */
+/** launchers-metadata.yml with `launchers_version` set to `version`, the release that the
+ *  template comes from. */
 export function renderLaunchersMetadata(templateRoot: string, version: string): string {
   const doc = readDoc(join(templateRoot, LAUNCHERS_METADATA_PATH));
   doc.set('launchers_version', version);
