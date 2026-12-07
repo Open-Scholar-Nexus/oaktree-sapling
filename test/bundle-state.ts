@@ -10,9 +10,10 @@
  * editor).
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseTypstVersion } from '../src/release.js';
 
 const engineDir = fileURLToPath(new URL('..', import.meta.url));
 export const bundlePath = join(engineDir, 'dist', 'cli.cjs');
@@ -46,17 +47,22 @@ export function assertBundleNotStale(): void {
   }
 }
 
-function typstPresent(): boolean {
+/** Throws unless the `typst` on PATH is the version in `typst.version`, so the PDF tests render
+ *  with the typst that a release ships. vitest.config.ts puts `bin/` first on PATH. Call it from
+ *  `beforeAll` in tests that render a PDF. */
+export function assertPinnedTypst(): void {
+  const pinned = readFileSync(join(engineDir, 'typst.version'), 'utf8').trim();
+  let found: string | null = null;
   try {
-    execFileSync('typst', ['--version'], { stdio: 'ignore' });
-    return true;
+    found = parseTypstVersion(execFileSync('typst', ['--version'], { encoding: 'utf8' }));
   } catch {
-    return false;
+    // no typst on PATH
   }
-}
-
-/** Whether a test can render a PDF through the bundle: the bundle, oak's template and typst are
- *  all present. A stale bundle counts, so {@link assertBundleNotStale} fails the test. */
-export function canRenderPdf(): boolean {
-  return bundleState() !== 'absent' && existsSync(typstTemplate) && typstPresent();
+  if (found !== pinned) {
+    throw new Error(
+      `The PDF tests render with typst ${pinned} (typst.version); PATH has ` +
+        `${found ? `typst ${found}` : 'no typst'}.\n` +
+        `Run \`npm run fetch:typst\` to install typst ${pinned} in bin/.`,
+    );
+  }
 }

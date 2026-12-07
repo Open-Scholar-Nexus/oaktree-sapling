@@ -120,7 +120,7 @@ function gitRaw(args: string[], cwd?: string): string {
 
 /**
  * Takes the {@link ENGINE_MANAGED_PATHS} in the git work tree at `dir` from `ref`, staged. A
- * folder is deleted first: `git checkout <ref> -- <folder>` keeps files `ref` lacks, so an
+ * folder is deleted first: `git checkout <ref> -- <folder>` keeps files that `ref` lacks, so an
  * author's file there would reach a branch pushed to the base repo with our credentials.
  */
 export function takeEngineManagedPaths(dir: string, ref: string): void {
@@ -366,10 +366,10 @@ export const doiPrStatus = {
 } as const;
 
 /**
- * Posts a passing `Journal checks` commit status on `sha`, the commit {@link openDoiPr} pushed
- * (it changes only myst.yml). GitHub does not run the checks on a pull request a workflow opens,
- * and the merge rule requires this status. A later commit on the branch has no status until the
- * checks run on it.
+ * Posts a passing `Journal checks` commit status on `sha`, the commit that {@link openDoiPr}
+ * pushed (it changes only myst.yml). GitHub does not run the checks on a pull request that a
+ * workflow opens, and the merge rule requires this status. A later commit on the branch has no
+ * status until the checks run on it.
  */
 export function markDoiPrChecksSkipped(repo: string, sha: string): void {
   gh(['api', '--method', 'POST', `repos/${repo}/statuses/${sha}`, '--input', '-'], {
@@ -648,7 +648,7 @@ export const realReleaseSource: ReleaseSource = {
  * ------------------------------------------------------------------------ */
 
 /** The real pull request calls for `cmdDeployPreview` and `cmdPostChecks`. A sticky comment
- *  carries a hidden HTML marker, so a rerun edits it in place. */
+ *  contains a hidden HTML marker, so a rerun edits it in place. */
 export const realGhPr: GhPr = {
   sticky(repoRoot, prNumber, header, body) {
     // Throws on failure, so post-checks never reports a comment it did not post.
@@ -690,7 +690,7 @@ export const realGhPr: GhPr = {
   },
 };
 
-/** Pinned: wrangler runs in the job holding the Cloudflare token. */
+/** Pinned: wrangler runs in the job that has the Cloudflare token. */
 const WRANGLER_VERSION = '4.127.1';
 
 /** The real Cloudflare Pages deployer for `cmdDeployPreview`: a wrangler direct upload, with the
@@ -698,7 +698,7 @@ const WRANGLER_VERSION = '4.127.1';
  *  an artifact link. */
 export const realPagesDeployer: PagesDeployer = {
   async deploy(opts) {
-    // stderr is not captured: captured text would join the error message preview.ts posts
+    // stderr is not captured: captured text would join the error message that preview.ts posts
     // publicly, and wrangler's stderr names the account id.
     // The empty cwd keeps a `.npmrc` or `node_modules/wrangler` in the paper from choosing the
     // wrangler that runs.
@@ -1129,32 +1129,79 @@ export function cachedJournal(
 }
 
 /** The newest stable release tag of `engineRepo` (`releases/latest` skips drafts and
- *  pre-releases), or null when GitHub answers 404. Any other failure throws. */
+ *  pre-releases), or null when GitHub answers 404. Throws when the release's `conformance.json`
+ *  does not say `ok`: conformance publishes a release only then, and one published by hand is
+ *  never a default target. Any other failure throws too. */
 export function latestEngineRelease(engineRepo: string): string | null {
+  let tag: string;
   try {
-    const tag = gh(['api', `repos/${engineRepo}/releases/latest`, '--jq', '.tag_name'], {
+    tag = gh(['api', `repos/${engineRepo}/releases/latest`, '--jq', '.tag_name'], {
       quiet: true,
     });
-    return tag || null;
   } catch (e) {
     if (/HTTP 404/.test((e as { stderr?: string }).stderr ?? '')) return null;
     throw e;
   }
+  if (!tag) return null;
+  let status = 'missing';
+  try {
+    const record = gh(
+      ['release', 'download', tag, '-R', engineRepo, '-p', 'conformance.json', '-O', '-'],
+      { quiet: true },
+    );
+    status = String((JSON.parse(record) as { status?: unknown }).status ?? 'missing');
+  } catch {
+    // No conformance.json, or not JSON: not a release that passed.
+  }
+  if (status !== 'ok') throw new UserError(msg.upgrade.latestNotPassed(engineRepo, tag, status));
+  return tag;
 }
 
-/** Shallow-clones `engineRepo` at `tag` into the empty directory `dest`, for {@link handOff} in
+/** Fetches only `refs/tags/<tag>` of `url` into the empty directory `dest` and checks it out.
+ *  Naming the tag's full ref keeps a branch of the same name from standing in for the release. */
+function fetchTag(url: string, tag: string, dest: string): void {
+  run('git', ['-c', 'init.defaultBranch=main', 'init', '--quiet', dest]);
+  const ref = `refs/tags/${tag}`;
+  run('git', ['-C', dest, 'fetch', '--depth', '1', '--quiet', url, `${ref}:${ref}`]);
+  run('git', ['-C', dest, 'checkout', '--quiet', ref]);
+}
+
+/** Fetches `engineRepo` at `tag` into the empty directory `dest`, for {@link handOff} in
  *  pinned.ts. Plain git, as {@link cachedJournal}: an author may have no gh login. */
 export function cloneEngineTag(engineRepo: string, tag: string, dest: string): void {
-  const url = `https://github.com/${assertRepoName(engineRepo, 'engine_repo')}.git`;
-  run('git', ['clone', '--depth', '1', '--quiet', '--branch', tag, '--', url, dest]);
+  fetchTag(`https://github.com/${assertRepoName(engineRepo, 'engine_repo')}.git`, tag, dest);
 }
 
-/** Shallow-clones `engineRepo` at `tag` and returns its `templates/paper/` path, from which
- *  `oak upgrade` renders the paper's engine-managed files. */
-export function materializeTemplate(engineRepo: string, tag: string): string {
+/** The commit that `tag` points at in `engineRepo` (an annotated tag peeled), for pins.yml's
+ *  `engine_commit`. Throws a {@link UserError} when the tag does not exist. */
+export function remoteTagCommit(engineRepo: string, tag: string): string {
+  const url = `https://github.com/${assertRepoName(engineRepo, 'engine_repo')}.git`;
+  const ref = `refs/tags/${tag}`;
+  const shas = new Map<string, string>();
+  for (const line of run('git', ['ls-remote', '--tags', url, ref, `${ref}^{}`]).split('\n')) {
+    const [sha, name] = line.split('\t');
+    if (sha && name) shas.set(name, sha);
+  }
+  const commit = shas.get(`${ref}^{}`) ?? shas.get(ref);
+  if (!commit) throw new UserError(msg.bootstrap.noEngineTag(engineRepo, tag));
+  return commit;
+}
+
+/** The commit checked out in `dir`. */
+export function headCommit(dir: string): string {
+  return git(dir, ['rev-parse', 'HEAD']);
+}
+
+/** Fetches `engineRepo` at `tag` and returns its `templates/paper/` path, from which `oak
+ *  upgrade` renders the paper's engine-managed files, and the commit that the tag points at, which
+ *  becomes the paper's `engine_commit`. */
+export function materializeTemplate(
+  engineRepo: string,
+  tag: string,
+): { root: string; commit: string } {
   const tmp = mkdtempSync(join(tmpdir(), 'oak-tmpl-'));
-  gh(['repo', 'clone', engineRepo, tmp, '--', '--depth', '1', '--branch', tag]);
-  return join(tmp, 'templates', 'paper');
+  cloneEngineTag(engineRepo, tag, tmp);
+  return { root: join(tmp, 'templates', 'paper'), commit: headCommit(tmp) };
 }
 
 /** The upgrade pull request: branch, commit as the bot, push, then open one or update the
@@ -1280,6 +1327,9 @@ function openOneFilePr(
   const headSha = gh(['api', `repos/${repo}/git/ref/heads/${branch}`, '--jq', '.object.sha']);
   return { number, headSha };
 }
+
+/** The paper's engine pin, read and edited by {@link realConformanceGh}. */
+const PAPER_PINS_FILE = '.github/actions/engine/pins.yml';
 
 /** The real GitHub calls for `oak conformance`, run with the test repo's token (gh reads
  *  GH_TOKEN). Deleting something already gone is fine. */
@@ -1430,15 +1480,10 @@ export const realConformanceGh: ConformanceGh = {
     return committedYamlValue(repo, 'myst.yml', ['project', 'doi']);
   },
   committedEngineVersion(repo) {
-    return committedYamlValue(repo, 'myst.yml', [
-      'project',
-      'options',
-      'oaktree-sapling',
-      'version',
-    ]);
+    return committedYamlValue(repo, PAPER_PINS_FILE, ['engine_version']);
   },
   committedJournalRepo(repo) {
-    return committedYamlValue(repo, '.github/actions/engine/pins.yml', ['journal_repo']);
+    return committedYamlValue(repo, PAPER_PINS_FILE, ['journal_repo']);
   },
   commitComments(repo, sha) {
     const out = gh(['api', `repos/${repo}/commits/${sha}/comments`, '--jq', '[.[].body]']);
@@ -1514,22 +1559,24 @@ export const realConformanceGh: ConformanceGh = {
     const meta = JSON.parse(
       ghAs(forkToken, [
         'api',
-        `repos/${forkRepo}/contents/myst.yml?ref=${branch}`,
+        `repos/${forkRepo}/contents/${PAPER_PINS_FILE}?ref=${branch}`,
         '--jq',
         '{content: .content, sha: .sha}',
       ]),
     ) as { content: string; sha: string };
     const doc = parseYaml(
       Buffer.from(meta.content, 'base64').toString('utf8'),
-      `${forkRepo}:myst.yml@${branch}`,
+      `${forkRepo}:${PAPER_PINS_FILE}@${branch}`,
     );
-    doc.setIn(['project', 'options', 'oaktree-sapling', 'version'], tag);
+    // `main` already pins `tag` and its commit, since the push-main path merged the upgrade.
+    // Writing the version again adds the commit that the pull request needs.
+    doc.set('engine_version', tag);
     const updated = Buffer.from(String(doc), 'utf8').toString('base64');
     ghAs(forkToken, [
       'api',
       '-X',
       'PUT',
-      `repos/${forkRepo}/contents/myst.yml`,
+      `repos/${forkRepo}/contents/${PAPER_PINS_FILE}`,
       '-f',
       `message=${msg.conformance.forkPreviewCommit(marker, tag)}`,
       '-f',

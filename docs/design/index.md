@@ -23,7 +23,7 @@ So adding a paper means adding a repository. There is no server: each paper's ow
 [MyST](https://mystmd.org) does the rendering: it converts markdown into an AST, and renders that to a website or a PDF. See [their docs](https://mystmd.org/guide) to learn more. Oaktree-sapling adds everything around a build that a single paper cannot know by itself[^around], calling MyST as a library.
 
 (design-6)=
-Most of what it adds is configuration, assembled at build time. A paper's `myst.yml` is an ordinary MyST project file, and its one engine-specific line names the engine version, under `project.options.oaktree-sapling.version`.
+Most of what it adds is configuration, assembled at build time. A paper's `myst.yml` is an ordinary MyST project file. oaktree-sapling adds the journal edition to it, under `project.options.oaktree-sapling.edition`. The engine version is pinned beside the workflows, in `.github/actions/engine/pins.yml`.
 
 Everything else is worked out when the paper builds. `oak build` assembles this chain:
 

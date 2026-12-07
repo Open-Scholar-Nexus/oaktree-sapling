@@ -3,8 +3,14 @@
 
 engine_repo: Open-Scholar-Nexus/oaktree-sapling
 
+# The engine release that this paper runs, and the commit that its tag points at. CI refuses any
+# other.
+# Written together by `oak bootstrap` and `oak upgrade`.
+engine_version: CHANGE-ME-engine-version
+engine_commit: CHANGE-ME-engine-commit
+
 # "." when this repository is the journal
 journal_repo: ghost/CHANGE-ME-journal-repo
 
-# The oldest engine these workflows run with; the engine action refuses an older one in myst.yml
+# The oldest engine these workflows run with
 min_engine_version: v0.4.0-dev.6 # the first with `oak release deposit`; pinned.ts DEPOSIT_MIN_VERSION

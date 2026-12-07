@@ -25,7 +25,7 @@ jobs:
       placeholder: ${{ fromJSON(steps.build.outputs.result || '{}').placeholder }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Also drops symlinks from the site, and on a pull request leaves .pr-number for deploy-preview.yml.
+      # Also drops symlinks from the site, and on a pull request writes .pr-number for deploy-preview.yml.
       - id: build
         uses: ./.github/actions/engine
         with:

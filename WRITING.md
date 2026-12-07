@@ -119,6 +119,19 @@ Good:  "the rejection shows only when someone runs it"
 
 The same goes for coined terms. A private word that stands for a concept, then recurs across the page, makes every later sentence depend on having read the one that coined it. A main concept can have a term if the page defines the term once, near the top, where the reader looks for definitions ("launchers" in `docs/design/paper-ci.md`). Everything else is said in full each time.
 
+### Write sentences that read word by word
+
+Readers should never have to go back to work out how a phrase fits together. That happens most when "that" is dropped and two noun phrases end up side by side ("the engine a paper runs", "the version `pins.yml` pins"), or when a possessive stands in for a noun ("the release's own"). Put "that" back, use a participle, or make the noun the subject.
+
+```
+Bad:   "the commit a release's tag points at"
+Good:  "the commit that the tag points at"
+Bad:   "run the version pins.yml pins"
+Good:  "run the version named in pins.yml"
+Bad:   "the engine a paper runs changes only with that review"
+Good:  "a paper moves to another release only when an editor approves it"
+```
+
 ### Lead with what holds
 
 When a page explains how an edge case is handled, open with what is guaranteed, then give the case as an example. Opening with the problem reads like an open bug.

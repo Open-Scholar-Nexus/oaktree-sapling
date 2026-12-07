@@ -4,7 +4,7 @@
  * under `docs/design/`: an `[R#]` to a `(r#)=` target, a `design §N` to a `(design-N)=` one.
  * `[R#]` is the decision-pointer format; `design §N` locates prose in the design brief.
  *
- * Any page under `docs/design/` may hold an id's target, but exactly one must.
+ * Any page under `docs/design/` may contain an id's target, but exactly one must.
  *
  * `--warn` reports unresolved citations without failing, since some point into the external
  * decision record that is not in this tree. Duplicate ids still fail.

@@ -252,7 +252,7 @@ export interface ReleaseDeps {
   src: ReleaseSource;
   hasToken(sandbox: boolean): boolean;
   readDepositState(conceptDoi: string, sandbox: boolean): Promise<DepositState>;
-  /** Throws a UserError when `version`, the oak myst.yml pins, is older than the first that has
+  /** Throws a {@link UserError} when `version`, the oak version named in pins.yml, is older than the first that has
    *  `oak release reserve-doi` and `oak release deposit` (pinned.ts `DEPOSIT_MIN_VERSION`). */
   checkPin(version: string): void;
   /** Reserves the DOI: `oak release reserve-doi` with the pinned oak in `clone`, on the default
@@ -427,7 +427,7 @@ async function releaseFrom(
       msg.workflow.releasePlanAttach(tag),
     ];
     if (!(await deps.confirm(plan))) return { code: 0, reason: 'declined' };
-    // With a DOI committed, the tag goes on the head the plan showed; else on the DOI merge.
+    // With a DOI committed, the tag goes on the head that the plan showed; else on the DOI merge.
     sha = doi ? head.sha : await reserveAndMerge(clone, input, src, deps);
     src.createTag(repo, tag, sha);
     deps.log(msg.workflow.releaseTagged(tag, sha));
@@ -529,17 +529,25 @@ interface CommittedDoi {
   sandbox: boolean;
 }
 
-/** The Zenodo DOI and the oak version `myst.yml` holds at commit `ref`, each null when absent. */
+/** The paper repo's engine pin, as the engine action reads it. */
+const PINS_PATH = '.github/actions/engine/pins.yml';
+
+/** The Zenodo DOI in `myst.yml` and the oak version in `pins.yml` at commit `ref`, each
+ *  null when absent. */
 function committed(
   src: ReleaseSource,
   clone: string,
   ref: string,
 ): { doi: CommittedDoi | null; pin: string | null } {
-  const text = src.fileAt(clone, ref, 'myst.yml');
-  if (text === null) return { doi: null, pin: null };
-  const doc = parseYaml(text, `myst.yml at ${ref.slice(0, 12)}`);
-  const version = doc.getIn(['project', 'options', 'oaktree-sapling', 'version']);
+  const pinsText = src.fileAt(clone, ref, PINS_PATH);
+  const version =
+    pinsText === null
+      ? null
+      : parseYaml(pinsText, `${PINS_PATH} at ${ref.slice(0, 12)}`).get('engine_version');
   const pin = typeof version === 'string' && version ? version : null;
+  const text = src.fileAt(clone, ref, 'myst.yml');
+  if (text === null) return { doi: null, pin };
+  const doc = parseYaml(text, `myst.yml at ${ref.slice(0, 12)}`);
   const doi = doc.getIn(['project', 'doi']);
   if (typeof doi !== 'string' || !doi) return { doi: null, pin };
   const parsed = parseZenodoDoi(doi);

@@ -151,7 +151,7 @@ describe('labelChildOutput', () => {
 });
 
 /* --------------------------------------------------------------------------
- * The arguments the real calls build, with `git` and `gh` replaced.
+ * The arguments that the real calls build, with `git` and `gh` replaced.
  * ------------------------------------------------------------------------ */
 
 const child = vi.hoisted(() => ({

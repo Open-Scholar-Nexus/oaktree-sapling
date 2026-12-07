@@ -8,7 +8,7 @@
  *
  * The paper is copied to a temp dir first, because the build writes into the paper folder.
  */
-import { mkdtempSync, copyFileSync, existsSync, readdirSync } from 'node:fs';
+import { mkdtempSync, cpSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,9 +22,7 @@ if (!existsSync(bundle)) {
 }
 
 const tmp = mkdtempSync(join(tmpdir(), 'oak-fixture-'));
-for (const f of ['myst.yml', 'index.md', 'bib.bib']) {
-  copyFileSync(join(engineDir, 'test', 'fixture-paper', f), join(tmp, f));
-}
+cpSync(join(engineDir, 'test', 'fixture-paper'), tmp, { recursive: true });
 
 console.error(`Building fixture in ${tmp} (engine template: templates/typst)\n`);
 execFileSync(

@@ -22,7 +22,7 @@ export const DERIVED_CONFIG_FILE = 'myst.oak.yml';
 const JOURNAL_KEY = ['project', 'options', 'oaktree-sapling', 'journal'];
 
 /**
- * The {@link JournalStamp} oak wrote into `<paperRoot>/myst.oak.yml`: null when the build had
+ * The {@link JournalStamp} that oak wrote into `<paperRoot>/myst.oak.yml`: null when the build had
  * no journal, undefined when there is no derived config or the value is not a valid one.
  * Parsed with the schema: in CI the file comes from the build job's artifact.
  */
@@ -114,27 +114,19 @@ export function writeDerivedDoc(path: string, doc: Document): void {
   writeFileSync(path, doc.toString());
 }
 
-/** Reads the version and edition from the author's myst.yml before any merge, as the engine
- *  action does, so it works before the journal is resolved. A missing value is the
- *  author's to fix, so it throws a {@link UserError} naming the file. */
-export function readEngineCoordinateRaw(
-  doc: Document,
-  mystPath = 'myst.yml',
-): { version: string; edition: string } {
-  const version = doc.getIn(['project', 'options', 'oaktree-sapling', 'version']);
+/** Reads the edition from the author's myst.yml before any merge. Throws a {@link UserError}
+ *  naming the file when the edition is missing. */
+export function readEditionRaw(doc: Document, mystPath = 'myst.yml'): string {
   const edition = doc.getIn(['project', 'options', 'oaktree-sapling', 'edition']);
-  if (typeof version !== 'string' || !version) {
-    throw new UserError(msg.build.missingEngineCoordinate('version', mystPath));
-  }
   if (typeof edition !== 'string' || !edition) {
-    throw new UserError(msg.build.missingEngineCoordinate('edition', mystPath));
+    throw new UserError(msg.build.missingEdition(mystPath));
   }
   // Checked here too: this value picks a file in `extendsChainFor` before anything validates the
   // merged config.
   if (!EDITION_ID.safeParse(edition).success) {
     throw new UserError(msg.build.badEdition(edition, mystPath));
   }
-  return { version, edition };
+  return edition;
 }
 
 /** Reads the asset fields from `<journalRoot>/brand/brand.yml` itself, not the merged config,
@@ -164,7 +156,7 @@ export function readBrandAssetOptions(journalRoot: string): {
 }
 
 /** Reads the journal's `typst_template:` from `<journalRoot>/journal.yml` [R76]. brand.yml is a
- *  myst config layer and myst warns about unknown keys there, so the setting lives in journal.yml,
+ *  myst config layer and myst warns about unknown keys there, so the setting is in journal.yml,
  *  which myst never reads. */
 export function readJournalTypstTemplate(journalRoot: string): string | undefined {
   return readJournalConfig(journalRoot)?.typst_template || undefined;

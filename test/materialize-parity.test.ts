@@ -35,7 +35,7 @@ describe('build, start and validate materialize from the same inputs', () => {
   });
 
   it('validate does not rebuild the shared fields by hand', () => {
-    // cmdValidate must not set a field the builder sets (the list below) itself, since its own
+    // cmdValidate must not set a field that the builder sets itself (the list below), since its own
     // value could differ from the build's.
     const call = cli.slice(cli.indexOf('await runValidate('));
     // Leave out the builder call, which takes `paperRoot` as an argument.

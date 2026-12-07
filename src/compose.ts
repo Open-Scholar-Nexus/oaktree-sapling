@@ -24,9 +24,9 @@ export const TYPST_OUTPUT = '_build/exports/paper.pdf';
 /** The id of the typst export `paper-base.yml` declares, which the PDF download points at. */
 export const TYPST_EXPORT_ID = 'typst-pdf';
 
-/** Brand fields holding a path. They are written relative to the journal repo root, where myst
- *  resolves them on the journal website; compose makes them absolute against `<journalRoot>`
- *  for a paper, whose root is elsewhere [R62]. `site.options.*` holds the HTML theme fields
+/** Brand fields whose value is a path. They are written relative to the journal repo root, where
+ *  myst resolves them on the journal website; compose makes them absolute against `<journalRoot>`
+ *  for a paper, whose root is elsewhere [R62]. `site.options.*` contains the HTML theme fields
  *  (logo, logo_dark, favicon, style); `project.options.logo` is the PDF watermark, which oak's
  *  template has no default for. yaml-io and compose share this list. */
 export const BRAND_ASSET_KEYS = {
@@ -117,7 +117,7 @@ function absolutizeBrandAssets(
   return out;
 }
 
-/** The fields compose reads from the project myst resolved, by myst's own names. */
+/** The fields compose reads from the project that myst resolved, by myst's own names. */
 export interface ResolvedProject {
   id?: string;
   title?: string;
@@ -137,8 +137,6 @@ export interface ComposeInput {
   journalRoot: string | null;
   /** The project as myst resolved it (`loadConfig().project`). Read only. */
   resolvedProject: ResolvedProject;
-  /** oak's version, read before the merge. */
-  engineVersion: string;
   /** The paper's edition, read before the merge; selects `editions/<edition>.yml`. */
   edition: string;
   /** `/<repo>` in CI for GitHub Pages; empty locally and for previews. */
@@ -162,7 +160,7 @@ export interface ComposeInput {
    *  since myst resolves them against the paper root [R62]. Read from brand.yml itself so a
    *  paper's own relative asset is never taken for the brand's. */
   brandAssets?: { site?: Record<string, string>; project?: Record<string, string> };
-  /** The journal checkout `journalRoot` is, recorded for the deposit; absent without one. */
+  /** Which journal checkout `journalRoot` is, recorded for the deposit; absent without one. */
   journal?: JournalStamp;
 }
 
@@ -213,23 +211,13 @@ export function extendsChainFor(input: {
 }
 
 export function compose(input: ComposeInput): ComposeResult {
-  const {
-    engineRoot,
-    journalRoot,
-    resolvedProject,
-    engineVersion,
-    edition,
-    baseUrl,
-    assetOverrides = {},
-  } = input;
+  const { engineRoot, journalRoot, resolvedProject, edition, baseUrl, assetOverrides = {} } = input;
 
-  // The engine action reads the version and edition before the merge, the CLI after it; an
-  // edition config declaring `project.options` could make them differ.
+  // The edition is read before the merge and after it; an edition config declaring
+  // `project.options` could make them differ.
   const resolved = readEngineOptions(resolvedProject.options);
-  if (resolved.version !== engineVersion || resolved.edition !== edition) {
-    throw new Error(
-      msg.build.coordinateMismatch(engineVersion, edition, resolved.version, resolved.edition),
-    );
+  if (resolved.edition !== edition) {
+    throw new Error(msg.build.coordinateMismatch(edition, resolved.edition));
   }
 
   const { extendsChain, warnings } = extendsChainFor({ engineRoot, journalRoot, edition });

@@ -6,17 +6,20 @@
  *
  * `latestEngineRelease` must use `repos/<repo>/releases/latest`, the newest release that is
  * neither a draft nor a pre-release; `gh release list --limit 1` sorts by date and includes
- * pre-releases. This reads the source, like `messages.test.ts`, since the real lookup needs the
- * network.
+ * pre-releases. Those tests read the source, like `messages.test.ts`. The conformance check runs
+ * with a stub `gh` on PATH.
  *
  * A repo with only pre-releases has no stable release, so the message says that, not "no
  * releases", and names the flag that picks a pre-release.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as msg from '../src/messages.js';
+import { UserError } from '../src/messages.js';
+import { latestEngineRelease } from '../src/gh.js';
 
 const srcDir = join(fileURLToPath(new URL('..', import.meta.url)), 'src');
 
@@ -54,5 +57,46 @@ describe('the release a repo gets by default', () => {
     expect(m).not.toMatch(/no releases found/);
     expect(m).toMatch(/pre-release/);
     expect(m).toMatch(/--to <tag>/);
+  });
+});
+
+describe('latestEngineRelease picks only a release that passed conformance', () => {
+  /** Runs it with a stub `gh` first on PATH: `releases/latest` answers `latest` (or 404 when
+   *  null), and `release download` prints `record` (or fails when null). */
+  function latest(latestTag: string | null, record: string | null) {
+    const bin = mkdtempSync(join(tmpdir(), 'oak-gh-'));
+    writeFileSync(
+      join(bin, 'gh'),
+      '#!/bin/sh\ncase "$1" in\n' +
+        '  api) [ -n "$GH_LATEST" ] || { echo "HTTP 404: Not Found" >&2; exit 1; }; echo "$GH_LATEST" ;;\n' +
+        '  release) [ -n "$GH_RECORD" ] || { echo "release asset not found" >&2; exit 1; }; printf "%s" "$GH_RECORD" ;;\n' +
+        'esac\n',
+    );
+    chmodSync(join(bin, 'gh'), 0o755);
+    const saved = { ...process.env };
+    Object.assign(process.env, {
+      PATH: `${bin}${delimiter}${process.env.PATH}`,
+      GH_LATEST: latestTag ?? '',
+      GH_RECORD: record ?? '',
+    });
+    try {
+      return latestEngineRelease('o/engine');
+    } finally {
+      process.env = saved;
+    }
+  }
+
+  it('returns the tag when its conformance.json says ok', () => {
+    expect(latest('v1.2.0', '{"status":"ok"}')).toBe('v1.2.0');
+  });
+
+  it('refuses one whose conformance.json is not ok, or missing, or not JSON', () => {
+    for (const record of ['{"status":"failed"}', null, 'not json']) {
+      expect(() => latest('v1.2.0', record), String(record)).toThrow(UserError);
+    }
+  });
+
+  it('returns null when the repo has no stable release', () => {
+    expect(latest(null, null)).toBeNull();
   });
 });

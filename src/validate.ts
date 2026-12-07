@@ -4,7 +4,7 @@
  *     layout, the thumbnail, the `deposit/` names [R28], the {@link JournalStamp}, the journal layers
  *     [R72], the brand favicon and watermark [R62], and the typst templates [R76]. `oak build`
  *     runs these first too.
- *   - The editorial checks the journal turns on in `journal.yml` `checks:` (checks.ts).
+ *   - The editorial checks that the journal turns on in `journal.yml` `checks:` (checks.ts).
  *
  * File and myst access is injected so the rules are testable; myst-cli is reached only through
  * myst.ts. `runValidate` takes `repo` to find the paper's own registry entry.
@@ -441,7 +441,7 @@ export function runOakChecks(
      *  `site.template`, brand asset paths). `oak build` has this view when it runs these checks.
      *  No check here needs a field the second step adds; one that does should change
      *  this input. `runOakChecks` reads the author's template separately, since the composed
-     *  view no longer says who set it. */
+     *  view does not say who set it. */
     project: { id?: string; thumbnail?: string };
     repo: string | null;
     /** oak's checkout, for the [R72] check. Skipped when absent. */
@@ -541,7 +541,7 @@ export function runOakChecks(
     });
   }
 
-  // The layers set different keys: MyST gives a key two of them set no stable winner [R72].
+  // The layers set different keys: MyST gives a key that two of them set no stable winner [R72].
   if (engineRoot && journalRoot && edition) {
     const { layers, unreadable } = expandLayers(
       [
@@ -581,7 +581,7 @@ export function runOakChecks(
     checkBrandWatermark({ journalRoot, logo: brand.project.logo }, probes),
   );
 
-  // The author's template is read from their own myst.yml [R82]: the composed export carries
+  // The author's template is read from their own myst.yml [R82]: the composed export contains
   // compose's choice, which would always look like an override. As with brand assets [R62] and
   // the journal's template [R76], a value whose source matters is read outside the merge.
   findings.push(

@@ -12,7 +12,7 @@ import { z } from 'zod';
  * 1. The engine coordinate: project.options["oaktree-sapling"]
  * ------------------------------------------------------------------------ */
 
-/** An edition id. It names a file (`editions/<id>.yml`), so it may not carry a path. A
+/** An edition id. It names a file (`editions/<id>.yml`), so it may not contain a path. A
  *  fork pull request controls it. */
 export const EDITION_ID = z
   .string()
@@ -40,13 +40,16 @@ export function repoFromGithubUrl(url: string): string | null {
  *  in `test/workflow-guards.test.ts`. */
 export const ENGINE_VERSION = /^v([0-9]+)\.([0-9]+)\.([0-9]+)(?:-dev\.([0-9]+))?$/;
 
+/** The commit that an {@link ENGINE_VERSION} tag points at: a full lowercase SHA-1. */
+export const ENGINE_COMMIT = /^[0-9a-f]{40}$/;
+
 /** An {@link ENGINE_VERSION} without `-dev.N`: what `releases/latest` and npm carry. */
 export function isStableEngineVersion(tag: string): boolean {
   return ENGINE_VERSION.test(tag) && !tag.includes('-');
 }
 
 /** The order of two {@link ENGINE_VERSION}s (negative, 0, positive), a dev release before its
- *  release, or null when either is not one. The engine action's `ref` step orders the same way. */
+ *  release, or null when either is not one. The engine action's `pin` step orders the same way. */
 export function compareEngineVersions(a: string, b: string): number | null {
   const ka = engineVersionKey(a);
   const kb = engineVersionKey(b);
@@ -101,8 +104,8 @@ export const GATED_PATHS = [
   '.engine/',
 ] as const;
 
-/** The {@link GATED_PATHS} oak writes and resets in a paper repo. `paper-environment.yml` is the
- *  author's file and is not listed. */
+/** The {@link GATED_PATHS} that oak writes and resets in a paper repo. `paper-environment.yml` is
+ *  the author's file and is not listed. */
 export const ENGINE_MANAGED_PATHS = ['.github/', 'CODEOWNERS'] as const;
 
 /** Whether the repo-relative `path` is one of `paths`, or inside one of their folders. */
@@ -151,9 +154,6 @@ export type JournalStamp = z.infer<typeof JournalStamp>;
  */
 export const OaktreeSaplingOptions = z
   .object({
-    /** An {@link ENGINE_VERSION}, at or above pins.yml's `min_engine_version`. The engine
-     *  action's `ref` step refuses anything else [R41]. */
-    version: z.string().regex(ENGINE_VERSION, msg.schema.engineVersion),
     /** Selects `editions/<edition>.yml`. */
     edition: EDITION_ID,
     /** Written by oak into `myst.oak.yml` only ({@link JournalStamp}). */
@@ -189,8 +189,8 @@ export const PreviewConfig = z
   .loose();
 export type PreviewConfig = z.infer<typeof PreviewConfig>;
 
-/** The DataCite relation types a paper link may use, in the camelCase Zenodo's legacy deposit API
- *  takes. */
+/** The DataCite relation types a paper link may use, in the camelCase that Zenodo's legacy
+ *  deposit API takes. */
 export const ZENODO_RELATIONS = (
   'isCitedBy cites isSupplementTo isSupplementedBy isContinuedBy continues ' +
   'isDescribedBy describes isNewVersionOf isPreviousVersionOf isPartOf hasPart ' +
@@ -338,7 +338,7 @@ export type Pins = z.infer<typeof Pins>;
 export type IdCheckResult =
   { ok: true } | { ok: false; severity: 'error' | 'warn'; message: string };
 
-/** The placeholder id oak's paper template ships. It is always rejected; a journal's
+/** The placeholder id that oak's paper template ships. It is always rejected; a journal's
  *  `id_sentinel` adds a second placeholder. `is the id the paper template actually ships` in
  *  `test/schema.test.ts` keeps it in step with `templates/paper/myst.yml`. */
 export const ENGINE_ID_SENTINEL = 'CHANGE-ME-template-placeholder';
@@ -412,8 +412,8 @@ export function checkIdUniqueness(
   return { ok: true };
 }
 
-/** Checks that the paper's own registry entries carry its id, so {@link checkIdUniqueness} tests
- *  the id the paper has. `own` holds the entries whose location is the paper's repo. */
+/** Checks that the paper's own registry entries contain its id, so {@link checkIdUniqueness}
+ *  tests the paper's id. `own` contains the entries whose location is the paper's repo. */
 export function checkOwnEntryId(id: string, own: RegistryEntry[]): IdCheckResult {
   const stale = own.find((e) => e.id !== id);
   if (!stale) return { ok: true };
