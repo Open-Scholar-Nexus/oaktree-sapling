@@ -59,10 +59,21 @@ const PINNED_COMMIT = 'c'.repeat(40);
 
 /** Runs the engine action's pin step with `yq` stubbed to print `value` for `engine_version`,
  *  `min` for `min_engine_version` (only from launchers-metadata.yml) and `commit` for
- *  `engine_commit`, and a real GITHUB_OUTPUT file. */
-function refStep(value: string, min = '', commit = PINNED_COMMIT, engine = 'o/engine') {
+ *  `engine_commit`, and a real GITHUB_OUTPUT file. `meta: false` leaves launchers-metadata.yml
+ *  out. */
+function refStep(
+  value: string,
+  min = '',
+  commit = PINNED_COMMIT,
+  engine = 'o/engine',
+  meta = true,
+) {
   const script = stepScript('.github/actions/engine/action.yml', 'pin');
   const dir = mkdtempSync(join(tmpdir(), 'oak-ref-'));
+  if (meta) {
+    mkdirSync(join(dir, '.github/actions/engine'), { recursive: true });
+    writeFileSync(join(dir, '.github/actions/engine/launchers-metadata.yml'), '');
+  }
   const bin = mkdtempSync(join(tmpdir(), 'oak-bin-'));
   // `min_engine_version` is matched first: it contains `engine_version`.
   writeFileSync(
@@ -110,6 +121,13 @@ describe('the engine action refuses a malformed pin before echoing it ([R155])',
       expect(r.out).toContain('need v0.3.0-dev.1 or newer');
       expect(r.output).toBe('');
     }
+  });
+
+  it('refuses a missing launchers-metadata.yml, naming the file', () => {
+    const r = refStep('v1.0.0', '', PINNED_COMMIT, 'o/engine', false);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('launchers-metadata.yml is missing; run oak upgrade');
+    expect(r.output).toBe('');
   });
 
   it('allows min_engine_version and above, its dev releases included', () => {

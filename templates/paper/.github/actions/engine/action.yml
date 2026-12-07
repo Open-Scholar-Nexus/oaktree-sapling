@@ -32,6 +32,7 @@ runs:
         ref=$(yq '.engine_version // ""' "$pins")
         commit=$(yq '.engine_commit // ""' "$pins")
         meta=.github/actions/engine/launchers-metadata.yml
+        [ -f "$meta" ] || fail "$meta is missing; run oak upgrade"
         min=$(yq '.min_engine_version // ""' "$meta")
 
         # Release tags only, on every event: a pull request's pins.yml can name fork code.
