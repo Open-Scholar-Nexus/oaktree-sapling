@@ -216,7 +216,7 @@ Any value written to `$GITHUB_OUTPUT` is checked before writing. The file is lin
 
 (r97)=
 
-When the engine repository, the version or the commit in `pins.yml` is missing, the [`pin` step](src:templates/paper/.github/actions/engine/action.yml) stops with an error naming the file and the key. `yq` prints the literal `null` for a missing key, so the step tests for it.
+When the engine repository, the version or the commit in `pins.yml` is missing, the [`pin` step](src:templates/paper/.github/actions/engine/action.yml) stops with an error naming the file and the key.
 
 (r137)=
 

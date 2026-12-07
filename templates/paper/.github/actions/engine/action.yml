@@ -26,42 +26,31 @@ runs:
       shell: bash
       run: |
         pins=.github/actions/engine/pins.yml
+        fail() { echo "::error::$1"; exit 1; }
+
         engine=$(yq '.engine_repo // ""' "$pins")
-        if [ -z "$engine" ] || [ "$engine" = "null" ]; then
-          echo "::error::engine_repo missing from $pins"
-          exit 1
-        fi
         ref=$(yq '.engine_version // ""' "$pins")
         commit=$(yq '.engine_commit // ""' "$pins")
+        min=$(yq '.min_engine_version // ""' "$pins")
+
         # Release tags only, on every event: a pull request's pins.yml can name fork code.
         # https://scholar.nexus/oaktree-sapling/design/paper-ci#design-paper-ci-engine-ref
         # The patterns also refuse a newline, which would forge a second $GITHUB_OUTPUT line.
-        version='^v[0-9]+\.[0-9]+\.[0-9]+(-dev\.[0-9]+)?$'
-        if ! [[ "$ref" =~ $version ]]; then
-          echo "::error::engine_version '$ref' in $pins is not a release tag; pin one, like v1.2.3"
-          exit 1
-        fi
-        if ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
-          echo "::error::engine_commit in $pins is not a full commit hash; run oak upgrade"
-          exit 1
-        fi
-        # min_engine_version refuses engines incompatible with these workflows.
-        min=$(yq '.min_engine_version // ""' "$pins")
-        if [ -n "$min" ] && ! [[ "$min" =~ $version ]]; then
-          echo "::error::min_engine_version in $pins is not a release tag like v1.2.3"
-          exit 1
-        fi
-        # Orders versions: vX.Y.Z-dev.N sorts as X.Y.Z.0.N, before vX.Y.Z as X.Y.Z.1.0.
-        key() { local v="${1#v}"; case "$v" in *-dev.*) echo "${v%%-*}.0.${v##*.}" ;; *) echo "$v.1.0" ;; esac; }
-        if [ -n "$min" ] && ! printf '%s\n' "$(key "$min")" "$(key "$ref")" | sort -VC; then
-          echo "::error::$pins pins engine $ref; these workflows need $min or newer. Run oak upgrade."
-          exit 1
-        fi
         repo='^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$' # GITHUB_REPO in src/schema.ts
-        if ! [[ "$engine" =~ $repo ]]; then
-          echo "::error::engine_repo in $pins is not owner/name"
-          exit 1
+        version='^v[0-9]+\.[0-9]+\.[0-9]+(-dev\.[0-9]+)?$'
+        [[ "$engine" =~ $repo ]] || fail "engine_repo in $pins is not owner/name"
+        [[ "$ref" =~ $version ]] || fail "engine_version '$ref' in $pins is not a release tag; pin one, like v1.2.3"
+        [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || fail "engine_commit in $pins is not a full commit hash; run oak upgrade"
+
+        # min_engine_version refuses engines incompatible with these workflows.
+        # Orders versions: vX.Y.Z-dev.N sorts as X.Y.Z.0.N, before vX.Y.Z as X.Y.Z.1.0.
+        if [ -n "$min" ]; then
+          [[ "$min" =~ $version ]] || fail "min_engine_version in $pins is not a release tag like v1.2.3"
+          key() { local v="${1#v}"; case "$v" in *-dev.*) echo "${v%%-*}.0.${v##*.}" ;; *) echo "$v.1.0" ;; esac; }
+          printf '%s\n' "$(key "$min")" "$(key "$ref")" | sort -VC ||
+            fail "$pins pins engine $ref; these workflows need $min or newer. Run oak upgrade."
         fi
+
         {
           echo "engine=$engine"
           echo "ref=$ref"

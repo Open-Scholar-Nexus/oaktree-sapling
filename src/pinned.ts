@@ -179,8 +179,7 @@ export async function runVersion(
 ): Promise<number | null> {
   const { verb } = ctx;
   if (usesRunning(ctx)) return null;
-  // Checked even when this oak is the pinned version, which then runs as installed: CI refuses
-  // a malformed commit, so a local run does too.
+  // CI refuses a malformed commit, so a local run does too, even with no download.
   if (source.kind === 'paper' && !ENGINE_COMMIT.test(pin.commit ?? '')) {
     throw new UserError(msg.pinned.badCommit(verb, pin.commit ?? '', source.pinsPath));
   }
