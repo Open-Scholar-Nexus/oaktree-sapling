@@ -344,10 +344,10 @@ export type IdCheckResult =
 export const ENGINE_ID_SENTINEL = 'CHANGE-ME-template-placeholder';
 
 /** The characters a paper id may use, whatever the journal's `id_pattern`: the id names the
- *  PDF readers download ({@link pdfFileName}). */
+ *  PDF that readers download ({@link pdfFileName}). */
 export const FILE_SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
-/** `<id>.pdf`, the name readers get the paper's PDF under, on the website and in the deposit.
+/** `<id>.pdf`: the file name of the paper's PDF on the website and in the deposit.
  *  Throws a UserError for an id outside {@link FILE_SAFE_ID}. */
 export function pdfFileName(id: string): string {
   if (!FILE_SAFE_ID.test(id)) throw new msg.UserError(msg.validate.idNotFileName(id));

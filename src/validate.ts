@@ -187,7 +187,7 @@ export function checkThumbnail(
 /**
  * A `deposit/` file whose name oak also writes into the bundle [R28], reported on the pull
  * request as well as refused at release. Shares {@link depositCollisions} with `oak release`;
- * top level only, as in the bundle. `pdfName` is the PDF's, when the paper's id gives one.
+ * top level only, as in the bundle. `pdfName` is the PDF's file name, set when the paper's id can name a file.
  */
 export function checkDepositNames(
   input: { paperRoot: string; pdfName?: string },

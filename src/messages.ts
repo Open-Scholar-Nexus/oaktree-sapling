@@ -1285,7 +1285,8 @@ export const workflow = {
   uploadBadTag: (tag: string): string =>
     `the tag must be a paper version like v1.2.3, not ${JSON.stringify(tag.slice(0, 40))}.`,
   uploadNoPdf: (pdf: string): string => `PDF not found: ${pdf}`,
-  uploadNoId: 'project.id missing from myst.yml; the deposited PDF is named after it.',
+  uploadNoId:
+    "project.id missing from myst.yml; add the paper's id there, since the deposited PDF is named after it.",
   uploadNoGithub:
     'project.github missing from myst.yml. oak release reserve-doi writes it beside project.doi, ' +
     'as https://github.com/<owner>/<repo>; put it back.',
