@@ -100,7 +100,7 @@ The publish step decides from the `conformance.json` attached to the GitHub rele
 
 A run on a published GitHub release attaches nothing. The run's own log still shows the later result.
 
-Anyone with write access could also publish a draft by hand, so `npm-publish` and `oak upgrade` with no version each refuse a GitHub release whose `conformance.json` does not say `ok` ([code](src:src/gh.ts@latestEngineRelease)).
+A draft published by mistake is never used: `npm-publish` and `oak upgrade` with no version each refuse a GitHub release whose `conformance.json` does not say `ok` ([code](src:src/gh.ts@latestEngineRelease)). The check catches mistakes only. Anyone with write access can also upload a `conformance.json` that says `ok`.
 
 ## Dev releases
 
