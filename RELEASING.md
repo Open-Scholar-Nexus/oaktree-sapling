@@ -42,14 +42,14 @@ gh workflow run cut-engine-release.yml --ref staging -f version=v0.3.0-dev.16
 A GitHub release that fails conformance stays a draft. Read the run's log to see why.
 
 - If oak caused it, fix it on `main` and cut a new version.
-- If something outside oak caused it, such as GitHub, Cloudflare or Zenodo timing out, test the same tag again. When the run had already merged the upgrade pull request on the test repository, revert that pull request first (**Revert** on the pull request, then merge the revert): a run on a release the test paper already pins ends `NOT RUN`.
+- If something outside oak caused it, such as GitHub, Cloudflare or Zenodo timing out, test the same tag again. When the run had already merged the upgrade pull request on the test repository, revert that pull request first (**Revert** on the pull request, then merge the revert): a run on a release that the test paper already pins ends `NOT RUN`.
 - If the tests passed and only publishing failed, re-run the run. It publishes from the `conformance.json` already attached to the draft.
 
 ```bash
 gh workflow run conformance.yml --ref main -f tag=v1.0.0
 ```
 
-Also start conformance by hand when the release script could not start it (it prints this command), or when a second cut cancelled the first one's waiting run. With no tag, a run only resets the test repository, after a run that crashed midway.
+Also start conformance by hand when the release script could not start it (it prints this command), or when a second cut cancelled the first one's waiting run. After a run that crashed midway, a run with no tag resets the test repository.
 
 To delete a GitHub release that will not be fixed, with its tag:
 

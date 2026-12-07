@@ -1475,8 +1475,7 @@ export const workflow = {
   releaseNotPaper: (repo: string, tag: string | null): string =>
     `oak release: ${repo} is not an oak paper repo: ` +
     `${tag ? `at ${tag}` : 'on the default branch'} it has no myst.yml, or no ` +
-    `.github/actions/engine/pins.yml naming an oak version (engine_version). A paper that still ` +
-    `names it in myst.yml needs oak upgrade first. Check --repo, or pass --repo ` +
+    `.github/actions/engine/pins.yml naming an oak version (engine_version). Check --repo, or pass --repo ` +
     `<owner>/<paper-repo> to publish from any folder: oak clones it into a temporary folder.`,
   releaseTagNoDoi: (tag: string, repo: string): string =>
     `oak release: ${tag} on ${repo} has no Zenodo DOI in its myst.yml, so it was tagged before ` +

@@ -211,7 +211,7 @@ It fails when the pull request's head is another commit (or when gh cannot post 
 (conformance)=
 ### conformance
 
-`oak conformance` tests a release of `oak` on GitHub, with a paper repository kept for testing. The engine's **Conformance** workflow runs it on each release, and publishes the GitHub release when it passes. [RELEASING.md](src:RELEASING.md) covers the workflow, and [How oaktree-sapling is tested](#design-testing-conformance) what a run checks.
+`oak conformance` tests a release of `oak` on GitHub, with a paper repository kept for testing. The engine's `conformance` workflow runs it on each release, and publishes the GitHub release when it passes. [RELEASING.md](src:RELEASING.md) covers the workflow, and [How oaktree-sapling is tested](#design-testing-conformance) what a run checks.
 
 `oak conformance run --repo <owner/name> --tag <vX.Y.Z>`
 : Moves the test repository to the release with `oak upgrade`, then checks each path its CI takes: the build and GitHub Pages, the Journal checks passing and failing, a preview from a branch, the Zenodo deposit and a preview from the fork. It exits 0 when all pass, 1 when one fails, 3 when GitHub, Cloudflare or Zenodo did not finish in time, and 4 when the test repository already uses the release, so nothing was tested.

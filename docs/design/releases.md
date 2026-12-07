@@ -5,9 +5,9 @@
 oaktree-sapling is released in two places:
 
 - GitHub releases, which papers run. These releases are tags on commits that carry built oaktree-sapling. A paper pins a specific release in `pins.yml` ([how](#guide-pins)), and its CI runs oak from a checkout of it.
-- The [npm package](#design-releases-npm) is a convenience release. It carries stable versions only, and does not bundle typst. Its built oaktree-sapling (`dist/cli.cjs`) is the one in the corresponding GitHub release.
+- The [npm package](#design-releases-npm), a convenience release.
 
-Published GitHub releases pass [conformance](#design-testing-conformance) and are *immutable*[^immutable].
+[Conformance](#design-testing-conformance) publishes each GitHub release that passes, and a published GitHub release is *immutable*[^immutable].
 
 [^immutable]: [The engine repository](https://github.com/Open-Scholar-Nexus/oaktree-sapling) has GitHub's immutable releases on. A published GitHub release can still be deleted, and its version can never be used again.
 
@@ -26,7 +26,7 @@ A release that fails for a reason outside oak, such as a service timing out, can
 
 ## Why commit the build with a tag
 
-Committing the build at the tag means: starting oak in a paper's CI takes one git checkout and no install; local runs and CI read the same committed file; the Zenodo deposit's `engine.zip`, a `git archive` of that checkout, carries typst, so a deposit contains everything needed to reproduce it (see [below](#r66)). Papers can only run releases[^constraint], and pin the commit a release's tag points to ([why](#design-paper-ci-engine-commit)).
+Committing the build at the tag means: starting oak in a paper's CI takes one git checkout and no install; local runs and CI read the same committed file; the Zenodo deposit's `engine.zip`, a `git archive` of that checkout, carries typst, so a deposit contains everything needed to reproduce it (see [below](#r66)). Papers can only run releases[^constraint], and pin the commit that a release's tag points to ([why](#design-paper-ci-engine-commit)).
 
 [`ci/run.sh`](src:ci/run.sh) runs `node "$engine/dist/cli.cjs"`, so the build has to be in the checkout before a paper can run it. The release script commits it, with `bin/typst`, on a commit that only the tag points at. Both files are gitignored, so no branch carries them.
 
@@ -47,7 +47,7 @@ We also considered:
 
 A deposited PDF is rendered with oak from `engine.zip` ([below](#design-releases-deposit)), so everything oak needs for it has to be in git at the tag. The PDF template already is, under `templates/typst`. Typst is a binary from its own GitHub releases, so the release script commits it as `bin/typst`[^fetch]. The web theme is downloaded at build time.
 
-`bin/typst` is built for linux x86_64 (musl) only, which is what CI uses (`ubuntu-latest`). So a deposited PDF renders again with nothing fetched on that platform only. On macOS or arm64 the PDF export uses the system typst[^exec].
+`bin/typst` is built for linux x86_64 (musl) only, which is what CI uses (`ubuntu-latest`). So a deposited PDF renders again with nothing fetched only on that platform. On macOS or arm64 the PDF export uses the system typst[^exec].
 
 [^fetch]: The [fetch script](src:scripts/fetch-typst.sh) installs the typst in `typst.version`, checked against `typst.sha256`. The release script and the test workflow both run it, so the tests render with the typst that ships.
 
@@ -96,15 +96,15 @@ Conformance attaches its result while the release is still a draft, because a pu
 
 Conformance publishes with `make_latest` set to `legacy`, so GitHub marks a release `latest` only when it is the highest version: publishing v1.4.1 after v1.5.0 leaves v1.5.0 as `latest`.
 
-The publish step decides from the `conformance.json` attached to the GitHub release, not from its own run. So when the tests passed but publishing failed, as on a GitHub API error, re-running the run finishes the job: the test paper already pins the GitHub release, so the tests end `NOT RUN` and attach nothing, and the publish step reads the `ok` attached the first time. If publishing fails again, the GitHub release stays a draft until the next re-run.
+The publish step decides from the `conformance.json` attached to the GitHub release, not from its own run. So when the tests passed but publishing failed, as on a GitHub API error, running it again publishes the GitHub release: the test paper already pins the GitHub release, so the tests end `NOT RUN` and attach nothing, and the publish step reads the `ok` attached the first time. If publishing fails again, the GitHub release stays a draft until the next re-run.
 
 A run on a published GitHub release attaches nothing. The run's own log still shows the later result.
 
-A draft published by mistake is never used: `npm-publish` and `oak upgrade` with no version each refuse a GitHub release whose `conformance.json` does not say `ok` ([code](src:src/gh.ts@latestEngineRelease)). The check catches mistakes only. Anyone with write access can also upload a `conformance.json` that says `ok`.
+`npm-publish` and `oak upgrade` with no version never pick a draft published by mistake: each refuses a GitHub release whose `conformance.json` does not say `ok` ([code](src:src/gh.ts@latestEngineRelease)). The check catches mistakes only. Anyone with write access can also upload a `conformance.json` that says `ok`.
 
 ## Dev releases
 
-Each dev release gets a new number. Old dev releases may be deleted (GitHub allows deleting an immutable GitHub release and then its tag, and never lets the name be used again). No paper should be deposited using a dev release; still, it would keep its `engine.zip` on Zenodo.
+Each dev release gets a new number. Old dev releases may be deleted (GitHub allows deleting an immutable GitHub release and then its tag, and never lets the name be used again). No paper should be deposited using a dev release. A paper deposited with one keeps its `engine.zip` on Zenodo after the dev release is deleted.
 
 (design-releases-npm)=
 
