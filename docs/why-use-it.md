@@ -29,7 +29,7 @@ GitHub also builds each paper and hosts its website, so the journal has no serve
 
 [^versions]: A published version is a git tag, so the text behind each DOI stays in the repository, and the differences between two versions can be shown with a single comparison.
 
-[^review]: An author can do all of this on GitHub's website, with nothing to install: fork the repository, edit files, open a pull request. [Your paper repository](start/paper.md) walks through each step.
+[^review]: An author who has not used git before has to learn a few steps: fork, commit, push, open a pull request. [Your paper repository](start/paper.md) walks through each one.
 
 (why-beautiful)=
 ## Beautiful to read
