@@ -3,25 +3,6 @@
 
 `journal.yml`, at the root of the journal repository, holds the settings every paper build reads. This page covers the ones most journals change; [the reference](../reference/files.md#file-journal-yml) lists every field, and [editorial checks](checks.md) covers `checks`. The logo, colours and favicon are set in `brand/brand.yml`: see [branding](branding.md).
 
-(id-pattern)=
-## The paper id rule
-
-Every paper's `project.id` has to match `id_pattern`, a regular expression. The starting pattern accepts ids such as `oak-2026-tidal-flats`:
-
-```yaml
-id_pattern: "^[a-z0-9]+-\\d{4}-[a-z0-9-]+$"
-```
-
-Keep the `^` and `$`: without them, an id only has to contain a match. Inside double quotes, a backslash is written twice.
-
-The id also names the paper's PDF, so it may use only letters, digits, `.`, `_` and `-`, starting with a letter or digit, whatever the pattern says.
-
-A paper whose id does not match, or is still a placeholder, fails its Journal checks, so its pull request cannot merge. The checks comment names the id and the pattern. An id also has to be unused in the journal's [registry](publish.md#list-on-site).
-
-To turn the rule off, delete the `id_pattern` line. Ids are then checked only for placeholders and duplicates, and the checks report that no pattern is set.
-
-`id_sentinel` names one more placeholder id to reject, besides oak's own `CHANGE-ME-template-placeholder`.
-
 (typst-template)=
 ## Your own PDF template
 

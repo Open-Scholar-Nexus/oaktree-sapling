@@ -4,7 +4,7 @@ version: 1
 # https://scholar.nexus/oaktree-sapling/start/paper
 project:
   # A fresh id, unique in this journal. The Journal checks reject this placeholder.
-  # https://scholar.nexus/oaktree-sapling/guide/journal-yml#id-pattern
+  # https://scholar.nexus/oaktree-sapling/reference/files#id-pattern
   id: CHANGE-ME-template-placeholder
   title: CHANGE-ME (your paper title)
   # Author fields: https://mystmd.org/guide/frontmatter#frontmatter-authors
