@@ -177,7 +177,7 @@ describe('compose: the PDF download', () => {
     expect(r.ownOverride.project!.downloads![0]).not.toHaveProperty('filename');
   });
 
-  it("keeps myst's own file name for an id that cannot name a file", () => {
+  it("keeps MyST's file name for an id that cannot name a file", () => {
     const r = compose(base({ resolvedProject: { ...resolvedProject, id: '../x' } }));
     expect(r.ownOverride.project!.downloads![0]).not.toHaveProperty('filename');
   });

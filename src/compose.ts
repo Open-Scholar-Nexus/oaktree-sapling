@@ -260,7 +260,8 @@ export function compose(input: ComposeInput): ComposeResult {
         id: TYPST_EXPORT_ID,
         title: msg.build.pdfDownloadTitle,
       };
-      // An id that cannot name a file keeps MyST's name; the id-shape check reports it.
+      // For an id that cannot name a file, the download keeps MyST's file name; `checkIdShape`
+      // reports the id.
       const id = resolvedProject.id;
       if (id && FILE_SAFE_ID.test(id)) download['filename'] = pdfFileName(id);
       ownOverride.project.downloads = [download];
