@@ -22,13 +22,32 @@ A parsing error[^journal-error] in `journal.yml` stops every oak command and nam
 | `zenodo.community` | | The Zenodo community a paper's first version is submitted to. See [Zenodo community](../guide/journal-yml.md#zenodo-community). |
 | `zenodo.description_blurb` | | A paragraph added to every deposit's description, after the abstract. |
 | `paper_links` | | Links a paper sets as `project.options.<option>`, each shown as a line in its deposit's description. Each entry has `option` (lowercase letters, digits and `_`, starting with a letter), `label`, `text` and an optional `relation`.[^relations] See [paper links](../guide/journal-yml.md#paper-links). |
-| `id_pattern` | | A regular expression every paper's `project.id` must match, when set. See [the paper id rule](../guide/journal-yml.md#id-pattern). |
+| `id_pattern` | | A regular expression every paper's `project.id` must match, when set. See [paper ids](#id-pattern). |
 | `tier` | `paper` | Only `paper` is built.[^tier] |
-| `id_sentinel` | | An id rejected as a placeholder, besides `CHANGE-ME-template-placeholder`. |
+| `id_sentinel` | | The placeholder id in the journal's own paper template, if it has one. It is rejected like `CHANGE-ME-template-placeholder`. See [paper ids](#id-pattern). |
 
 [^tier]: `edition` and `journal` are reserved for a repository that holds an edition's papers or the whole journal's. Neither is built yet.
 [^providers]: More providers may be added later.
 [^relations]: One of the DataCite relations oak accepts ([list](src:src/schema.ts@ZENODO_RELATIONS)).
+
+(id-pattern)=
+### Paper ids
+
+A `project.id` is not valid if it:
+
+- does not match `id_pattern`, or uses anything but letters, digits, `.`, `_` and `-` starting with a letter or digit.
+- is `CHANGE-ME-template-placeholder` or the `id_sentinel` value.
+- is already used by another paper in [registry/papers.yml](#file-registry).
+
+The default is this pattern, which accepts ids such as `lovelace-2026-tidal-flats`:[^pattern-syntax]
+
+```yaml
+id_pattern: "^[a-z0-9]+-\\d{4}-[a-z0-9-]+$"
+```
+
+To turn the pattern off, delete the `id_pattern` line.
+
+[^pattern-syntax]: Keep the `^` and `$` in a pattern: without them, an id only has to contain a match. Inside double quotes, a backslash is written twice.
 
 (file-brand-yml)=
 ## brand/brand.yml

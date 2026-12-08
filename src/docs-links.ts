@@ -26,7 +26,7 @@ export const DOCS = {
   /** `journal.yml` field by field. */
   journalYml: 'guide/journal-yml',
   /** The paper-id rule: what it gates, how to change it, how a failure reads. */
-  idPattern: 'guide/journal-yml#id-pattern',
+  idPattern: 'reference/files#id-pattern',
   /** Pointing the journal at its own typst PDF template. */
   typstTemplate: 'guide/journal-yml#typst-template',
 
