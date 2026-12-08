@@ -1,11 +1,8 @@
 /**
  * `oak upgrade`: renders a paper's engine-managed files at a target version from the repo's own
- * settings (`pins.yml`, `CODEOWNERS`), compares them with the files on disk, and opens a pull
- * request that sets the target and its commit in `pins.yml` and overwrites the files that differ
- * (CODEOWNERS review applies). `--files-only` leaves the pin as it is. Engine-managed files
- * are never edited by hand, so every difference is reset to the template; a deliberate edit still
- * shows in the pull request. Nothing records a template version, so the differences come from
- * rendering the template again.
+ * settings (`pins.yml`, `CODEOWNERS`) and opens a pull request that sets the target and its commit
+ * in `pins.yml` and overwrites each file that differs (CODEOWNERS review applies). `--files-only`
+ * leaves the pin as it is. A hand edit to these files is reset, and shows in the pull request.
  *
  * An up-to-date repo gets no pull request. Without `--to`, the target is the newest stable
  * release, and a pin already past it stays. Each target has its own branch, and running again
@@ -19,7 +16,9 @@ import { readDoc, writeDoc } from './yaml-io.js';
 import {
   renderPins,
   renderCodeowners,
+  renderLaunchersMetadata,
   codeownersColumns,
+  LAUNCHERS_METADATA_PATH,
   type TemplateAnswers,
 } from './bootstrap.js';
 import * as msg from './messages.js';
@@ -40,15 +39,15 @@ export const UPGRADE_BRANCH_PREFIX = 'oak/upgrade-';
 
 const PINS_REL = posix.join('.github', 'actions', 'engine', 'pins.yml');
 
-/** The pins.yml key naming the oldest engine the workflows beside it run with. */
+/** The launchers-metadata.yml key naming the oldest engine that the launchers run with. */
 export const MIN_ENGINE_KEY = 'min_engine_version';
 
-/** `min_engine_version` from the pins.yml under `root` (a repo or a template), or null when the
- *  file or the key is absent. */
+/** `min_engine_version` from the launchers-metadata.yml under `root` (a repo or a template), or
+ *  null when the file or the key is absent. */
 export function readMinEngine(root: string): string | null {
-  const pins = join(root, PINS_REL);
-  if (!existsSync(pins)) return null;
-  const v = readDoc(pins).get(MIN_ENGINE_KEY);
+  const meta = join(root, LAUNCHERS_METADATA_PATH);
+  if (!existsSync(meta)) return null;
+  const v = readDoc(meta).get(MIN_ENGINE_KEY);
   return typeof v === 'string' && v ? v : null;
 }
 const CODEOWNERS_REL = 'CODEOWNERS';
@@ -111,15 +110,17 @@ function engineManagedFiles(templateAtTarget: string): string[] {
   return out.sort();
 }
 
-/** Renders one engine-managed file at the target with the repo's settings, keeping its own
+/** Renders one engine-managed file at `target` with the repo's settings, keeping its own
  *  CODEOWNERS columns ({@link codeownersOnDisk}). */
 export function renderEngineManagedFile(
   templateAtTarget: string,
   rel: string,
   answers: TemplateAnswers,
+  target: string,
   owners: Record<string, string> = {},
 ): string {
   if (rel === PINS_REL) return renderPins(templateAtTarget, answers);
+  if (rel === LAUNCHERS_METADATA_PATH) return renderLaunchersMetadata(templateAtTarget, target);
   if (rel === CODEOWNERS_REL)
     return renderCodeowners(
       readFileSync(join(templateAtTarget, rel), 'utf8'),
@@ -157,11 +158,12 @@ export function computeDrift(
   repoRoot: string,
   templateAtTarget: string,
   answers: TemplateAnswers,
+  target: string,
 ): string[] {
   const changed: string[] = [];
   const owners = codeownersOnDisk(repoRoot);
   for (const rel of engineManagedFiles(templateAtTarget)) {
-    const rendered = renderEngineManagedFile(templateAtTarget, rel, answers, owners);
+    const rendered = renderEngineManagedFile(templateAtTarget, rel, answers, target, owners);
     const onDisk = join(repoRoot, rel);
     if (!existsSync(onDisk) || readFileSync(onDisk, 'utf8') !== rendered) changed.push(rel);
   }
@@ -215,13 +217,14 @@ function resyncFiles(
   repoRoot: string,
   templateAtTarget: string,
   answers: TemplateAnswers,
+  target: string,
   drift: string[],
 ): void {
   const owners = codeownersOnDisk(repoRoot);
   for (const rel of drift) {
     const dest = join(repoRoot, rel);
     mkdirSync(dirname(dest), { recursive: true });
-    writeFileSync(dest, renderEngineManagedFile(templateAtTarget, rel, answers, owners));
+    writeFileSync(dest, renderEngineManagedFile(templateAtTarget, rel, answers, target, owners));
   }
 }
 
@@ -277,7 +280,7 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
     answers.commit !== targetCommit;
   const versionChanged =
     !filesOnly && (answers.version !== target || answers.commit !== targetCommit);
-  const drift = computeDrift(repoRoot, templateAtTarget, answers);
+  const drift = computeDrift(repoRoot, templateAtTarget, answers, target);
   const extra = extraEngineManagedFiles(repoRoot, templateAtTarget);
   const filesChanged = drift.length > 0;
 
@@ -333,7 +336,7 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
 
   const paths: string[] = [];
   if (filesChanged) {
-    resyncFiles(repoRoot, templateAtTarget, answers, drift);
+    resyncFiles(repoRoot, templateAtTarget, answers, target, drift);
     paths.push(...drift);
   }
   if (versionChanged) {

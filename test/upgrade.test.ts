@@ -14,6 +14,7 @@ import {
   appendFileSync,
   cpSync,
   existsSync,
+  rmSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,6 +23,7 @@ import {
   renderCodeowners,
   codeownersColumns,
   renderPaperTemplate,
+  renderLaunchersMetadata,
   type TemplateAnswers,
 } from '../src/bootstrap.js';
 import {
@@ -37,6 +39,7 @@ import {
 
 const TEMPLATE_ROOT = 'templates/paper';
 const PINS = '.github/actions/engine/pins.yml';
+const META = '.github/actions/engine/launchers-metadata.yml';
 
 /** Sets `key` in the repo's pins.yml. */
 function setPin(repo: string, key: string, value: string): void {
@@ -80,7 +83,7 @@ function makeRepo(): string {
 describe('computeDrift', () => {
   it('no difference when the repo matches the target', () => {
     const repo = makeRepo();
-    expect(computeDrift(repo, TEMPLATE_ROOT, readAnswers(repo))).toEqual([]);
+    expect(computeDrift(repo, TEMPLATE_ROOT, readAnswers(repo), answers.version)).toEqual([]);
   });
 
   it('reports an engine-managed file that changed in the template', () => {
@@ -88,7 +91,7 @@ describe('computeDrift', () => {
     const target = tmp('oak-tmpl-');
     cpSync(TEMPLATE_ROOT, target, { recursive: true });
     appendFileSync(join(target, '.github/workflows/build-paper.yml'), '\n# new template line\n');
-    expect(computeDrift(repo, target, readAnswers(repo))).toEqual([
+    expect(computeDrift(repo, target, readAnswers(repo), answers.version)).toEqual([
       '.github/workflows/build-paper.yml',
     ]);
   });
@@ -97,7 +100,7 @@ describe('computeDrift', () => {
     const repo = makeRepo();
     const co = join(repo, 'CODEOWNERS');
     writeFileSync(co, readFileSync(co, 'utf8').replace(/@alice/g, '@org/editors @alice'));
-    expect(computeDrift(repo, TEMPLATE_ROOT, readAnswers(repo))).toEqual([]);
+    expect(computeDrift(repo, TEMPLATE_ROOT, readAnswers(repo), answers.version)).toEqual([]);
   });
 
   it('keeps different owners on different paths', () => {
@@ -112,7 +115,7 @@ describe('computeDrift', () => {
         '/.github/                @org/editors @alice',
       ),
     );
-    expect(computeDrift(repo, TEMPLATE_ROOT, readAnswers(repo))).toEqual([]);
+    expect(computeDrift(repo, TEMPLATE_ROOT, readAnswers(repo), answers.version)).toEqual([]);
     const after = readFileSync(co, 'utf8');
     expect(after).toContain('/.github/                @org/editors @alice');
     expect(after).toMatch(/\/CODEOWNERS\s+@alice$/m);
@@ -153,7 +156,7 @@ describe('computeDrift', () => {
   it('reports a file edited in the repo, to reset to the template', () => {
     const repo = makeRepo();
     appendFileSync(join(repo, '.github/workflows/deposit-version.yml'), '\n# hand edit\n');
-    expect(computeDrift(repo, TEMPLATE_ROOT, readAnswers(repo))).toEqual([
+    expect(computeDrift(repo, TEMPLATE_ROOT, readAnswers(repo), answers.version)).toEqual([
       '.github/workflows/deposit-version.yml',
     ]);
   });
@@ -204,7 +207,7 @@ describe('an engine-managed file the target no longer ships', () => {
 
   it('is not a difference, but is reported', () => {
     const repo = withRetired();
-    expect(computeDrift(repo, TEMPLATE_ROOT, readAnswers(repo))).toEqual([]);
+    expect(computeDrift(repo, TEMPLATE_ROOT, readAnswers(repo), answers.version)).toEqual([]);
     expect(extraEngineManagedFiles(repo, TEMPLATE_ROOT)).toEqual(['.github/workflows/retired.yml']);
   });
 
@@ -237,6 +240,39 @@ describe('an engine-managed file the target no longer ships', () => {
 });
 
 describe('cmdUpgrade', () => {
+  it('replaces launchers-metadata.yml with the copy from the target and keeps the settings in pins.yml', async () => {
+    const repo = makeRepo();
+    const meta = join(repo, META);
+    writeFileSync(
+      meta,
+      readFileSync(meta, 'utf8').replace(/^min_engine_version:.*$/m, 'min_engine_version: v0.0.1'),
+    );
+    const { pr, opened } = fakePr();
+    const out = await cmdUpgrade(
+      { repoRoot: repo },
+      deps(pr, 'v2.0.0', () => TEMPLATE_ROOT),
+    );
+    expect(out.exitCode).toBe(0);
+    expect(readFileSync(meta, 'utf8')).toBe(renderLaunchersMetadata(TEMPLATE_ROOT, 'v2.0.0'));
+    expect(parseDocument(readFileSync(meta, 'utf8')).get('launchers_version')).toBe('v2.0.0');
+    expect(opened[0]!.paths).toContain(META);
+    expect(pinsOf(repo).get('journal_repo')).toBe(answers.journalRepo);
+    expect(pinsOf(repo).get('engine_version')).toBe('v2.0.0');
+  });
+
+  it('--files-only records the target as launchers_version and leaves the pin', async () => {
+    const repo = makeRepo();
+    const out = await cmdUpgrade(
+      { repoRoot: repo, filesOnly: true },
+      deps(fakePr().pr, 'v2.0.0', () => TEMPLATE_ROOT),
+    );
+    expect(out.result.drift).toEqual([META]);
+    expect(parseDocument(readFileSync(join(repo, META), 'utf8')).get('launchers_version')).toBe(
+      'v2.0.0',
+    );
+    expect(pinsOf(repo).get('engine_version')).toBe(answers.version);
+  });
+
   it('--files-only overwrites only the engine-managed files that differ, not myst.yml', async () => {
     const repo = makeRepo();
     const mystBefore = readFileSync(join(repo, 'myst.yml'), 'utf8');
@@ -250,12 +286,12 @@ describe('cmdUpgrade', () => {
       deps(pr, 'v2.0.0', () => target),
     );
     expect(out.result.version_bumped).toBe(false);
-    expect(out.result.drift).toEqual(['.github/workflows/build-paper.yml']);
+    expect(out.result.drift).toEqual([META, '.github/workflows/build-paper.yml']);
     expect(readFileSync(join(repo, 'myst.yml'), 'utf8')).toBe(mystBefore); // version not changed
     expect(readFileSync(join(repo, '.github/workflows/build-paper.yml'), 'utf8')).toContain(
       '# upgraded',
     ); // resynced
-    expect(opened[0]!.paths).toEqual(['.github/workflows/build-paper.yml']);
+    expect(opened[0]!.paths).toEqual([META, '.github/workflows/build-paper.yml']);
     expect(opened[0]!.paths.every((p) => p.startsWith('.github/') || p === 'CODEOWNERS')).toBe(
       true,
     );
@@ -273,7 +309,7 @@ describe('cmdUpgrade', () => {
       deps(pr, 'v3.0.0', () => target),
     );
     expect(out.result.version_bumped).toBe(true);
-    expect(out.result.drift).toEqual(['.github/workflows/build-paper.yml']);
+    expect(out.result.drift).toEqual([META, '.github/workflows/build-paper.yml']);
     expect(pinsOf(repo).get('engine_version')).toBe('v3.0.0');
     expect(pinsOf(repo).get('engine_commit')).toBe(commitOf('v3.0.0'));
     expect(opened[0]!.paths).toContain(PINS);
@@ -430,16 +466,27 @@ describe('the newest release', () => {
 });
 
 describe('the minimum engine version the workflows declare', () => {
-  /** A template whose pins.yml asks for `min`. */
+  /** A template whose launchers-metadata.yml asks for `min`. */
   function templateNeeding(min: string): string {
     const target = tmp('oak-tmpl-');
     cpSync(TEMPLATE_ROOT, target, { recursive: true });
-    const pins = join(target, '.github/actions/engine/pins.yml');
-    const doc = parseDocument(readFileSync(pins, 'utf8'));
+    const meta = join(target, META);
+    const doc = parseDocument(readFileSync(meta, 'utf8'));
     doc.set(MIN_ENGINE_KEY, min);
-    writeFileSync(pins, doc.toString());
+    writeFileSync(meta, doc.toString());
     return target;
   }
+
+  it('a target without launchers-metadata.yml has no minimum', async () => {
+    const target = tmp('oak-tmpl-');
+    cpSync(TEMPLATE_ROOT, target, { recursive: true });
+    rmSync(join(target, META));
+    const out = await cmdUpgrade(
+      { repoRoot: makeRepo(), to: 'v0.0.1' },
+      deps(fakePr().pr, 'v9.0.0', () => target),
+    );
+    expect(out.exitCode).toBe(0);
+  });
 
   it('--files-only refuses to leave the pin below it, and changes nothing', async () => {
     const repo = makeRepo(); // pinned at v1.0.0

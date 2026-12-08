@@ -58,17 +58,28 @@ function run(script: string, env: Record<string, string>, cwd?: string) {
 const PINNED_COMMIT = 'c'.repeat(40);
 
 /** Runs the engine action's pin step with `yq` stubbed to print `value` for `engine_version`,
- *  `min` for `min_engine_version` and `commit` for `engine_commit`, and a real GITHUB_OUTPUT
- *  file. */
-function refStep(value: string, min = '', commit = PINNED_COMMIT, engine = 'o/engine') {
+ *  `min` for `min_engine_version` (only from launchers-metadata.yml) and `commit` for
+ *  `engine_commit`, and a real GITHUB_OUTPUT file. `meta: false` leaves launchers-metadata.yml
+ *  out. */
+function refStep(
+  value: string,
+  min = '',
+  commit = PINNED_COMMIT,
+  engine = 'o/engine',
+  meta = true,
+) {
   const script = stepScript('.github/actions/engine/action.yml', 'pin');
   const dir = mkdtempSync(join(tmpdir(), 'oak-ref-'));
+  if (meta) {
+    mkdirSync(join(dir, '.github/actions/engine'), { recursive: true });
+    writeFileSync(join(dir, '.github/actions/engine/launchers-metadata.yml'), '');
+  }
   const bin = mkdtempSync(join(tmpdir(), 'oak-bin-'));
   // `min_engine_version` is matched first: it contains `engine_version`.
   writeFileSync(
     join(bin, 'yq'),
     '#!/bin/sh\ncase "$1" in\n' +
-      '  *min_engine_version*) printf "%s" "$YQ_MIN" ;;\n' +
+      '  *min_engine_version*) case "$2" in *launchers-metadata.yml) printf "%s" "$YQ_MIN" ;; esac ;;\n' +
       '  *engine_version*) printf "%s" "$YQ_VALUE" ;;\n' +
       '  *engine_commit*) printf "%s" "$YQ_COMMIT" ;;\n' +
       '  *engine_repo*) printf "%s" "$YQ_ENGINE" ;;\n' +
@@ -110,6 +121,13 @@ describe('the engine action refuses a malformed pin before echoing it ([R155])',
       expect(r.out).toContain('need v0.3.0-dev.1 or newer');
       expect(r.output).toBe('');
     }
+  });
+
+  it('refuses a missing launchers-metadata.yml, naming the file', () => {
+    const r = refStep('v1.0.0', '', PINNED_COMMIT, 'o/engine', false);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('launchers-metadata.yml is missing; run oak upgrade');
+    expect(r.output).toBe('');
   });
 
   it('allows min_engine_version and above, its dev releases included', () => {
@@ -423,11 +441,18 @@ describe('the engine action returns the verb result', () => {
 });
 
 describe('the templates declare the oldest engine they run with', () => {
-  it('pins.yml names a release tag, which bootstrap and upgrade carry into a repo', async () => {
+  it('launchers-metadata.yml names a release tag, which bootstrap carries into a repo', async () => {
     const { readMinEngine } = await import('../src/upgrade.js');
-    const { renderPaperTemplate } = await import('../src/bootstrap.js');
+    const { renderPaperTemplate, LAUNCHERS_METADATA_PATH } = await import('../src/bootstrap.js');
     const min = readMinEngine(SHIM);
     expect(min).toMatch(ENGINE_VERSION);
+    const meta = parseDocument(readFileSync(join(SHIM, LAUNCHERS_METADATA_PATH), 'utf8'));
+    expect(meta.get('min_engine_version')).toBe(min);
+    expect(
+      parseDocument(readFileSync(join(SHIM, '.github/actions/engine/pins.yml'), 'utf8')).has(
+        'min_engine_version',
+      ),
+    ).toBe(false);
     const repo = mkdtempSync(join(tmpdir(), 'oak-min-'));
     renderPaperTemplate(SHIM, repo, {
       engineRepo: 'me/engine',
@@ -437,6 +462,8 @@ describe('the templates declare the oldest engine they run with', () => {
       edition: 'e',
     });
     expect(readMinEngine(repo)).toBe(min);
+    const written = parseDocument(readFileSync(join(repo, LAUNCHERS_METADATA_PATH), 'utf8'));
+    expect(written.get('launchers_version')).toBe('v9.9.9');
   });
 });
 

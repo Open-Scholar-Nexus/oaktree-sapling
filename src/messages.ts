@@ -570,9 +570,9 @@ export const upgrade = {
     `hash, and --files-only leaves it; nothing was changed. Run it without --files-only, which ` +
     `writes both.`,
 
-  /** Releases v0.3.0-dev.7 to v0.3.0-dev.13 write their minimum as `v0.3.0-0`. */
+  /** The target's minimum is not an engine version. */
   badMinimum: (min: string, target: string): string =>
-    `oak upgrade: pins.yml at ${target} names min_engine_version ${JSON.stringify(min.slice(0, 60))}, ` +
+    `oak upgrade: launchers-metadata.yml at ${target} names min_engine_version ${JSON.stringify(min.slice(0, 60))}, ` +
     `which this oak cannot compare with a version; nothing was changed. Pass --to <tag> naming ` +
     `a newer release.`,
 
@@ -897,7 +897,7 @@ export const pinned = {
     `or the cached copy is out of date. Delete ${dir} and run again; if it still differs, tell ` +
     `the journal's editors.`,
 
-  belowDepositMin: (verb: HandoffVerb, got: string, min: string): string =>
+  belowReleaseMin: (verb: HandoffVerb, got: string, min: string): string =>
     `oak ${verb}: pins.yml pins oak ${got}, and oak ${verb} needs ${min} or later, since older ` +
     `ones can build the paper beside the Zenodo token. Run oak upgrade on the paper repo, ` +
     `merge its pull request, and push a new tag.`,

@@ -5,7 +5,7 @@ Each paper runs one fixed release of oaktree-sapling, and the journal website bu
 
 ## Upgrade a paper
 
-A paper names its release in `.github/actions/engine/pins.yml`, with `engine_version`, such as `v1.0.0`, and `engine_commit`, the commit that the tag points at[^both]. Changes to `pins.yml` need an editor's review, so a paper moves to another release only when an editor approves it. To move a paper to the newest release, run:
+A paper names its release in `.github/actions/engine/pins.yml`, with `engine_version`, such as `v1.0.0`, and `engine_commit`, the commit that the tag points at[^both]. Changes to `pins.yml` need an editor's review, so a paper moves to another release only when an editor approves it[^metadata]. To move a paper to the newest release, run:
 
 ```bash
 oak upgrade --repo <owner>/<paper-repo>
@@ -14,6 +14,7 @@ oak upgrade --repo <owner>/<paper-repo>
 `oak` prints a plan, then opens a pull request that sets the version and its commit and replaces the workflows under `.github/` and `CODEOWNERS` with the ones from the new release, keeping any code owners you added to `CODEOWNERS`. Any edit made to those files by hand shows in the diff. It goes through the Journal checks and review like any other pull request, and merging it is all there is to do. Running `oak upgrade` again for the same release updates that pull request.
 
 [^both]: CI refuses a checkout that is not `engine_commit` ([why](#design-paper-ci-engine-commit)).
+[^metadata]: Beside it, `oak` writes `launchers-metadata.yml`, which you leave as it is ([what it holds](#design-paper-ci-min-engine)).
 
 By default `oak` picks the newest stable release that passed oaktree-sapling's own tests on GitHub. To pick another, such as a dev release to test it, add `--to vX.Y.Z`. The other options are in [`oak upgrade`](#upgrade).
 
