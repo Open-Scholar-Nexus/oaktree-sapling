@@ -41,7 +41,7 @@ Each run works on its own branches, pull requests and tag, and `oak conformance 
 | `push-main` | The upgrade pull request passes its Journal checks and merges. On `main`, the paper pins the release, Build paper passes, GitHub Pages serves the site, and post-checks posts the Journal checks result. |
 | `preview-same-repo` | A pull request from a branch gets a preview comment, and its Cloudflare URL serves the page. |
 | `deposit` | A `v*` tag runs `deposit-version.yml`. Its GitHub release has the deposit files, and `oak release deposit` comments the Zenodo draft's link on the tagged commit. |
-| `failing-checks` | A pull request with an invalid `project.id` and an edition the journal lacks fails its Journal checks. The checks comment reports `id-shape`, and the summary reports the compose failure. |
+| `failing-checks` | A pull request with an edition the journal lacks fails its Journal checks, and the checks comment reports the `compose` failure. |
 | `preview-fork` | A pull request from the fork gets a preview that serves, and post-checks posts its Journal checks result and comment. |
 
 Wherever post-checks posts the Journal checks result, the run waits for both the Check Run and the commit status ([why both](#design-paper-ci-journal-checks)). check-paper composes the paper only when it has both the journal and oak's checkout, so the compose failure also shows that it had them. The run has no Zenodo token, so it checks the deposit files by name. GitHub waits for approval before it runs the workflows on a first-time contributor's pull request, so on the fork's pull request the run approves them.

@@ -647,8 +647,7 @@ export interface ValidateResult {
   checks: EngineCheckResult[];
   checkRun: CheckRun;
   /** Notes about how the run happened, such as running uncomposed [R82]. They never decide the
-   *  outcome: a failed compose is the `compose` finding. They go into `checkRun.summary`, so the
-   *  pull request shows them [R71]. */
+   *  outcome. They go into `checkRun.summary`, so the pull request shows them [R71]. */
   notes: string[];
   exitCode: number;
 }
@@ -682,7 +681,6 @@ export async function runValidate(
   // no journal to merge, and validates the author's myst.yml as it is.
   let project: { id?: string; exports?: Array<Record<string, unknown>>; thumbnail?: string };
   let configFile: string | undefined;
-  let composeFailure: string | undefined;
   const composable = !!input.engineRoot && !!input.journalRoot;
   if (composable) {
     try {
@@ -697,17 +695,32 @@ export async function runValidate(
       project = materialized.resolvedProject;
       configFile = DERIVED_CONFIG_FILE;
     } catch (e) {
-      // With oak's checkout and a journal present, a failed compose is the paper's own mistake
-      // (a wrong `edition:`, a missing version, an edition config overriding the version), and
-      // `oak build` would fail the same way, so it blocks the merge; having nothing to compose
-      // only adds a note. Caught, so the rest of the report still runs.
-      composeFailure = (e as Error).message;
-      notes.push(msg.validate.noteComposeFailed(composeFailure));
+      // The other checks read the composed config, so the run reports the compose error alone.
+      const message = msg.validate.composeFailed((e as Error).message);
+      const finding: NamedFinding = {
+        check: 'compose',
+        severity: 'error',
+        message,
+        klass: 'config',
+      };
+      const checkRun = toCheckRun(
+        [{ id: 'compose', status: CheckStatus.fail, message }],
+        opts.pathBase ?? input.paperRoot,
+      );
+      return {
+        status: 'error',
+        errors: [finding],
+        warnings: [],
+        checks: [],
+        checkRun,
+        notes: [],
+        exitCode: 1,
+      };
     }
   } else {
     notes.push(msg.validate.noteUncomposed);
+    project = (await input.edge.loadProject(input.paperRoot)) as typeof project;
   }
-  project ??= (await input.edge.loadProject(input.paperRoot)) as typeof project;
 
   // oak's own checks
   const oakFindings = runOakChecks(
@@ -721,17 +734,6 @@ export async function runValidate(
     },
     probes,
   );
-  // Recorded as `config`: it blocks the merge, and the editorial checks still run so the author
-  // sees every finding at once. Without a compose they read the author's own config, so some
-  // results may not apply; the note says so.
-  if (composeFailure) {
-    oakFindings.push({
-      check: 'compose',
-      severity: 'error',
-      message: msg.validate.composeFailed(composeFailure),
-      klass: 'config',
-    });
-  }
   const errors = oakFindings.filter((f) => f.severity === 'error');
   const warnings = oakFindings.filter((f) => f.severity === 'warn');
 

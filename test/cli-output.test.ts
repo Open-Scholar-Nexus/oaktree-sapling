@@ -273,6 +273,13 @@ describe.skipIf(bundleState() === 'absent')('--json gates the machine envelope',
     expect(stderr).toContain('no journal repo found');
   }, 60_000);
 
+  it('a --journal folder with no journal.yml is refused', () => {
+    const { dir } = pinnedPaper('"."');
+    const { code, stderr } = oak(['validate', '--paper', dir, '--journal', dir]);
+    expect(code).toBe(2);
+    expect(stderr).toContain('has no journal.yml');
+  }, 60_000);
+
   it('a refusal prints the sentence, not a JSON record', () => {
     // `oak upgrade --paper <dir>` on a directory that is not a paper repo: refused locally,
     // without the network, printed as every error is without --json.
