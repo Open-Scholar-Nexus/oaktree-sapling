@@ -677,7 +677,6 @@ async function requestCommunity(
  * ------------------------------------------------------------------------ */
 
 export interface BundleProvenance {
-  /** The PDF's file name in the deposit, {@link pdfFileName}. */
   pdf: string;
   repo: string;
   commit_sha: string;
