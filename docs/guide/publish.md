@@ -59,7 +59,7 @@ The draft's description has a line for each [`paper_links`](journal-yml.md#paper
 The journal website shows the papers listed in the journal repository's `registry/papers.yml`. Add an entry for the paper to that file, then push it:
 
 ```yaml
-- id: oak-2026-tidal-flats
+- id: lovelace-2026-tidal-flats
   location: <owner>/<paper-repo>
 ```
 
