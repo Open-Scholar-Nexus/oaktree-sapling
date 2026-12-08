@@ -226,8 +226,10 @@ describe.skipIf(bundleState() === 'absent')('the COMPOSED view reaches the check
     copyFileSync(join(fixturePaper, 'myst.yml'), join(tmp, 'myst.yml'));
     mkdirSync(join(tmp, 'thumbnails'), { recursive: true });
     writeFileSync(join(tmp, 'thumbnails', 'thumbnail.png'), 'not a real png, but a real file');
+    copyPins(tmp);
 
     const { out } = runValidate(tmp);
+    expect(out.errors.some((e: any) => e.check === 'compose')).toBe(false);
     expect(out.warnings.some((w: any) => w.check === 'thumbnail')).toBe(false);
   }, 60_000);
 
