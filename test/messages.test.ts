@@ -124,7 +124,7 @@ describe('annotate', () => {
 
 describe('composeFailed', () => {
   it('ends the failure with one full stop', () => {
-    expect(validate.composeFailed('`oak upgrade` sets one.')).toContain('sets one. `oak build`');
-    expect(validate.composeFailed('boom')).toContain('boom. `oak build`');
+    expect(validate.composeFailed('`oak upgrade` sets one.')).toContain('sets one. The other');
+    expect(validate.composeFailed('boom')).toContain('boom. The other');
   });
 });

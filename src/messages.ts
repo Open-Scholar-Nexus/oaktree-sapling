@@ -1041,8 +1041,8 @@ export const validate = {
 
   // a run that could not compose
   composeFailed: (failure: string): string =>
-    `myst.oak.yml could not be composed: ${failure.replace(/\.$/, '')}. \`oak build\` fails ` +
-    `the same way. The other checks run once myst.oak.yml can be composed.`,
+    `myst.oak.yml could not be composed: ${failure.replace(/\.$/, '')}. The other checks run ` +
+    `once myst.oak.yml can be composed.`,
 
   editorialLoadFailed: (message: string): string =>
     `could not load the paper project for editorial checks: ${message}`,
