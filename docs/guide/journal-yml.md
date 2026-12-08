@@ -91,10 +91,10 @@ project:
 
 has the line **Seminar recording: Watch on YouTube** in its Zenodo description. `relation` is optional: it also lists the address among the Zenodo record's related works, with that relation (the [`paper_links` reference](../reference/files.md#file-journal-yml) lists the values). If a paper does not set the option, its description does not contain the line. If the value is not an `http` or `https` address, the description does not contain it either, and the deposit prints a warning. A journal's PDF template can read the same option to show the link in the PDF.
 
-(live-previews)=
-## Live previews
+(pr-previews)=
+## Pull request previews
 
-Each pull request to a paper gets a preview of its website, by default as a downloadable copy of the built site. To give it a live link on Cloudflare Pages instead:
+Each pull request to a paper gets a preview of its website, by default as a downloadable copy of the built site. To give it a link on Cloudflare Pages instead:
 
 1. In Cloudflare, create a Pages project to hold the previews, and an API token allowed to edit Cloudflare Pages.
 2. Set the token and the account id on each paper repository (see [Secrets](../reference/secrets.md)).

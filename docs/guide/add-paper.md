@@ -1,7 +1,7 @@
 (add-paper)=
 # Add a paper
 
-Each submission gets a repository of its own, created by an editor with `oak bootstrap paper`. The author works in that repository, and its workflows build, check and publish the paper with the journal's settings. Draft deposits on Zenodo and live previews of pull requests need tokens, set when the repository is created (see [Secrets](#paper-secrets)).
+Each submission gets a repository of its own, created by an editor with `oak bootstrap paper`. The author works in that repository, and its workflows build, check and publish the paper with the journal's settings. Draft deposits on Zenodo and pull request previews on Cloudflare need tokens, set when the repository is created (see [Secrets](#paper-secrets)).
 
 ## Create the repository
 
@@ -24,7 +24,7 @@ oak bootstrap paper --repo <owner>/<paper-repo> \
 
 `--journal` names the journal repository and `--edition` one of its editions, as named by a file in its `editions/` folder. Both are required: they are written into the paper repository, and every build reads the journal's settings through them.
 
-On an organisation, add `--owner @<org>/<team>` so the editors team owns the repository's workflows and settings (see [Create a journal](../start/setup.md)). On a personal account the owner is you.
+On an organisation, add `--owner @<org>/<team>`, naming the editors team you created in [Create a journal](../start/setup.md). The team gets write access, owns the repository's workflows and settings in `CODEOWNERS`, and is the only one allowed to create the tags that publish a version. On a personal account the owner is you.
 
 As with the journal, `oak` prints a plan, including every default it took, and asks before changing anything. Running the same command again finishes a run that failed partway.
 
@@ -40,7 +40,7 @@ As with the journal, `oak` prints a plan, including every default it took, and a
 (paper-secrets)=
 ## Secrets
 
-Two features use tokens, set on the paper repository's environments, and both are optional: depositing on Zenodo from the workflows (`ZENODO_TOKEN`, `ZENODO_TOKEN_SANDBOX`), and a live preview link on each pull request (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`). [Secrets](../reference/secrets.md) says what each one allows and where to create it.
+Two features use tokens, set on the paper repository's environments, and both are optional: depositing on Zenodo from the workflows (`ZENODO_TOKEN`, `ZENODO_TOKEN_SANDBOX`), and a preview link on each pull request (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`). [Secrets](../reference/secrets.md) says what each one allows and where to create it.
 
 Pass them to `oak bootstrap paper` as `--zenodo-token`, `--zenodo-token-sandbox`, `--cf-token` and `--cf-account`, or set the environment variables of the same names before running it. `oak` lists any that are still missing when it finishes, with the page to set them on.
 

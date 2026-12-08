@@ -1,33 +1,36 @@
 (start-setup)=
 # Create a journal
 
-Besides GitHub, a journal uses Zenodo to publish papers and, optionally, Cloudflare for live previews. Their tokens are set on each paper repository and listed in [Secrets](../reference/secrets.md).
+Besides GitHub, a journal uses Zenodo to publish papers and, optionally, Cloudflare for previewing changes.
 
 ## Install
 
-`oak` needs Node 22 or later and the GitHub CLI, logged in to the account that will own the repositories:
+1. Install [Node](https://nodejs.org/en/download), version 22 or later.
+2. Install [git](https://git-scm.com/downloads).
+3. Install the [GitHub CLI](https://cli.github.com), then log in with your GitHub account:
 
-```bash
-npm install -g oaktree-sapling
-gh auth login
-```
+   ```bash
+   gh auth login
+   ```
 
-`oak bootstrap` checks for `gh` and a logged-in account before it does anything else.
+4. Install `oak`:
+
+   ```bash
+   npm install -g oaktree-sapling
+   ```
 
 ## Choose where the repositories live
 
-A journal is a set of repositories under one GitHub account: one for the journal's settings and website, then one per paper. The account can be your own or an organisation.
+A journal is a set of repositories under one GitHub account: one for the journal's settings and website, then one per paper. The account can be your own or an organisation. On your own account you are the only editor, and you can go straight to [Create the journal](#create-the-journal).
 
-On a personal account you are the only editor. On an organisation, the editors are a team. To run the journal from an organisation, create these before bootstrapping:
+On an organisation, the editors are a team. Before creating the journal:
 
-- the organisation;
-- a team for the editors (for example `@my-journal/editors`). Its members can be added later, but a paper's pull requests cannot merge and its versions cannot be tagged until the team has at least one;
-- permission for GitHub Actions to open pull requests: in the organisation's **Settings** > **Actions** > **General**, under **Workflow permissions**, tick **Allow GitHub Actions to create and approve pull requests**. Publishing a paper's first version opens a pull request from a workflow;
+1. [Create the organisation](https://github.com/account/organizations/new). The Free plan is enough.
+2. [Create a team](https://docs.github.com/en/organizations/organizing-members-into-teams/creating-a-team) for the editors, for example `editors`, and [add yourself](https://docs.github.com/en/organizations/organizing-members-into-teams/adding-organization-members-to-a-team) to it. A paper's pull requests cannot merge until the team has a member. You will name the team as `--owner @<org>/editors` when you add each paper.
+3. In the organisation's **Settings** > **Actions** > **General**, under **Workflow permissions**, tick **Allow GitHub Actions to create and approve pull requests** ([GitHub's guide](https://docs.github.com/en/organizations/managing-organization-settings/disabling-or-limiting-github-actions-for-your-organization#preventing-github-actions-from-creating-or-approving-pull-requests)). Publishing a paper's first version opens a pull request from a workflow.
+4. Make sure you are an owner of the organisation: `oak` creates repositories there and sets their rules.[^owner]
 
-and check that the account running `oak` can create repositories in the organisation and administer them, since `oak bootstrap` sets rules and environments on each one.
-
-Then pass the team with `--owner @my-journal/editors` when you create each paper repository. The team gets write access, owns the repository's workflows and settings in `CODEOWNERS`, and is the only one allowed to create the tags that publish a version. `--owner` applies to paper repositories only, so the team gets no access to the journal repository from `oak`. To let editors change the journal's settings, add the team to the journal repository on GitHub, under **Settings** > **Collaborators and teams**.
-
+(create-the-journal)=
 ## Create the journal
 
 ```bash
@@ -36,8 +39,12 @@ oak bootstrap journal --repo <owner>/<journal-repo> \
   --edition 2026
 ```
 
-`oak` prints what it is about to do, including every value it took a default for, and asks before changing anything. `--edition` names the first edition; without it the edition is called `seedling`. The engine version defaults to the version of the `oak` you run, and the plan says when npm has a newer one; `--engine-version <tag>` runs that version of `oak` instead, downloaded the first time, so the repo's files come from the version it pins. An `oak` that is not a stable release needs `--engine-version`.
+`<owner>` is your GitHub username or the organisation, and `<journal-repo>` the name of the new repository, for example `my-journal`; `oak` creates it. `--name` is the journal's name, which you can change later. An edition is a group of papers that share settings such as the venue printed on the PDF, for example a year or a special issue. `--edition` names the first one; without it the edition is called `seedling`.
 
-Running the same command again finishes a run that failed partway and skips what is already there. It does not rewrite files already on `main`, so a different `--name` or `--edition` on a second run changes nothing: edit the files instead.
+`oak` prints what it is about to do and asks before changing anything. If the run stops partway, run the same command again: it skips what is already there.
 
-Then go on to [what bootstrap made](journal.md).
+On an organisation, give the editors team access to the journal repository so they can change its settings: on the repository's GitHub page, **Settings** > **Collaborators and teams** > **Add teams**, with the **Write** role.
+
+Then go on to [what you just created](journal.md).
+
+[^owner]: If you created the organisation, you are an owner. Otherwise, open the organisation's **People** page, where your role is listed next to your name, and ask an owner to change it to **Owner** if it says **Member**.

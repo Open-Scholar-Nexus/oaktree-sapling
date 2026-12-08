@@ -16,7 +16,7 @@ A parsing error[^journal-error] in `journal.yml` stops every oak command and nam
 | `url` | | The journal's address, for people reading the file. |
 | `checks` | none | The editorial checks every paper must pass, and their options. See [editorial checks](../guide/checks.md). |
 | `typst_template` | oak's template | The PDF template: a `./` or `../` path in the journal repository, a URL, or a MyST template name. See [your own PDF template](../guide/journal-yml.md#typst-template). |
-| `preview.provider` | `artifact` | `cloudflare` for live previews on Cloudflare Pages, `artifact` for a downloadable copy.[^providers] See [live previews](../guide/journal-yml.md#live-previews). |
+| `preview.provider` | `artifact` | `cloudflare` for preview links on Cloudflare Pages, `artifact` for a downloadable copy.[^providers] See [pull request previews](../guide/journal-yml.md#pr-previews). |
 | `preview.cf_project_name` | | The Cloudflare Pages project the previews go to. |
 | `preview.branch_pattern` | `paper-{repo}-{pr}` | The name of each preview inside the project, with `{repo}` and `{pr}` filled in. It is lowercased and cut to 28 characters by shortening `{repo}`, which then ends in a 4-character hash so that papers with similar names stay distinct. |
 | `zenodo.community` | | The Zenodo community a paper's first version is submitted to. See [Zenodo community](../guide/journal-yml.md#zenodo-community). |

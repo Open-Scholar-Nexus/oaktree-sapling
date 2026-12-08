@@ -1,7 +1,7 @@
 (why-use-it)=
 # Why use it
 
-Oaktree Sapling sets up a journal on free services and on tools a researcher already uses or can learn in an afternoon. The sections below take each of its aims in turn: free, easy, beautiful and reliable. [Limits](#why-limits) lists what it leaves to the journal.
+Oaktree Sapling sets up a journal on free services and on tools a researcher already uses or can learn in an afternoon. The sections below take each of its aims in turn: free, easy, beautiful and reliable.
 
 (why-free)=
 ## Free to run
@@ -19,7 +19,7 @@ An author needs a GitHub account. The journal also needs a Cloudflare account fo
 
 ### Papers are written in MyST
 
-[MyST](https://mystmd.org) is Markdown with what a paper needs added on top: citations, cross-references, equations, figures and Jupyter notebooks. It is open source and part of [Project Jupyter](https://jupyter.org). If you have written a README, you can write a MyST paper.
+[MyST](https://mystmd.org) is a simple text-based format for writing scientific papers, with formatting, citations, cross-references, equations, figures and Jupyter notebooks. It is open source and part of [Project Jupyter](https://jupyter.org). If you have written a README, you can write a MyST paper.
 
 ### Papers live on GitHub
 
@@ -34,7 +34,7 @@ GitHub also builds each paper and hosts its website, so the journal has no serve
 (why-beautiful)=
 ## Beautiful to read
 
-MyST reads a document into a structure where each figure, equation and citation is known for what it is, so one source becomes both a website and a PDF. The website is where most reading happens: references preview on hover, figures can stay interactive, and a notebook's outputs sit in the paper next to the code that produced them. The PDF is for printing and citing. MyST can also export [JATS XML](https://mystmd.org/guide/creating-jats-xml).
+MyST builds a traditional PDF, and also a website that fits any screen size. On the website, hovering over a link to a reference or a figure shows a preview of it, figures can be interactive, and a notebook's outputs sit in the paper next to the code that produced them. MyST can also export [JATS XML](https://mystmd.org/guide/creating-jats-xml), the standard format for journal articles.
 
 :::{figure} #fig-gccm
 :label: fig-why-gccm
@@ -46,7 +46,7 @@ An interactive figure from a published paper: cross-map skill between land surfa
 
 ### Published versions go to Zenodo
 
-Publishing a version deposits it to [Zenodo](https://zenodo.org), which gives it a DOI and keeps a copy that stays available after the GitHub repository and the journal are gone[^archive]. Zenodo is run by CERN.
+Publishing a version deposits it to [Zenodo](https://zenodo.org), which gives it a DOI and keeps a copy that stays available even if the GitHub repository and the journal are gone[^archive]. Zenodo is run by CERN.
 
 [^archive]: Each paper gets one DOI that always resolves to its latest version, and each version gets its own. [Zenodo's policies](https://about.zenodo.org/policies/) keep records for as long as Zenodo runs, which is tied to CERN's lifetime, and promise best efforts to move them to another archive if it ever closes. A deposit holds the PDF, the paper's source, and the engine and journal settings that built it, so the paper can be read and rebuilt without GitHub.
 
@@ -55,7 +55,7 @@ Publishing a version deposits it to [Zenodo](https://zenodo.org), which gives it
 A paper builds with the engine release named in its `myst.yml`. If the engine stops being maintained, papers keep building with the release they name, as long as that release and its web theme stay on GitHub. A journal can also run its papers from its own fork of the engine ([`pins.yml`](<src:templates/paper/.github/actions/engine/pins.yml@"engine_repo:">)).
 
 (why-limits)=
-## Limits
+## Limitations
 
 - Review happens in pull requests on public repositories, so anyone can read the reviews, and authors see who wrote them[^blind].
 - A paper drafted in Word or Overleaf has to be converted to MyST, and its authors then edit it through commits.

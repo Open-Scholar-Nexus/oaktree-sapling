@@ -13,7 +13,7 @@ A journal engine
 (docs-home)=
 ## Oaktree Sapling
 
-Run a journal on GitHub, archived on Zenodo and built with MyST.
+An easy, open source tool to run a journal using free infrastructure.
 
 ![The Oaktree Sapling logo: a sapling growing from a book.](brand/sapling.svg)
 
