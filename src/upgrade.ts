@@ -1,12 +1,8 @@
 /**
  * `oak upgrade`: renders a paper's engine-managed files at a target version from the repo's own
- * settings (`pins.yml`, `CODEOWNERS`), compares them with the files on disk, and opens a pull
- * request that sets the target and its commit in `pins.yml` and overwrites the files that differ
- * (CODEOWNERS review applies). `--files-only` leaves the pin as it is. Engine-managed files
- * are never edited by hand, so every difference is reset to the template; a deliberate edit still
- * shows in the pull request. The differences come from rendering the template again.
- * `launchers-metadata.yml`, which names the release that the launchers come from, is rewritten on
- * every upgrade to a new target.
+ * settings (`pins.yml`, `CODEOWNERS`) and opens a pull request that sets the target and its commit
+ * in `pins.yml` and overwrites each file that differs (CODEOWNERS review applies). `--files-only`
+ * leaves the pin as it is. A hand edit to these files is reset, and shows in the pull request.
  *
  * An up-to-date repo gets no pull request. Without `--to`, the target is the newest stable
  * release, and a pin already past it stays. Each target has its own branch, and running again

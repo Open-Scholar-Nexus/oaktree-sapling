@@ -3,5 +3,5 @@
 
 # The release that these workflows come from.
 launchers_version: CHANGE-ME-launchers-version
-# The oldest engine that these workflows run with; the pin step refuses an older engine_version.
-min_engine_version: v0.4.0-dev.6 # the first with `oak release deposit`; pinned.ts DEPOSIT_MIN_VERSION
+# The oldest engine that these workflows are compatible with.
+min_engine_version: v0.4.0-dev.6
