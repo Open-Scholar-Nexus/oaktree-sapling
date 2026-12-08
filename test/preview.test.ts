@@ -64,7 +64,7 @@ const failDeployer = (msg = 'CF 500'): PagesDeployer => ({
 const previewCfg = (over: Record<string, unknown> = {}) =>
   JournalConfig.parse({
     name: 'x',
-    preview: { provider: 'cloudflare', cf_project_name: 'journal-x', ...over },
+    preview: { provider: 'cloudflare', cloudflare: { project_name: 'journal-x' }, ...over },
   }).preview;
 
 function siteWithPr(pr: string | null): string {
@@ -192,7 +192,7 @@ describe('planPreview', () => {
   });
   it('falls back when the provider is not cloudflare', () => {
     const plan = planPreview({
-      preview: previewCfg({ provider: 'artifact' }),
+      preview: previewCfg({ provider: 'artifact', cloudflare: undefined }),
       cf,
       repo: 'o/r',
       pr: '5',
@@ -203,16 +203,16 @@ describe('planPreview', () => {
     const plan = planPreview({ preview: previewCfg(), cf: {}, repo: 'o/r', pr: '5' });
     expect(plan).toMatchObject({ mode: 'artifact', reason: expect.stringContaining('secrets') });
   });
-  it('falls back when cf_project_name is unset', () => {
+  it('falls back when cloudflare.project_name is unset', () => {
     const plan = planPreview({
-      preview: previewCfg({ cf_project_name: undefined }),
+      preview: { ...previewCfg(), cloudflare: undefined },
       cf,
       repo: 'o/r',
       pr: '5',
     });
     expect(plan).toMatchObject({
       mode: 'artifact',
-      reason: expect.stringContaining('cf_project_name'),
+      reason: expect.stringContaining('cloudflare.project_name'),
     });
   });
 });
@@ -418,7 +418,7 @@ function journalCf(near: string): string {
   const dir = mkdtempSync(join(near, '..', 'oak-inst-'));
   writeFileSync(
     join(dir, 'journal.yml'),
-    'name: J\npreview:\n  provider: cloudflare\n  cf_project_name: journal-x\n',
+    'name: J\npreview:\n  provider: cloudflare\n  cloudflare:\n    project_name: journal-x\n',
   );
   return dir;
 }

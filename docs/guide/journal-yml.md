@@ -84,7 +84,8 @@ Each pull request to a paper gets a preview of its website, by default as a down
    ```yaml
    preview:
      provider: cloudflare
-     cf_project_name: <your-pages-project>
+     cloudflare:
+       project_name: <your-pages-project>
    ```
 
 All papers share the project, and each pull request gets its own address in it. If any of these is missing, or the deploy fails, the pull request gets the downloadable copy and the comment says why.

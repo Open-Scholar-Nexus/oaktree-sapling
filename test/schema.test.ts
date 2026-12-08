@@ -150,6 +150,31 @@ describe('paper_links in journal.yml', () => {
   });
 });
 
+describe('preview provider settings in journal.yml', () => {
+  const parse = (preview: Record<string, unknown>) =>
+    JournalConfig.safeParse({ name: 'J', preview });
+
+  it('reads the Cloudflare project name', () => {
+    const r = parse({ provider: 'cloudflare', cloudflare: { project_name: 'p' } });
+    expect(r.success && r.data.preview.cloudflare?.project_name).toBe('p');
+  });
+
+  it.each([
+    ['cloudflare without its settings', { provider: 'cloudflare' }, 'is required'],
+    ['cloudflare with an empty project name', { provider: 'cloudflare', cloudflare: {} }, ''],
+    [
+      'cloudflare settings with another provider',
+      { provider: 'artifact', cloudflare: { project_name: 'p' } },
+      'only read when',
+    ],
+  ])('refuses %s', (_, preview, says) => {
+    const r = parse(preview);
+    expect(r.success).toBe(false);
+    expect(r.error?.issues[0]?.path.slice(0, 2)).toEqual(['preview', 'cloudflare']);
+    expect(r.error?.issues[0]?.message).toContain(says);
+  });
+});
+
 describe('JournalConfig additive-only', () => {
   it('ignores an unknown top-level key instead of rejecting', () => {
     const j = JournalConfig.parse({ name: 'X', future_field: 42 });

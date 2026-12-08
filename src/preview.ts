@@ -123,8 +123,8 @@ export type PreviewPlan =
   | { mode: 'cloudflare'; accountId: string; apiToken: string; projectName: string; branch: string }
   | { mode: 'artifact'; reason: string };
 
-/** A Cloudflare deploy when `provider: cloudflare`, both secrets and a `cf_project_name` are
- *  set, else an artifact link with the reason. */
+/** A Cloudflare deploy when `provider: cloudflare`, both secrets and `cloudflare.project_name`
+ *  are set, else an artifact link with the reason. */
 export function planPreview(input: {
   preview: PreviewConfig;
   cf: { apiToken?: string; accountId?: string };
@@ -138,14 +138,15 @@ export function planPreview(input: {
   if (!cf.apiToken || !cf.accountId) {
     return { mode: 'artifact', reason: msg.workflow.previewNoCloudflareSecrets };
   }
-  if (!preview.cf_project_name) {
+  const projectName = preview.cloudflare?.project_name;
+  if (!projectName) {
     return { mode: 'artifact', reason: msg.workflow.previewNoProjectName };
   }
   return {
     mode: 'cloudflare',
     accountId: cf.accountId,
     apiToken: cf.apiToken,
-    projectName: preview.cf_project_name,
+    projectName,
     branch: previewBranch(preview.branch_pattern, repo, pr),
   };
 }

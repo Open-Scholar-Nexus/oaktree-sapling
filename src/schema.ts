@@ -182,11 +182,31 @@ export const PreviewConfig = z
   .object({
     /** 'artifact' links the build artifact instead, for a journal without Cloudflare secrets. */
     provider: z.enum(['cloudflare', 'artifact']).default('artifact'),
-    cf_project_name: z.string().optional(),
+    /** Settings read only when `provider: cloudflare`. */
+    cloudflare: z
+      .object({ project_name: z.string().min(1) })
+      .loose()
+      .optional(),
     /** Preview branch naming; `{repo}` / `{pr}` placeholders. */
     branch_pattern: z.string().default('paper-{repo}-{pr}'),
   })
-  .loose();
+  .loose()
+  .superRefine((p, ctx) => {
+    if (p.provider === 'cloudflare' && !p.cloudflare) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['cloudflare'],
+        message: msg.schema.previewNoCloudflare,
+      });
+    }
+    if (p.provider !== 'cloudflare' && p.cloudflare) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['cloudflare'],
+        message: msg.schema.previewCloudflareUnused(p.provider),
+      });
+    }
+  });
 export type PreviewConfig = z.infer<typeof PreviewConfig>;
 
 /** The DataCite relation types a paper link may use, in the camelCase that Zenodo's legacy
