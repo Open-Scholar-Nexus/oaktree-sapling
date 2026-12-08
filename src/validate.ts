@@ -640,8 +640,7 @@ export interface ValidateResult {
   checks: EngineCheckResult[];
   checkRun: CheckRun;
   /** Notes about how the run happened, such as running uncomposed [R82]. They never decide the
-   *  outcome. They go into `checkRun.summary`, so the pull request
-   *  shows them [R71]. */
+   *  outcome. They go into `checkRun.summary`, so the pull request shows them [R71]. */
   notes: string[];
   exitCode: number;
 }
@@ -689,10 +688,7 @@ export async function runValidate(
       project = materialized.resolvedProject;
       configFile = DERIVED_CONFIG_FILE;
     } catch (e) {
-      // With oak's checkout and a journal present, a failed compose is the paper's own mistake
-      // (a wrong `edition:`, a missing version, an edition config overriding the version), and
-      // `oak build` would fail the same way. The other checks read the composed config, so the
-      // run reports this alone and stops.
+      // The other checks read the composed config, so the run reports the compose error alone.
       const message = msg.validate.composeFailed((e as Error).message);
       const finding: NamedFinding = {
         check: 'compose',

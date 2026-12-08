@@ -42,7 +42,7 @@ It takes the flags of [`oak build`](#build) that apply, and passes `--port`, `--
 (validate)=
 ### validate
 
-`oak validate` runs oak's own checks and the journal's [editorial checks](../guide/checks.md) on the `myst.oak.yml` that [`oak build`](#build) would write, and prints what fails. When that file cannot be written, it reports why and stops there, because `oak build` fails the same way. Without the journal repository, with `--no-journal` or when it cannot be found, it checks the paper's own `myst.yml`, and the Check Run says so in a note. It runs the paper's plugin code ([read this first](../guide/checks.md#validate-runs-paper-code)).
+`oak validate` runs oak's own checks and the journal's [editorial checks](../guide/checks.md) on the `myst.oak.yml` that [`oak build`](#build) would write, and prints what fails. When that file cannot be written, it reports why and runs no other check, since they all read that file. Without the journal repository, with `--no-journal` or when it cannot be found, it checks the paper's own `myst.yml`, and the Check Run says so in a note. It runs the paper's plugin code ([read this first](../guide/checks.md#validate-runs-paper-code)).
 
 It exits 0 when nothing blocks the merge, 1 when a check fails, and 2 when it cannot run.
 
