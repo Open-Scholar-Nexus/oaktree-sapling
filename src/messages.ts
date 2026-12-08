@@ -777,6 +777,9 @@ export const build = {
     }
   },
 
+  journalNotFound: (verb: JournalVerb, path: string): string =>
+    `oak ${verb}: --journal ${path} has no journal.yml. Pass the folder of a clone of the journal.`,
+
   journalCloneFailed: (verb: JournalVerb, journalRepo: string, why: string): string =>
     `oak ${verb}: could not clone the journal ${journalRepo} named in .github/actions/engine/pins.yml ` +
     `(${why}). Pass --journal <path to a clone of the journal>, or --no-journal to go ` +
@@ -1038,9 +1041,8 @@ export const validate = {
 
   // a run that could not compose
   composeFailed: (failure: string): string =>
-    `myst.oak.yml could not be composed: ${failure.replace(/\.$/, '')}. The paper's own ` +
-    `config caused it, so \`oak build\` fails the same way. The other checks ` +
-    `run once it is fixed.`,
+    `myst.oak.yml could not be composed: ${failure.replace(/\.$/, '')}. \`oak build\` fails ` +
+    `the same way. The other checks run once myst.oak.yml can be composed.`,
 
   editorialLoadFailed: (message: string): string =>
     `could not load the paper project for editorial checks: ${message}`,

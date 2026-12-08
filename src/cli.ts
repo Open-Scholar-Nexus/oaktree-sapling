@@ -101,7 +101,12 @@ async function resolveJournalRoot(
   if (explicit === '') throw new UserError(msg.flagNeedsValue('journal'));
   const { cachedJournal, journalStamp } = await import('./gh.js');
   const found = (root: string) => ({ root, stamp: journalStamp(root, paperRoot) });
-  if (explicit) return found(resolve(explicit));
+  if (explicit) {
+    const root = resolve(explicit);
+    if (!existsSync(join(root, 'journal.yml')))
+      return { error: msg.build.journalNotFound(verb, explicit) };
+    return found(root);
+  }
   let journalRepo: string | undefined;
   try {
     journalRepo = (await import('./pinned.js')).readPinsValue(paperRoot, 'journal_repo').value;
