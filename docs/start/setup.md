@@ -1,7 +1,7 @@
 (start-setup)=
 # Create a journal
 
-Besides GitHub, a journal uses Zenodo to publish papers and, optionally, Cloudflare for live previews. You need neither to create the journal; [Add a paper](../guide/add-paper.md#paper-secrets) covers their tokens.
+Besides GitHub, a journal uses Zenodo to publish papers and, optionally, Cloudflare for previewing changes.
 
 ## Install
 
