@@ -28,7 +28,7 @@ function sourceField(pkg) {
   return pkg.repository?.directory ? `${url} (${pkg.repository.directory})` : url;
 }
 
-// Packages whose `license` field is wrong; the text replaces it.
+// The `License:` line for packages whose package.json `license` field is wrong.
 const LICENSE_FIXES = {
   // Its LICENSE offers the CPAL v1 or later, or the AGPL v3 or later; oak takes the CPAL.
   citeproc: 'CPAL-1.0-or-later OR AGPL-3.0-or-later, used under the CPAL',

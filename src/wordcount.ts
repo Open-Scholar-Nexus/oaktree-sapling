@@ -1,8 +1,4 @@
-/**
- * The word counter the editorial checks `word-count` and `abstract-length` use. `npm run bundle`
- * aliases `@wordpress/wordcount` to this file, since that package is GPL and oak's bundle is
- * BSD-3-Clause. Only `count(text, 'words')` is used.
- */
+/** Counts the words in a text, with the call `@wordpress/wordcount` takes: `count(text, 'words')`. */
 
 const TAG = /<\/?[a-z][^>]*>/gi;
 const COMMENT = /<!--[\s\S]*?-->/g;

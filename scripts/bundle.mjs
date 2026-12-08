@@ -14,7 +14,7 @@ import { writeLicenses } from './bundle-licenses.mjs';
 const engineDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path) => readFileSync(join(engineDir, path), 'utf8');
 
-/** Outside a release, package.json's version plus `-unreleased+<commit>`, which matches no pin. */
+/** OAK_VERSION when set, else package.json's version plus `-unreleased+<commit>`. */
 function version() {
   if (process.env.OAK_VERSION) return process.env.OAK_VERSION;
   let commit = 'nogit';
