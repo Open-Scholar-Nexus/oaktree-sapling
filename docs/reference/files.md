@@ -33,22 +33,21 @@ A parsing error[^journal-error] in `journal.yml` stops every oak command and nam
 (id-pattern)=
 ### Paper ids
 
-A paper's Journal checks fail, so its pull request cannot merge, when its `project.id`:
+A `project.id` is not valid if it:
 
-- does not match `id_pattern`, when `journal.yml` sets one. The checks comment names the id and the pattern.
-- uses anything but letters, digits, `.`, `_` and `-`, or does not start with a letter or digit, whatever `id_pattern` says. The id names the paper's PDF.
+- does not match `id_pattern`, or uses anything but letters, digits, `.`, `_` and `-` starting with a letter or digit.
 - is `CHANGE-ME-template-placeholder` or the `id_sentinel` value.
 - is already used by another paper in [registry/papers.yml](#file-registry).
 
-`oak bootstrap journal` writes this pattern, which accepts ids such as `lovelace-2026-tidal-flats`:
+The default is this pattern, which accepts ids such as `lovelace-2026-tidal-flats`:[^pattern-syntax]
 
 ```yaml
 id_pattern: "^[a-z0-9]+-\\d{4}-[a-z0-9-]+$"
 ```
 
-Keep the `^` and `$` in a pattern: without them, an id only has to contain a match. Inside double quotes, a backslash is written twice.
+To turn the pattern off, delete the `id_pattern` line.
 
-To turn the pattern off, delete the `id_pattern` line. The other rules above still apply, and the checks report that no pattern is set.
+[^pattern-syntax]: Keep the `^` and `$` in a pattern: without them, an id only has to contain a match. Inside double quotes, a backslash is written twice.
 
 (file-brand-yml)=
 ## brand/brand.yml
