@@ -441,6 +441,7 @@ describe.skipIf(bundleState() === 'absent')('oak validate, what a check file rea
   function paperWithFrontmatter(): string {
     const dir = mkdtempSync(join(tmpdir(), 'oak-val-reporter-paper-'));
     for (const f of ['bib.bib', 'myst.yml']) copyFileSync(join(fixturePaper, f), join(dir, f));
+    copyPins(dir);
     writeFileSync(join(dir, 'index.md'), index);
     return dir;
   }
