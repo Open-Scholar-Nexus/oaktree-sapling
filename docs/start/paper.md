@@ -3,7 +3,7 @@
 
 An editor has created a repository for your paper. You write the paper there in [MyST markdown](https://mystmd.org/guide), and its workflows turn it into a website and a PDF in the journal's style, using oaktree-sapling, the engine that builds, checks and publishes the journal's papers.
 
-The steps below get you from that repository to a preview on your own machine, then to a pull request the editors can merge.
+You can do everything from the browser, or set up a complete environment on your own machine. From the browser, [open a pull request](https://docs.github.com/en/repositories/working-with-files/managing-files/editing-files#editing-files-in-another-users-repository) that adds your changes to the paper repository, and a bot comments on it with a preview of the paper's website. The steps below set up your machine, for a preview that reloads as you edit.
 
 ## Before you start
 
