@@ -2,14 +2,14 @@
  * `oak conformance`: tests a release of oak on GitHub. It moves a paper repo kept for
  * testing (the test repo) onto the release and checks every path its CI takes: build and
  * GitHub Pages, the Journal checks passing and failing, a same-repo preview, the Zenodo deposit
- * and, optionally, a preview from a fork. A release passes when all of them do; `npm test` cannot
+ * and a preview from a fork. A release passes when all of them do; `npm test` cannot
  * cover these, since they only run on GitHub.
  *
  * Every run works on its own branches, pull requests and a throwaway tag. `reset` removes them,
  * so each run starts clean, and it is idempotent.
  *
  * GitHub calls are injected (`ConformanceGh`; the real one is in gh.ts). It holds a token for the
- * test repo and, for the fork preview, one for the fork; the Cloudflare and Zenodo secrets stay
+ * test repo and one for the fork; the Cloudflare and Zenodo secrets stay
  * in the test repo and are used by its own runs.
  */
 import { STICKY_PREVIEW } from './preview.js';
@@ -65,7 +65,7 @@ export interface ConformanceGh {
   workflowRunsForCommit(repo: string, sha: string): WorkflowRun[];
   /** Check Runs on commit `sha`, such as the Journal checks one post-checks posts. */
   checkRunsForCommit(repo: string, sha: string): CheckRunRef[];
-  /** The commit statuses on `sha`, the newest per context, such as the `Journal checks` one post-checks posts. */
+  /** The commit statuses on `sha`, the newest per context, such as the `Journal checks` status that post-checks posts. */
   commitStatuses(repo: string, sha: string): CommitStatusRef[];
 
   // --- a same-repo pull request and its preview ---
@@ -87,7 +87,7 @@ export interface ConformanceGh {
   /** `project.doi` from the test repo's `myst.yml` on the default branch, or null. The
    *  deposit test needs a sandbox DOI there. */
   committedDoi(repo: string): string | null;
-  /** The oak version pinned in the test repo's `myst.yml`, or null. */
+  /** The oak version pinned in the test repo's `pins.yml`, or null. */
   committedEngineVersion(repo: string): string | null;
   /** `journal_repo` from the test repo's `pins.yml`, or null. */
   committedJournalRepo(repo: string): string | null;
@@ -102,12 +102,13 @@ export interface ConformanceGh {
   /** Deletes the release for `tag`, and with it the tag; fine if absent. */
   deleteRelease(repo: string, tag: string): void;
 
-  // --- a pull request from a fork and its preview (optional) ---
+  // --- a pull request from a fork and its preview ---
   /** Deletes `<prefix>*` branches on the fork (with the fork's token), left by a crashed run.
    *  Returns their names. */
   sweepForkBranches(forkRepo: string, forkToken: string, prefix: string): string[];
   /** Opens a pull request from the fork: branches off the test repo's `main` on the fork
-   *  (fork token) and pins the oak version to `tag`, so the build really uses the release, then
+   *  (fork token) and sets `engine_version` in pins.yml to `tag`, which main already pins, so the
+   *  pull request has a commit, then
    *  opens the pull request on the test repo (main token). Returns its number and the
    *  fork branch's head commit. */
   openForkPr(
@@ -162,9 +163,8 @@ export interface ConformanceDeps {
     repo: string,
     tag: string,
   ): Promise<{ upToDate: boolean; prNumber: number | null; prUrl: string | null }>;
-  /** The fork (owned by a second account) and its token, for the optional fork preview; null
-   *  when not set up, and that part is skipped. */
-  fork?: { repo: string; token: string } | null;
+  /** The fork (owned by a second account) and its token, for the fork preview. */
+  fork: { repo: string; token: string };
 }
 
 /** `reset` needs only the cleanup calls. */
@@ -438,8 +438,6 @@ export async function cmdConformanceRun(input: RunInput, deps: ConformanceDeps):
   let phase = 'install';
   // The paths reported on success; the fork phase adds its own when it passes.
   const paths: string[] = ['push-main', 'preview-same-repo', 'deposit', 'failing-checks'];
-  const skipped: string[] = [];
-  let forkResult: Record<string, unknown> = {};
   try {
     // Start clean: remove what earlier runs left.
     await cmdConformanceReset({ repo }, { gh, log });
@@ -555,7 +553,7 @@ export async function cmdConformanceRun(input: RunInput, deps: ConformanceDeps):
     // deposit by the release's file names.
     phase = 'deposit';
 
-    // The test repo's myst.yml must carry a sandbox DOI (10.5072/zenodo.<id>).
+    // The test repo's myst.yml must contain a sandbox DOI (10.5072/zenodo.<id>).
     const doi = gh.committedDoi(repo);
     if (!doi || parseZenodoDoi(doi)?.sandbox !== true) {
       throw new Error(
@@ -565,7 +563,7 @@ export async function cmdConformanceRun(input: RunInput, deps: ConformanceDeps):
     }
     log(`test repo sandbox DOI: ${doi}`);
 
-    // Push the deposit tag at main's head, after deleting a stale one a crash left.
+    // Push the deposit tag at main's head, after deleting a stale one that a crash left.
     const depositTag = CERT_DEPOSIT_TAG;
     gh.deleteRelease(repo, depositTag); // also drops the tag; accepts a missing release
     gh.deleteTag(repo, depositTag); // removes a tag that has no release
@@ -629,77 +627,67 @@ export async function cmdConformanceRun(input: RunInput, deps: ConformanceDeps):
     gh.deleteBranch(repo, failBranch);
     log(`failing checks PASSED for ${tag}`);
 
-    // ---- A pull request from a fork (optional) ----
+    // ---- A pull request from a fork ----
     // The pull request comes from a fork owned by a second account, so the `pull_request` job
-    // builds without secrets and the `workflow_run` job deploys from the test repo. Skipped
-    // when no fork is set up. Calls on the fork use its token, the rest the main one.
-    if (fork) {
-      phase = 'preview-fork';
-      gh.sweepForkBranches(fork.repo, fork.token, CERT_BRANCH_PREFIX); // idempotency
-      const forkBranch = `${CERT_BRANCH_PREFIX}${runId}`;
-      const forkPr = gh.openForkPr(repo, fork.repo, fork.token, forkBranch, tag, runId);
-      gh.labelPr(repo, forkPr.number, CONFORMANCE_LABEL);
-      log(`fork PR #${forkPr.number} from ${fork.repo}:${forkBranch}`);
+    // builds without secrets and the `workflow_run` job deploys from the test repo. Calls on the
+    // fork use its token, the rest the main one.
+    phase = 'preview-fork';
+    gh.sweepForkBranches(fork.repo, fork.token, CERT_BRANCH_PREFIX); // idempotency
+    const forkBranch = `${CERT_BRANCH_PREFIX}${runId}`;
+    const forkPr = gh.openForkPr(repo, fork.repo, fork.token, forkBranch, tag, runId);
+    gh.labelPr(repo, forkPr.number, CONFORMANCE_LABEL);
+    log(`fork PR #${forkPr.number} from ${fork.repo}:${forkBranch}`);
 
-      // The fork's Build paper and Check paper runs may wait for first-time-contributor
-      // approval: find them and approve them (nothing happens when no approval is needed).
-      for (const name of ['Build paper', 'Check paper']) {
-        const forkRun = await pollUntil(
-          `fork PR #${forkPr.number} ${name} run`,
-          () =>
-            gh
-              .workflowRunsForCommit(repo, forkPr.headSha)
-              .find((r) => r.name === name && r.event === 'pull_request') ?? null,
-          { sleep, log },
-        );
-        gh.approveWorkflowRun(repo, forkRun.id);
-      }
-
-      // The `pull_request` job: the build without secrets succeeds.
-      await pollUntil(
-        `fork Build paper (secretless Stage-1) #${forkPr.number}`,
+    // The fork's Build paper and Check paper runs may wait for first-time-contributor
+    // approval: find them and approve them (nothing happens when no approval is needed).
+    for (const name of ['Build paper', 'Check paper']) {
+      const forkRun = await pollUntil(
+        `fork PR #${forkPr.number} ${name} run`,
         () =>
-          runOutcome(
-            gh.workflowRunsForCommit(repo, forkPr.headSha),
-            (r) => r.name === 'Build paper' && r.event === 'pull_request',
-            'fork Build paper',
-          ),
+          gh
+            .workflowRunsForCommit(repo, forkPr.headSha)
+            .find((r) => r.name === name && r.event === 'pull_request') ?? null,
         { sleep, log },
       );
-
-      // The `workflow_run` job: the preview comment and a live 200.
-      const forkBody = await pollUntil(
-        `fork preview sticky on PR #${forkPr.number}`,
-        () =>
-          gh.listIssueComments(repo, forkPr.number).find((b) => b.includes(PREVIEW_STICKY_MARK)) ??
-          null,
-        { sleep, log },
-        { ...POLL, settled: settled(forkPr.headSha) },
-      );
-      const forkPreviewUrl = extractPreviewUrl(forkBody);
-      if (!forkPreviewUrl)
-        throw new Error('fork preview comment carries no Cloudflare URL; degraded to artifact?');
-      await assertServes200({ probe, sleep }, forkPreviewUrl, 'fork preview');
-      log(`fork preview 200: ${forkPreviewUrl}`);
-
-      // On a fork pull request, post-checks posts a report written by the fork's own code.
-      const forkLabel = `fork PR #${forkPr.number}`;
-      await waitForJournalChecks(forkLabel, forkPr.headSha, 'success');
-      await waitForChecksComment(forkLabel, forkPr.number, forkPr.headSha);
-
-      gh.closePr(repo, forkPr.number); // base repo (primary token)
-      gh.deleteForkBranch(fork.repo, fork.token, forkBranch); // fork repo (fork token)
-      log(`fork preview PASSED for ${tag}`);
-      paths.push('preview-fork');
-      forkResult = { forkPr: forkPr.number, forkPreviewUrl };
-    } else {
-      // Listed in the result as well as the log, so a run that skipped a path is distinguishable
-      // from one that passed it.
-      skipped.push('preview-fork');
-      log(
-        'fork preview phase SKIPPED (no fork configured; set CONFORMANCE_FORK_REPO/PAT to enable)',
-      );
+      gh.approveWorkflowRun(repo, forkRun.id);
     }
+
+    // The `pull_request` job: the build without secrets succeeds.
+    await pollUntil(
+      `fork Build paper (secretless Stage-1) #${forkPr.number}`,
+      () =>
+        runOutcome(
+          gh.workflowRunsForCommit(repo, forkPr.headSha),
+          (r) => r.name === 'Build paper' && r.event === 'pull_request',
+          'fork Build paper',
+        ),
+      { sleep, log },
+    );
+
+    // The `workflow_run` job: the preview comment and a live 200.
+    const forkBody = await pollUntil(
+      `fork preview sticky on PR #${forkPr.number}`,
+      () =>
+        gh.listIssueComments(repo, forkPr.number).find((b) => b.includes(PREVIEW_STICKY_MARK)) ??
+        null,
+      { sleep, log },
+      { ...POLL, settled: settled(forkPr.headSha) },
+    );
+    const forkPreviewUrl = extractPreviewUrl(forkBody);
+    if (!forkPreviewUrl)
+      throw new Error('fork preview comment carries no Cloudflare URL; degraded to artifact?');
+    await assertServes200({ probe, sleep }, forkPreviewUrl, 'fork preview');
+    log(`fork preview 200: ${forkPreviewUrl}`);
+
+    // On a fork pull request, post-checks posts a report written by the fork's own code.
+    const forkLabel = `fork PR #${forkPr.number}`;
+    await waitForJournalChecks(forkLabel, forkPr.headSha, 'success');
+    await waitForChecksComment(forkLabel, forkPr.number, forkPr.headSha);
+
+    gh.closePr(repo, forkPr.number); // base repo (primary token)
+    gh.deleteForkBranch(fork.repo, fork.token, forkBranch); // fork repo (fork token)
+    log(`fork preview PASSED for ${tag}`);
+    paths.push('preview-fork');
 
     log(`engine ${tag}: paper-CI PASSED (${paths.join(', ')})`);
     return {
@@ -709,7 +697,6 @@ export async function cmdConformanceRun(input: RunInput, deps: ConformanceDeps):
         tag,
         repo,
         paths,
-        skipped,
         prNumber,
         mergeSha,
         pagesUrl: siteUrl,
@@ -718,7 +705,8 @@ export async function cmdConformanceRun(input: RunInput, deps: ConformanceDeps):
         depositTag,
         releaseAssets,
         failingChecksPr: failPr.number,
-        ...forkResult,
+        forkPr: forkPr.number,
+        forkPreviewUrl,
       },
     };
   } catch (err) {

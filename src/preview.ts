@@ -70,7 +70,7 @@ export function loadJournalPreview(journalRoot: string | null): {
  * Pure logic
  * ------------------------------------------------------------------------ */
 
-/** Files Cloudflare Pages acts on in the deploy root: `_worker.js`, `_middleware.js` and
+/** Files that Cloudflare Pages acts on in the deploy root: `_worker.js`, `_middleware.js` and
  *  `functions/` run as code, `_redirects`, `_headers` and `_routes.json` rewrite responses. A fork
  *  controls the artifact, so they are removed before a deploy ([R154]). */
 const PAGES_CONTROL_FILES = [
@@ -196,7 +196,8 @@ export async function cmdDeployPreview(
   deps: PreviewDeps,
 ): Promise<Outcome> {
   const { siteDir, repoRoot, journalRoot, repo, serverUrl, cf } = input;
-  // The `.pr-number` and `.paper` files leave the site before anything else, so neither is served.
+  // The `.pr-number` and `.paper` files are removed from the site before anything else, so neither
+  // is served.
   const pr = takePrNumber(siteDir);
   const paper = resolvePaperDir(input.paper, takePaperDir(siteDir));
   if (!pr) {

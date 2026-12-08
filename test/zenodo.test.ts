@@ -966,7 +966,7 @@ describe('the Project Website link', () => {
 });
 
 /**
- * A legacy-API Zenodo holding draft 5 of concept 5, whose files are `files` and whose
+ * A legacy-API Zenodo with draft 5 of concept 5, whose files are `files` and whose
  * InvenioRDM view is `rdm`. Records every call and the names deleted and uploaded.
  */
 function legacyZenodo(files: string[] = [], rdm: Record<string, unknown> = {}) {

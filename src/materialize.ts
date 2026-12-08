@@ -1,6 +1,6 @@
 /**
  * What `oak build` and `oak validate` share: the myst interface and the two-pass write of
- * `myst.oak.yml`. It lives apart from build.ts because build also runs validate's `runOakChecks`
+ * `myst.oak.yml`. It is separate from build.ts because build also runs validate's `runOakChecks`
  * between the passes, and validate imports this module [R82].
  */
 import { join } from 'node:path';
@@ -11,16 +11,15 @@ import {
   writeDerivedDoc,
   setExtends,
   applyOwnOverride,
-  readEngineCoordinateRaw,
+  readEditionRaw,
   readBrandAssetOptions,
   readJournalTypstTemplate,
   DERIVED_CONFIG_FILE,
   dropJournalStamp,
 } from './yaml-io.js';
-import { ENGINE_VERSION, type JournalStamp } from './schema.js';
+import type { JournalStamp } from './schema.js';
+import { readEngineVersion } from './pinned.js';
 import type { PaperFromMyst } from './journal-checks.js';
-import * as msg from './messages.js';
-import { UserError } from './messages.js';
 
 export interface BuildOpts {
   all?: boolean;
@@ -32,9 +31,10 @@ export interface BuildOpts {
   keepHost?: boolean;
 }
 
-/** The exports myst ran and its first error, passed to {@link MystEdge.build}'s `afterExports`. */
+/** The exports that myst ran and its first error, passed to {@link MystEdge.build}'s
+ *  `afterExports`. */
 export interface ExportOutcome {
-  /** Every export myst ran, as it resolved them; `output` is absolute. */
+  /** Every export that myst ran, as it resolved them; `output` is absolute. */
   exports: Array<{ id?: string; format: string; output: string }>;
   /** myst's first export error, on one line; undefined when it raised none. */
   error?: string;
@@ -60,7 +60,8 @@ export interface MystEdge {
   loadProject(dir: string, configFile?: string): Promise<ResolvedProject>;
   /**
    * Builds from within `dir`: the exports `opts` asks for, then the site. Between the two,
-   * `afterExports` gets the exports myst ran and its first error, and may throw to stop the build.
+   * `afterExports` gets the exports that myst ran and its first error, and may throw to stop the
+   * build.
    */
   build(
     dir: string,
@@ -80,7 +81,7 @@ export interface MystEdge {
     fn: (session: ISession) => Promise<T>,
     configFile?: string,
   ): Promise<T>;
-  /** The part of a check file's `paper` MyST provides: the paper at `root`, read from a
+  /** The part of a check file's `paper` that MyST provides: the paper at `root`, read from a
    *  `withProjectSession` session [R208]. */
   paperForChecks(session: ISession, root: string): PaperFromMyst;
 }
@@ -140,13 +141,10 @@ export async function materializeDerived(
   const derivedPath = join(paperRoot, DERIVED_CONFIG_FILE);
   const doc = readDoc(authorPath);
 
-  // The version and edition, read before the merge. `authorPath` names the file in
-  // the error.
-  const { version: engineVersion, edition } = readEngineCoordinateRaw(doc, authorPath);
-  // Refused as the engine action refuses it, also when OAK_USE_RUNNING skips `handOff`.
-  if (!ENGINE_VERSION.test(engineVersion)) {
-    throw new UserError(msg.build.badEngineVersion(engineVersion, authorPath));
-  }
+  // The edition, read before the merge.
+  const edition = readEditionRaw(doc, authorPath);
+  // Refuses a pinned version that is not a release tag, also when OAK_USE_RUNNING skips `handOff`.
+  readEngineVersion(paperRoot);
 
   // Pass 1. The author's config fills the derived file's base, where myst's merge is predictable,
   // and the engine layers stay `extends:`. Extending the author's myst.yml instead would make its
@@ -174,7 +172,6 @@ export async function materializeDerived(
     engineRoot,
     journalRoot,
     resolvedProject,
-    engineVersion,
     edition,
     baseUrl,
     assetOverrides,
@@ -185,7 +182,7 @@ export async function materializeDerived(
   });
 
   // Pass 2 sets the export's `template` and `output`. `output` fixes the PDF path;
-  // the default derives it from the file declaring the export, a path the build never writes.
+  // the default derives it from the file declaring the export, a path that the build never writes.
   applyOwnOverride(doc, result.ownOverride);
   writeDerivedDoc(derivedPath, doc);
 

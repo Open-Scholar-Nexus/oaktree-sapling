@@ -1,23 +1,23 @@
 /**
  * pinned.ts: hands `oak build`, `validate`, `start` and the `release` subcommands to the oak
- * version the paper pins, and `oak bootstrap` to the one `--engine-version` names. `oak release`
- * with a version hands over only its subcommands (`cmdReleaseVersion` in cli.ts).
+ * version that the paper pins, and `oak bootstrap` to the one that `--engine-version` names.
+ * `oak release` with a version hands over only its subcommands (`cmdReleaseVersion` in cli.ts).
  *
- * The paper's `myst.yml` names the version and its `pins.yml` the repository, as in CI, so a
- * local run builds with the same oak. Side effects are injected so the tests stay offline.
+ * The repo's `pins.yml` names the repository, the version and its commit, as in CI, so a local
+ * run builds with the same oak. Side effects are injected so the tests stay offline.
  */
 import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
-import { readDoc, readEngineCoordinateRaw } from './yaml-io.js';
+import { readDoc } from './yaml-io.js';
 import * as msg from './messages.js';
 import { UserError } from './messages.js';
-import { compareEngineVersions, ENGINE_VERSION, GITHUB_REPO } from './schema.js';
+import { compareEngineVersions, ENGINE_COMMIT, ENGINE_VERSION, GITHUB_REPO } from './schema.js';
 
 export type PaperVerb = 'build' | 'validate' | 'start' | 'release';
 export type HandoffVerb = PaperVerb | 'bootstrap';
 
-/** Where the version came from: the paper's files, or `--engine-version` and `--engine-repo`. */
-export type PinSource = { kind: 'paper'; mystPath: string; pinsPath?: string } | { kind: 'flag' };
+/** Where the version came from: the repo's `pins.yml`, or `--engine-version` and `--engine-repo`. */
+export type PinSource = { kind: 'paper'; pinsPath: string } | { kind: 'flag' };
 
 /** Set on the handed-off oak so it never hands off again, and by CI, the tests and engine
  *  development to run this oak. */
@@ -28,11 +28,13 @@ const PINS_FILE = join('.github', 'actions', 'engine', 'pins.yml');
 export interface PinnedEngine {
   engineRepo: string;
   version: string;
+  /** Absent for `--engine-version`. */
+  commit?: string;
 }
 
 /** The nearest `pins.yml` from `paperRoot` up to the repo root, so a paper below the root
  *  (co-located) reads the repo's. Outside a git repo, only `paperRoot`'s own. */
-function findPins(paperRoot: string): string | undefined {
+export function findPins(paperRoot: string): string | undefined {
   const start = resolve(paperRoot);
   const top = repoRoot(start) ?? start;
   for (let dir = start; ; dir = dirname(dir)) {
@@ -50,27 +52,45 @@ function repoRoot(dir: string): string | undefined {
   }
 }
 
-/** The version `<paperRoot>/myst.yml` pins and `engine_repo` from the repo's `pins.yml` (else
- *  `defaultRepo`), or undefined when there is no readable pin: the verb then reports it. */
+/** The engine pinned in the repo's `pins.yml`: `engine_version`, `engine_commit` and `engine_repo`
+ *  (else `defaultRepo`). Undefined when there is no `pins.yml` or no version in it: the verb then
+ *  reports it. */
 export function readPin(
   paperRoot: string,
   defaultRepo: string,
-): (PinnedEngine & { pinsPath?: string }) | undefined {
-  let version: string;
+): (PinnedEngine & { pinsPath: string }) | undefined {
+  const pinsPath = findPins(paperRoot);
+  if (!pinsPath) return undefined;
+  let doc;
   try {
-    version = readEngineCoordinateRaw(readDoc(join(paperRoot, 'myst.yml'))).version;
+    doc = readDoc(pinsPath);
   } catch {
     return undefined;
   }
-  const { value, pinsPath } = readPinsValue(paperRoot, 'engine_repo');
-  return { engineRepo: value ?? defaultRepo, version, pinsPath };
+  const str = (key: string): string | undefined => {
+    const v = doc.get(key);
+    return typeof v === 'string' && v ? v : undefined;
+  };
+  const version = str('engine_version');
+  if (!version) return undefined;
+  const commit = str('engine_commit') ?? '';
+  return { engineRepo: str('engine_repo') ?? defaultRepo, version, commit, pinsPath };
+}
+
+/** `engine_version` from the repo's `pins.yml`, as the engine action reads it. Throws a
+ *  {@link UserError} when it is missing or is not an {@link ENGINE_VERSION}. */
+export function readEngineVersion(paperRoot: string): string {
+  const { value, pinsPath } = readPinsValue(paperRoot, 'engine_version');
+  if (!value || !pinsPath) throw new UserError(msg.build.missingEngineVersion(paperRoot));
+  if (!ENGINE_VERSION.test(value)) throw new UserError(msg.build.badEngineVersion(value, pinsPath));
+  return value;
 }
 
 /** A string from the repo's `pins.yml` ({@link findPins}) and the file's path. `value` is
  *  undefined when the file or the key is absent. */
 export function readPinsValue(
   paperRoot: string,
-  key: 'engine_repo' | 'journal_repo',
+  key: 'engine_repo' | 'journal_repo' | 'engine_version' | 'engine_commit',
 ): { value?: string; pinsPath?: string } {
   const pinsPath = findPins(paperRoot);
   const v = pinsPath ? readDoc(pinsPath).get(key) : undefined;
@@ -86,6 +106,8 @@ export function cacheHome(env: NodeJS.ProcessEnv, home: string): string {
 export interface HandoffDeps {
   /** Shallow-clones `engineRepo` at `tag` into the empty directory `dest`; throws on failure. */
   clone(engineRepo: string, tag: string, dest: string): void;
+  /** The commit checked out in `dir`. */
+  headCommit(dir: string): string;
   /** Whether `<binDir>/typst --version` runs on this machine. */
   typstRuns(binDir: string): boolean;
   /** Runs `node <cli> ...argv` and returns its exit code. */
@@ -114,18 +136,18 @@ export interface HandoffContext {
 
 /** The verbs that hold the Zenodo token: the `release` steps. They archive oak's checkout into
  *  the deposit, so they never run from the npm package, which has no git history. */
-const DEPOSIT_VERBS: HandoffVerb[] = ['release'];
+const RELEASE_VERBS: HandoffVerb[] = ['release'];
 
 /** The oldest oak version the `oak release` steps are compatible with, and the
- *  `min_engine_version` in templates/paper/.github/actions/engine/pins.yml. The pin is in the
- *  author's `myst.yml`, so {@link DEPOSIT_VERBS} refuse a pin below this one. */
-export const DEPOSIT_MIN_VERSION = 'v0.4.0-dev.6';
+ *  `min_engine_version` in templates/paper/.github/actions/engine/launchers-metadata.yml. A pin
+ *  on a branch can name any version, so {@link RELEASE_VERBS} refuse a pin below this one. */
+export const RELEASE_MIN_VERSION = 'v0.4.0-dev.6';
 
-/** Throws a {@link UserError} when `version` is below {@link DEPOSIT_MIN_VERSION}, or is no
+/** Throws a {@link UserError} when `version` is below {@link RELEASE_MIN_VERSION}, or is no
  *  version at all. */
-export function assertDepositPin(verb: HandoffVerb, version: string): void {
-  if ((compareEngineVersions(version, DEPOSIT_MIN_VERSION) ?? -1) < 0) {
-    throw new UserError(msg.pinned.belowDepositMin(verb, version, DEPOSIT_MIN_VERSION));
+export function assertReleasePin(verb: HandoffVerb, version: string): void {
+  if ((compareEngineVersions(version, RELEASE_MIN_VERSION) ?? -1) < 0) {
+    throw new UserError(msg.pinned.belowReleaseMin(verb, version, RELEASE_MIN_VERSION));
   }
 }
 
@@ -141,8 +163,7 @@ export async function handOff(
   if (usesRunning(ctx)) return null;
   const pin = readPin(ctx.paperRoot, ctx.defaultRepo);
   if (!pin) return null;
-  const mystPath = join(ctx.paperRoot, 'myst.yml');
-  return runVersion(pin, { kind: 'paper', mystPath, pinsPath: pin.pinsPath }, ctx, deps);
+  return runVersion(pin, { kind: 'paper', pinsPath: pin.pinsPath }, ctx, deps);
 }
 
 /**
@@ -158,16 +179,20 @@ export async function runVersion(
 ): Promise<number | null> {
   const { verb } = ctx;
   if (usesRunning(ctx)) return null;
-  if (pin.version === ctx.running && (ctx.runningIsCheckout || !DEPOSIT_VERBS.includes(verb))) {
+  // CI refuses a malformed commit, so a local run does too, even with no download.
+  if (source.kind === 'paper' && !ENGINE_COMMIT.test(pin.commit ?? '')) {
+    throw new UserError(msg.pinned.badCommit(verb, pin.commit ?? '', source.pinsPath));
+  }
+  if (pin.version === ctx.running && (ctx.runningIsCheckout || !RELEASE_VERBS.includes(verb))) {
     return null;
   }
 
   // Both reach `git clone` and the cache path, so they are checked before either.
   if (!ENGINE_VERSION.test(pin.version)) {
-    const where = source.kind === 'paper' ? source.mystPath : '--engine-version';
+    const where = source.kind === 'paper' ? source.pinsPath : '--engine-version';
     throw new UserError(msg.pinned.badVersion(verb, pin.version, where));
   }
-  if (DEPOSIT_VERBS.includes(verb)) assertDepositPin(verb, pin.version);
+  if (RELEASE_VERBS.includes(verb)) assertReleasePin(verb, pin.version);
   if (!GITHUB_REPO.test(pin.engineRepo)) {
     throw new UserError(msg.pinned.badRepo(verb, pin.engineRepo, source));
   }
@@ -183,6 +208,11 @@ export async function runVersion(
     }
     deps.log(msg.pinned.downloading(verb, pin, dir));
     fetchInto(dir, pin, source, verb, deps);
+  }
+  // A tag moved after the pin was written, or a cache filled before it moved.
+  if (pin.commit) {
+    const head = deps.headCommit(dir);
+    if (head !== pin.commit) throw new UserError(msg.pinned.commitMismatch(verb, pin, head, dir));
   }
   const cli = join(dir, 'dist', 'cli.cjs');
   if (!existsSync(cli)) throw new UserError(msg.pinned.noBuild(verb, pin, source, dir));

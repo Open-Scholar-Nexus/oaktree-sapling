@@ -1,6 +1,6 @@
 name: Post checks
 
-# Posts the report check-paper.yml wrote. It runs this file as it is on the default branch, and never rebuilds.
+# Posts the report that check-paper.yml wrote. It runs this file as it is on the default branch, and never rebuilds.
 # https://scholar.nexus/oaktree-sapling/design/paper-ci#design-paper-ci-stage2-inputs
 
 on:

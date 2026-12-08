@@ -32,6 +32,11 @@ cpSync(join(engineDir, 'test', 'fixture-paper'), fixturePaper, {
   filter: (src) => !src.endsWith('myst.oak.yml'),
 });
 const fixtureJournal = join(engineDir, 'test', 'fixture-journal');
+
+/** Copies the fixture paper's `.github/actions/engine/pins.yml`, its engine pin, into `dir`. */
+function copyPins(dir: string): void {
+  cpSync(join(fixturePaper, '.github'), join(dir, '.github'), { recursive: true });
+}
 const repo = 'open-scholar-nexus/fixture-sample-paper';
 
 /** Runs `oak validate --json`, capturing stdout and stderr separately. */
@@ -88,6 +93,7 @@ describe.skipIf(bundleState() === 'absent')(
     function failingPaper(): string {
       const tmp = mkdtempSync(join(tmpdir(), 'oak-val-'));
       copyFileSync(join(fixturePaper, 'bib.bib'), join(tmp, 'bib.bib'));
+      copyPins(tmp);
       // index.md without the abstract part
       writeFileSync(
         join(tmp, 'index.md'),
@@ -276,10 +282,11 @@ describe.skipIf(bundleState() === 'absent')(
     }, 60_000);
 
     it('uses a journal.yml beside the paper as the journal repo', () => {
-      // What `journal_repo: .` means: the journal.yml sits beside the paper.
+      // What `journal_repo: .` means: the journal.yml is beside the paper.
       const dir = mkdtempSync(join(tmpdir(), 'oak-val-colo-'));
       for (const f of ['bib.bib', 'index.md', 'myst.yml'])
         copyFileSync(join(fixturePaper, f), join(dir, f));
+      copyPins(dir);
       cpSync(fixtureJournal, dir, { recursive: true });
       const report = join(dir, 'report.json');
       const r = spawnSync(
@@ -360,6 +367,7 @@ describe.skipIf(bundleState() === 'absent')("oak validate, the journal's check f
     const dir = join(mkdtempSync(join(tmpdir(), 'oak-val-checkfiles-')), 'paper');
     mkdirSync(dir);
     for (const f of ['bib.bib', 'myst.yml']) copyFileSync(join(fixturePaper, f), join(dir, f));
+    copyPins(dir);
     writeFileSync(join(dir, 'index.md'), failingIndex);
     return dir;
   }
@@ -519,5 +527,38 @@ describe.skipIf(bundleState() === 'absent')("oak validate, a catalog check's opt
     ]);
     expect(rows[2].message).toContain("'max' must be a number: lots");
     expect(rows[3].message).toContain('extra key ignored: maxx');
+  }, 60_000);
+});
+
+// `word-count` and `abstract-length` count with src/wordcount.ts, which the bundle uses for
+// `@wordpress/wordcount`.
+describe.skipIf(bundleState() === 'absent')('oak validate, the word-count checks (bundled)', () => {
+  beforeAll(assertBundleNotStale);
+
+  it('count the abstract and the body of the fixture paper', () => {
+    const journal = mkdtempSync(join(tmpdir(), 'oak-val-words-'));
+    cpSync(fixtureJournal, journal, { recursive: true });
+    const journalYml = readFileSync(join(journal, 'journal.yml'), 'utf8').replace(
+      '  - id: keywords-defined\n',
+      '  - id: keywords-defined\n' +
+        '  - id: abstract-length\n' +
+        '  - id: word-count\n' +
+        '  - id: word-count\n    max: 3\n',
+    );
+    writeFileSync(join(journal, 'journal.yml'), journalYml);
+    const r = spawnSync(
+      'node',
+      [bundle, 'validate', '--paper', fixturePaper, '--journal', journal, '--repo', repo, '--json'],
+      { encoding: 'utf8' },
+    );
+    const checks = JSON.parse(r.stdout).checks;
+    expect(checks.filter((c: any) => c.id === 'abstract-length')).toMatchObject([
+      { status: 'pass', message: 'Abstract is correct length (24/400 words)' },
+    ]);
+    const words = checks.filter((c: any) => c.id === 'word-count');
+    expect(words).toMatchObject([
+      { status: 'pass', message: 'Document "index.md" is correct length (15/3500 words)' },
+      { status: 'fail', message: 'Shorten your document "index.md" to less than 3 words' },
+    ]);
   }, 60_000);
 });

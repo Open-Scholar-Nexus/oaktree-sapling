@@ -1,6 +1,6 @@
 name: Deploy preview
 
-# Deploys the site build-paper.yml built. It runs this file as it is on the default branch, and never rebuilds.
+# Deploys the site that build-paper.yml built. It runs this file as it is on the default branch, and never rebuilds.
 # https://scholar.nexus/oaktree-sapling/design/paper-ci#design-paper-ci-stage2-inputs
 
 on:

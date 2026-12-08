@@ -84,7 +84,7 @@ export function removeKeptClones(
 export interface CleanInput {
   /** The temporary folder `oak release` clones into. */
   dir: string;
-  /** `$XDG_CACHE_HOME/oak` (else `~/.cache/oak`), which holds the pinned oak versions. */
+  /** `$XDG_CACHE_HOME/oak` (else `~/.cache/oak`), which contains the pinned oak versions. */
   cacheDir: string;
   /** `--cache`: remove {@link CleanInput.cacheDir} too. */
   cache: boolean;

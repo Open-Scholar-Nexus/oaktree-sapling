@@ -724,16 +724,21 @@ describe('runValidate: when there is nothing to compose [R82]', () => {
 
   it('a failed compose fails the run and stops it', async () => {
     // With oak's checkout and the journal repo both present, a throw means the paper's own
-    // config broke compose: a mistyped `edition:`, a missing version key, an edition config
-    // overriding the version.
+    // config broke compose: a mistyped `edition:`, a missing engine version, an edition config
+    // naming a version.
     // `oak build` throws the same way, so this blocks the merge.
-    // A real paper root: materializeDerived reads the author's myst.yml from disk, with its
-    // version key, before the myst stub is used.
+    // A real paper root: materializeDerived reads the author's myst.yml and pins.yml from disk
+    // before the myst stub is used.
     const paperRoot = mkdtempSync(join(tmpdir(), 'oak-compose-fail-'));
     writeFileSync(
       join(paperRoot, 'myst.yml'),
       'version: 1\nproject:\n  id: fixture-2026-sample-paper\n  options:\n' +
-        '    oaktree-sapling:\n      version: v0.0.0-dev.1\n      edition: typo\n',
+        '    oaktree-sapling:\n      edition: typo\n',
+    );
+    mkdirSync(join(paperRoot, '.github', 'actions', 'engine'), { recursive: true });
+    writeFileSync(
+      join(paperRoot, '.github', 'actions', 'engine', 'pins.yml'),
+      `engine_version: v0.0.0-dev.1\nengine_commit: ${'c'.repeat(40)}\n`,
     );
     const loaded: Array<string | undefined> = [];
     let sessions = 0;
@@ -773,7 +778,7 @@ describe('runValidate: when there is nothing to compose [R82]', () => {
 });
 
 describe('a journal.yml that cannot be read fails the run', () => {
-  // Every rule `oak validate` enforces is read from journal.yml.
+  // Every rule that `oak validate` enforces is read from journal.yml.
   // Denies papers.yml too, since loadRegistry reads whatever the probe admits.
   const noJournal: FsProbes = {
     existsProbe: (p: string) => !p.endsWith('journal.yml') && !p.endsWith('papers.yml'),

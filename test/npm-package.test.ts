@@ -60,6 +60,22 @@ describe.skipIf(bundleState() === 'absent')('the npm tarball', () => {
     expect(tracked.filter((rel) => !packed.has(rel))).toEqual([]);
   });
 
+  it('carries the licenses of the packages bundled into dist/cli.cjs', () => {
+    const text = readFileSync(join(pkgDir, 'dist', 'THIRD-PARTY-LICENSES.txt'), 'utf8');
+    expect(text).toMatch(/^yaml@\S+\nLicense: ISC\nSource: \S+\n\nCopyright Eemeli Aro/m);
+    // citeproc's package.json says AGPL-1.0; its LICENSE offers the CPAL, which oak takes.
+    expect(text).toMatch(
+      /^citeproc@\S+\nLicense: .*used under the CPAL\nSource: https:\/\/github\.com\/juris-m\/citeproc-js\n\nCopyright \(c\) 2009-2019 Frank Bennett/m,
+    );
+    // GPL; the bundle aliases it to src/wordcount.ts.
+    expect(text).not.toContain('@wordpress/');
+  });
+
+  it("keeps citeproc's copyright notice at the top of dist/cli.cjs", () => {
+    const head = readFileSync(join(pkgDir, 'dist', 'cli.cjs'), 'utf8').slice(0, 500);
+    expect(head).toContain('Copyright (c) 2009-2019 Frank Bennett');
+  });
+
   it('runs `--version` from the unpacked copy, matching the bundle it was packed from', () => {
     const version = (cli: string) =>
       execFileSync('node', [cli, '--version'], { encoding: 'utf8' }).trim();

@@ -36,11 +36,15 @@ const SITE_ROOT = 'templates/site';
 const MYST_RANGE = '^9.9.9';
 const tmp = (p = 'oak-bs-') => mkdtempSync(join(tmpdir(), p));
 
+/** The commit that every engine version tag in these tests points at. */
+const COMMIT = 'ab'.repeat(20);
+
 const answers = (over: Partial<TemplateAnswers> = {}): TemplateAnswers => ({
   engineRepo: 'me/engine',
   journalRepo: 'me/journal-repo',
   owner: '@alice',
   version: 'v1.2.3',
+  commit: COMMIT,
   edition: 'ed-2026',
   journalName: 'Test Journal',
   ...over,
@@ -58,6 +62,8 @@ describe('renderPaperTemplate', () => {
     const pins = parseDocument(readFileSync(join(dest, '.github/actions/engine/pins.yml'), 'utf8'));
     expect(pins.get('engine_repo')).toBe('me/engine');
     expect(pins.get('journal_repo')).toBe('me/journal-repo');
+    expect(pins.get('engine_version')).toBe('v1.2.3');
+    expect(pins.get('engine_commit')).toBe(COMMIT);
 
     const co = readFileSync(join(dest, 'CODEOWNERS'), 'utf8');
     expect(co).toMatch(/\/\.github\/\s+@alice/);
@@ -65,7 +71,7 @@ describe('renderPaperTemplate', () => {
     expect(co).not.toContain('@ghost');
 
     const myst = parseDocument(readFileSync(join(dest, 'myst.yml'), 'utf8'));
-    expect(myst.getIn(['project', 'options', 'oaktree-sapling', 'version'])).toBe('v1.2.3');
+    expect(myst.hasIn(['project', 'options', 'oaktree-sapling', 'version'])).toBe(false);
     expect(myst.getIn(['project', 'options', 'oaktree-sapling', 'edition'])).toBe('ed-2026');
 
     // A copied file is identical to its source.
@@ -165,7 +171,7 @@ describe('renderSiteTemplate', () => {
     expect(myst.getIn(['project', 'title'])).toBe('Test Journal');
     // Rendered from the constant, so the two cannot differ.
     expect(myst.getIn(['site', 'template'])).toBe(themeZipUrl());
-    expect(myst.getIn(['project', 'plugins', 0])).toBe(galleryPluginUrl('me/engine', 'v1.2.3'));
+    expect(myst.getIn(['project', 'plugins', 0])).toBe(galleryPluginUrl('me/engine', COMMIT));
     // The brand is a single local extends entry, so no other entry competes for its keys [R72].
     expect(myst.get('extends')?.toJSON()).toEqual(['./brand/brand.yml']);
 
@@ -208,12 +214,13 @@ describe('renderSiteTemplate', () => {
     expect(existsSync(join(dest, 'README.md'))).toBe(false); // one repo, one README
   });
 
-  it("the plugin URL is pinned to oak's tag, not a branch", () => {
+  it("the plugin URL is pinned to the commit oak's tag points at, not the tag or a branch", () => {
     const dest = tmp();
-    renderSiteTemplate(SITE_ROOT, dest, answers({ version: 'v2.0.0' }), MYST_RANGE);
+    const commit = 'cd'.repeat(20);
+    renderSiteTemplate(SITE_ROOT, dest, answers({ version: 'v2.0.0', commit }), MYST_RANGE);
     const myst = parseDocument(readFileSync(join(dest, 'myst.yml'), 'utf8'));
     expect(myst.getIn(['project', 'plugins', 0])).toBe(
-      'https://raw.githubusercontent.com/me/engine/v2.0.0/plugins/gallery.mjs',
+      `https://raw.githubusercontent.com/me/engine/${commit}/plugins/gallery.mjs`,
     );
   });
 });
@@ -419,6 +426,7 @@ const paperInput = (over: Record<string, unknown> = {}) => ({
   journal: 'me/journal-repo',
   edition: 'ed-2026',
   engineVersion: 'v1.2.3',
+  engineCommit: COMMIT,
   engineRepo: 'me/engine',
   authedUser: 'alice',
   private: false,
@@ -579,6 +587,7 @@ describe('cmdBootstrapPaper', () => {
         repo: 'me/config',
         tier: 'external',
         engineVersion: 'v1.2.3',
+        engineCommit: COMMIT,
         engineRepo: 'me/engine',
         authedUser: 'alice',
         requireChecks: true,
@@ -607,6 +616,7 @@ describe('cmdBootstrapPaper', () => {
     await cmdBootstrapPaper(
       paperInput({
         engineVersion: 'v1.4.0-dev.2',
+        engineCommit: COMMIT,
         resolved: { engineVersionFrom: 'flag', runningVersion: '1.2.3' },
       }),
       d,
@@ -995,6 +1005,7 @@ describe('cmdBootstrapJournal', () => {
         name: 'J',
         edition: 'ed-2026',
         engineVersion: 'v1',
+        engineCommit: COMMIT,
         engineRepo: 'me/engine',
         authedUser: 'alice',
         secrets: {},
@@ -1018,7 +1029,7 @@ describe('cmdBootstrapJournal', () => {
     expect(existsSync(join(seed, '.github/workflows/site.yml'))).toBe(true);
     const myst = parseDocument(readFileSync(join(seed, 'myst.yml'), 'utf8'));
     expect(myst.getIn(['site', 'template'])).toBe(themeZipUrl());
-    expect(myst.getIn(['project', 'plugins', 0])).toBe(galleryPluginUrl('me/engine', 'v1'));
+    expect(myst.getIn(['project', 'plugins', 0])).toBe(galleryPluginUrl('me/engine', COMMIT));
     expect(myst.getIn(['project', 'title'])).toBe('J');
     expect((out.result.runbook as string[]).join('\n')).not.toContain('collaborators');
     // Each paper's header links back to the website.
@@ -1034,6 +1045,7 @@ describe('cmdBootstrapJournal', () => {
         repo: 'Me/me.github.io',
         tier: 'external',
         engineVersion: 'v1',
+        engineCommit: COMMIT,
         engineRepo: 'me/engine',
         authedUser: 'alice',
         secrets: {},
@@ -1057,6 +1069,7 @@ describe('cmdBootstrapJournal', () => {
         name: 'J',
         edition: 'ed-2026',
         engineVersion: 'v1',
+        engineCommit: COMMIT,
         engineRepo: 'me/engine',
         authedUser: 'alice',
         site: false,
@@ -1088,6 +1101,7 @@ describe('cmdBootstrapJournal', () => {
         tier: 'external',
         edition: 'ed-2026',
         engineVersion: 'v1',
+        engineCommit: COMMIT,
         engineRepo: 'me/engine',
         authedUser: 'alice',
         secrets: {},
@@ -1109,6 +1123,7 @@ describe('cmdBootstrapJournal', () => {
         tier: 'external',
         edition: 'ed-2026',
         engineVersion: 'v1',
+        engineCommit: COMMIT,
         engineRepo: 'me/engine',
         authedUser: 'alice',
         secrets: {},
@@ -1134,6 +1149,7 @@ describe('cmdBootstrapJournal', () => {
         name: 'J',
         edition: 'ed-2026',
         engineVersion: 'v9',
+        engineCommit: COMMIT,
         engineRepo: 'me/engine',
         authedUser: 'alice',
         requireChecks: true,
@@ -1151,12 +1167,14 @@ describe('cmdBootstrapJournal', () => {
     expect(existsSync(join(seed, 'journal.yml'))).toBe(true);
     const pins = parseDocument(readFileSync(join(seed, '.github/actions/engine/pins.yml'), 'utf8'));
     expect(pins.get('journal_repo')).toBe('.');
+    expect(pins.get('engine_version')).toBe('v9'); // the starter paper's
+    expect(pins.get('engine_commit')).toBe(COMMIT);
     // No website: an index over papers in one repo is not built yet.
     expect(existsSync(join(seed, 'pages/index.md'))).toBe(false);
     expect(existsSync(join(seed, '.github/workflows/site.yml'))).toBe(false);
     expect(existsSync(join(seed, 'package.json'))).toBe(false);
     const myst = parseDocument(readFileSync(join(seed, 'myst.yml'), 'utf8'));
-    expect(myst.getIn(['project', 'options', 'oaktree-sapling', 'version'])).toBe('v9'); // the starter paper's
+    expect(myst.hasIn(['project', 'options', 'oaktree-sapling', 'version'])).toBe(false);
     expect(myst.getIn(['project', 'github'])).toBe('https://github.com/me/journal');
     const brand = parseDocument(readFileSync(join(seed, 'brand/brand.yml'), 'utf8'));
     expect(brand.getIn(['site', 'options', 'logo_text'])).toBe('J');
@@ -1181,6 +1199,7 @@ describe('cmdBootstrapJournal', () => {
         tier: 'external',
         name: 'J',
         engineVersion: 'v1',
+        engineCommit: COMMIT,
         engineRepo: 'me/engine',
         authedUser: 'alice',
         requireChecks: true,
@@ -1212,6 +1231,7 @@ describe('cmdBootstrapJournal', () => {
         name: 'J',
         edition: 'ed',
         engineVersion: 'v1',
+        engineCommit: COMMIT,
         engineRepo: 'me/engine',
         authedUser: 'alice',
         requireChecks: true,
@@ -1234,6 +1254,7 @@ describe('cmdBootstrapJournal', () => {
         name: 'J',
         edition: 'ed',
         engineVersion: 'v1',
+        engineCommit: COMMIT,
         engineRepo: 'me/engine',
         authedUser: 'alice',
         requireChecks: true,
@@ -1254,6 +1275,7 @@ describe('cmdBootstrapJournal', () => {
         name: 'J',
         edition: 'ed',
         engineVersion: 'v9',
+        engineCommit: COMMIT,
         engineRepo: 'me/engine',
         authedUser: 'alice',
         requireChecks: true,
@@ -1384,6 +1406,7 @@ describe('a failing setup step', () => {
         name: 'J',
         edition: 'ed-2026',
         engineVersion: 'v1',
+        engineCommit: COMMIT,
         engineRepo: 'me/engine',
         authedUser: 'alice',
         secrets: {},
@@ -1409,6 +1432,7 @@ describe('a failing setup step', () => {
         name: 'J',
         edition: 'ed-2026',
         engineVersion: 'v1',
+        engineCommit: COMMIT,
         engineRepo: 'me/engine',
         authedUser: 'alice',
         requireChecks: true,

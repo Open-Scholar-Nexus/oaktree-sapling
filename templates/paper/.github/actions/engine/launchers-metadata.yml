@@ -1,0 +1,7 @@
+# Written by oak with these workflows, and replaced by `oak upgrade` along with them. Do not edit.
+# https://scholar.nexus/oaktree-sapling/design/paper-ci#design-paper-ci-min-engine
+
+# The release that these workflows come from.
+launchers_version: CHANGE-ME-launchers-version
+# The oldest engine that these workflows are compatible with.
+min_engine_version: v0.4.0-dev.6

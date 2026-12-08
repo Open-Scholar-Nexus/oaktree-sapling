@@ -1,6 +1,7 @@
 name: conformance
 
-# Tests a release of oak on the test paper repo and uploads the result to the release.
+# Tests a release of oak on the test paper repo, attaches the result to the draft release and
+# publishes it when the result is ok. `scripts/cut-engine-release.sh` starts it after each cut.
 # https://scholar.nexus/oaktree-sapling/reference/cli#conformance
 
 on:
@@ -13,9 +14,6 @@ on:
         description: 'Only reset the test repository'
         type: boolean
         default: false
-  workflow_run:
-    workflows: ['cut-engine-release']
-    types: [completed]
 
 permissions:
   contents: read
@@ -27,11 +25,9 @@ concurrency:
 jobs:
   run:
     runs-on: ubuntu-latest
-    # A release cut on main starts this run; a dev release cut from another branch needs a manual run.
-    if: ${{ github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') }}
     environment: conformance
     permissions:
-      contents: write # upload conformance.json to the release
+      contents: write # attach conformance.json to the release and publish it
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -45,27 +41,18 @@ jobs:
       # Tests with the oak built from this checkout.
       - run: npm run bundle
 
-      - name: Pick the release
+      - name: Check the release
         id: r
         env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
-          INPUT_TAG: ${{ inputs.tag }}
-          INPUT_ONLY_RESET: ${{ inputs.only-reset }}
+          TAG: ${{ inputs.tag }}
+          ONLY_RESET: ${{ inputs.only-reset }}
         run: |
-          if [ "$EVENT" = workflow_run ]; then
-            tag=$(gh release list -R "$GITHUB_REPOSITORY" --limit 1 --json tagName --jq '.[0].tagName')
-            only_reset=false
-          else
-            tag=$INPUT_TAG
-            only_reset=$INPUT_ONLY_RESET
-          fi
-          if [ -n "$tag" ] && ! [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-dev\.[0-9]+)?$ ]]; then
-            echo "::error::not a release tag: $tag"
+          if [ -n "$TAG" ] && ! [[ $TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-dev\.[0-9]+)?$ ]]; then
+            echo "::error::not a release tag: $TAG"
             exit 1
           fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "only_reset=$only_reset" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "only_reset=$ONLY_RESET" >> "$GITHUB_OUTPUT"
 
       - name: Test the release, or reset
         id: test
@@ -75,7 +62,7 @@ jobs:
           TAG: ${{ steps.r.outputs.tag }}
           ONLY_RESET: ${{ steps.r.outputs.only_reset }}
           RUN_ID: ${{ github.run_id }}
-          FORK_REPO: ${{ vars.CONFORMANCE_FORK_REPO }} # unset skips the fork preview
+          CONFORMANCE_FORK_REPO: ${{ vars.CONFORMANCE_FORK_REPO }}
           CONFORMANCE_FORK_PAT: ${{ secrets.CONFORMANCE_FORK_PAT }}
         run: |
           # `oak upgrade` pushes to the test repo over https, and the runner has no credential helper.
@@ -85,18 +72,45 @@ jobs:
             exit 0
           fi
           set +e
-          fork=()
-          [ -n "$FORK_REPO" ] && fork=(--fork-repo "$FORK_REPO") # an empty value is refused [R134]
-          node dist/cli.cjs conformance run --repo "$TEST_REPO" --tag "$TAG" --run-id "$RUN_ID" "${fork[@]}" --record conformance.json
+          # oak reads the fork from CONFORMANCE_FORK_REPO and refuses a run without it.
+          node dist/cli.cjs conformance run --repo "$TEST_REPO" --tag "$TAG" --run-id "$RUN_ID" --record conformance.json
           echo "code=$?" >> "$GITHUB_OUTPUT"
 
-      - name: Upload the result to the release
+      - name: Attach the result to the draft release
         # 4: the test repo already pins the release, so nothing ran and the release keeps its result.
         if: ${{ steps.r.outputs.tag != '' && steps.r.outputs.only_reset != 'true' && steps.test.outputs.code != '4' && hashFiles('conformance.json') != '' }}
         env:
           GH_TOKEN: ${{ github.token }} # the PAT cannot write this repo
           TAG: ${{ steps.r.outputs.tag }}
-        run: gh release upload "$TAG" conformance.json --clobber
+        run: |
+          # A published release keeps the result it was published with, and an immutable one
+          # accepts no new files.
+          if [ "$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" != true ]; then
+            echo "::warning::$TAG is already published, so this result is not attached; cut a new tag to test again"
+            exit 0
+          fi
+          gh release upload "$TAG" conformance.json --clobber -R "$GITHUB_REPOSITORY"
+
+      # Reads the result attached to the release, not this run's, so a rerun after a failed
+      # publish publishes. make_latest=legacy keeps an older version from becoming `latest`.
+      - name: Publish the release if it passed
+        if: ${{ steps.r.outputs.tag != '' && steps.r.outputs.only_reset != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.r.outputs.tag }}
+        run: |
+          release=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft,databaseId)
+          if [ "$(jq -r .isDraft <<<"$release")" != true ]; then
+            exit 0
+          fi
+          status=$(gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p conformance.json -O - 2>/dev/null | jq -r '.status // "missing"' || true)
+          if [ "$status" != ok ]; then
+            echo "::warning::$TAG stays a draft: its conformance.json is '${status:-missing}', not ok"
+            exit 0
+          fi
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$(jq -r .databaseId <<<"$release")" \
+            -F draft=false -f make_latest=legacy >/dev/null
+          echo "published $TAG"
 
       # Exit codes [R111].
       - name: Fail if the test failed

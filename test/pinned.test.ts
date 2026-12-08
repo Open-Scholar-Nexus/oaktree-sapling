@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   cacheHome,
-  DEPOSIT_MIN_VERSION,
+  RELEASE_MIN_VERSION,
   handOff,
   readPin,
   runVersion,
@@ -26,25 +26,30 @@ import {
 
 const DEFAULT_REPO = 'Open-Scholar-Nexus/oaktree-sapling';
 
-function paper(version: string | null, engineRepo?: string): string {
+/** The commit that the papers pin, and the one the fake clone checks out by default. */
+const PIN_COMMIT = 'c'.repeat(40);
+
+/** A paper folder whose pins.yml pins `version` (none when null) at `commit`. */
+function paper(version: string | null, engineRepo?: string, commit = PIN_COMMIT): string {
   const dir = mkdtempSync(join(tmpdir(), 'oak-pinned-paper-'));
-  const pin = version === null ? '' : `      version: ${version}\n`;
   writeFileSync(
     join(dir, 'myst.yml'),
-    `version: 1\nproject:\n  options:\n    oaktree-sapling:\n${pin}      edition: e\n`,
+    'version: 1\nproject:\n  options:\n    oaktree-sapling:\n      edition: e\n',
   );
-  if (engineRepo !== undefined) {
-    mkdirSync(join(dir, '.github', 'actions', 'engine'), { recursive: true });
-    writeFileSync(
-      join(dir, '.github', 'actions', 'engine', 'pins.yml'),
-      `engine_repo: ${JSON.stringify(engineRepo)}\n`,
-    );
-  }
+  const lines = [
+    ...(engineRepo !== undefined ? [`engine_repo: ${JSON.stringify(engineRepo)}`] : []),
+    ...(version !== null ? [`engine_version: ${JSON.stringify(version)}`] : []),
+    `engine_commit: ${JSON.stringify(commit)}`,
+  ];
+  mkdirSync(join(dir, '.github', 'actions', 'engine'), { recursive: true });
+  writeFileSync(join(dir, '.github', 'actions', 'engine', 'pins.yml'), lines.join('\n') + '\n');
   return dir;
 }
 
 /** Fakes that record calls; the clone writes a build unless `withBuild` is false. */
-function fakes(opts: { withBuild?: boolean; confirm?: boolean; typst?: boolean } = {}) {
+function fakes(
+  opts: { withBuild?: boolean; confirm?: boolean; typst?: boolean; head?: string } = {},
+) {
   const calls = {
     clones: [] as string[][],
     spawns: [] as { cli: string; argv: string[]; env: NodeJS.ProcessEnv }[],
@@ -59,6 +64,7 @@ function fakes(opts: { withBuild?: boolean; confirm?: boolean; typst?: boolean }
         writeFileSync(join(dest, 'dist', 'cli.cjs'), '');
       }
     },
+    headCommit: () => opts.head ?? PIN_COMMIT,
     typstRuns: () => opts.typst ?? false,
     spawn(cli, argv, env) {
       calls.spawns.push({ cli, argv, env });
@@ -114,11 +120,11 @@ describe('handOff', () => {
     expect(checkout.calls.clones).toEqual([]);
   });
 
-  it('refuses the release subcommands below DEPOSIT_MIN_VERSION, and runs other commands at that pin', async () => {
+  it('refuses the release subcommands below RELEASE_MIN_VERSION, and runs other commands at that pin', async () => {
     {
       const { deps, calls } = fakes();
       await expect(handOff(ctx(paper('v0.2.0'), [], {}, 'release'), deps)).rejects.toThrow(
-        DEPOSIT_MIN_VERSION,
+        RELEASE_MIN_VERSION,
       );
       expect(calls.clones).toEqual([]);
     }
@@ -202,6 +208,34 @@ describe('handOff', () => {
     }
   });
 
+  it('rejects an engine_commit that is not a full commit hash, before any git call', async () => {
+    for (const commit of ['', 'abc123', 'C'.repeat(40), `${'c'.repeat(40)}\nx`]) {
+      const { deps, calls } = fakes();
+      await expect(handOff(ctx(paper('v2.0.0', undefined, commit)), deps)).rejects.toThrow(
+        /not a\s+full commit hash/,
+      );
+      expect(calls.clones).toEqual([]);
+    }
+  });
+
+  it('rejects a malformed engine_commit even when this oak is the pinned version', async () => {
+    const { deps } = fakes();
+    await expect(handOff(ctx(paper('v1.0.0', undefined, 'abc')), deps)).rejects.toThrow(
+      /not a\s+full commit hash/,
+    );
+  });
+
+  it('refuses a clone whose commit is not the pinned one, fresh or cached', async () => {
+    const dir = paper('v2.0.0');
+    const c = ctx(dir);
+    const moved = fakes({ head: 'd'.repeat(40) });
+    await expect(handOff(c, moved.deps)).rejects.toThrow(/tag moved/);
+    expect(moved.calls.spawns).toEqual([]);
+    // The clone stays in the cache, and a second run checks it again without fetching.
+    await expect(handOff(c, moved.deps)).rejects.toThrow(/tag moved/);
+    expect(moved.calls.clones).toHaveLength(1);
+  });
+
   it('accepts a dev release tag', async () => {
     const { deps, calls } = fakes();
     expect(await handOff(ctx(paper('v0.3.0-dev.12')), deps)).toBe(7);
@@ -251,23 +285,28 @@ describe('readPin', () => {
     expect(readPin(sub, DEFAULT_REPO)).toMatchObject({
       engineRepo: 'fork/oaktree-sapling',
       version: 'v1.0.0',
+      commit: PIN_COMMIT,
     });
   });
 
+  it("defaults engine_repo to oak's own", () => {
+    expect(readPin(paper('v1.0.0'), DEFAULT_REPO)?.engineRepo).toBe(DEFAULT_REPO);
+  });
+
   it('stops at the repo root', () => {
-    const outer = paper(null, 'outside/oaktree-sapling');
+    const outer = paper('v1.0.0', 'outside/oaktree-sapling');
     const repo = join(outer, 'repo');
     mkdirSync(join(repo, '.git'), { recursive: true });
-    writeFileSync(join(repo, 'myst.yml'), readFileSync(join(paper('v1.0.0'), 'myst.yml')));
-    expect(readPin(repo, DEFAULT_REPO)?.engineRepo).toBe(DEFAULT_REPO);
+    writeFileSync(join(repo, 'myst.yml'), readFileSync(join(outer, 'myst.yml')));
+    expect(readPin(repo, DEFAULT_REPO)).toBeUndefined();
   });
 
   it('outside a git repo, reads only the paper folder pins.yml', () => {
-    const outer = paper(null, 'outside/oaktree-sapling');
+    const outer = paper('v1.0.0', 'outside/oaktree-sapling');
     const sub = join(outer, 'p');
     mkdirSync(sub);
-    writeFileSync(join(sub, 'myst.yml'), readFileSync(join(paper('v1.0.0'), 'myst.yml')));
-    expect(readPin(sub, DEFAULT_REPO)?.engineRepo).toBe(DEFAULT_REPO);
+    writeFileSync(join(sub, 'myst.yml'), readFileSync(join(outer, 'myst.yml')));
+    expect(readPin(sub, DEFAULT_REPO)).toBeUndefined();
   });
 });
 

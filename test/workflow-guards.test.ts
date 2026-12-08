@@ -55,32 +55,56 @@ function run(script: string, env: Record<string, string>, cwd?: string) {
   return { code: r.status ?? 1, out: (r.stdout ?? '') + (r.stderr ?? '') };
 }
 
-/** Runs the engine action's ref step with `yq` stubbed to print `value` for myst.yml and `min`
- *  for pins.yml, and a real GITHUB_OUTPUT file. */
-function refStep(value: string, min = '') {
-  const script = stepScript('.github/actions/engine/action.yml', 'ref');
+const PINNED_COMMIT = 'c'.repeat(40);
+
+/** Runs the engine action's pin step with `yq` stubbed to print `value` for `engine_version`,
+ *  `min` for `min_engine_version` (only from launchers-metadata.yml) and `commit` for
+ *  `engine_commit`, and a real GITHUB_OUTPUT file. `meta: false` leaves launchers-metadata.yml
+ *  out. */
+function refStep(
+  value: string,
+  min = '',
+  commit = PINNED_COMMIT,
+  engine = 'o/engine',
+  meta = true,
+) {
+  const script = stepScript('.github/actions/engine/action.yml', 'pin');
   const dir = mkdtempSync(join(tmpdir(), 'oak-ref-'));
+  if (meta) {
+    mkdirSync(join(dir, '.github/actions/engine'), { recursive: true });
+    writeFileSync(join(dir, '.github/actions/engine/launchers-metadata.yml'), '');
+  }
   const bin = mkdtempSync(join(tmpdir(), 'oak-bin-'));
-  writeFileSync(join(dir, 'myst.yml'), 'project: {}');
+  // `min_engine_version` is matched first: it contains `engine_version`.
   writeFileSync(
     join(bin, 'yq'),
-    `#!/bin/sh\ncase "$2" in *pins.yml) printf '%s' "$YQ_MIN" ;; *) printf '%s' "$YQ_VALUE" ;; esac\n`,
+    '#!/bin/sh\ncase "$1" in\n' +
+      '  *min_engine_version*) case "$2" in *launchers-metadata.yml) printf "%s" "$YQ_MIN" ;; esac ;;\n' +
+      '  *engine_version*) printf "%s" "$YQ_VALUE" ;;\n' +
+      '  *engine_commit*) printf "%s" "$YQ_COMMIT" ;;\n' +
+      '  *engine_repo*) printf "%s" "$YQ_ENGINE" ;;\n' +
+      'esac\n',
   );
   chmodSync(join(bin, 'yq'), 0o755);
   const outFile = join(dir, 'gh_output');
   writeFileSync(outFile, '');
   const r = run(
     script,
-    { PATH: `${bin}:${process.env.PATH}`, YQ_VALUE: value, YQ_MIN: min, GITHUB_OUTPUT: outFile },
+    {
+      PATH: `${bin}:${process.env.PATH}`,
+      YQ_VALUE: value,
+      YQ_MIN: min,
+      YQ_COMMIT: commit,
+      YQ_ENGINE: engine,
+      GITHUB_OUTPUT: outFile,
+    },
     dir,
   );
   return { ...r, output: readFileSync(outFile, 'utf8') };
 }
 
-describe('the engine action refuses a malformed ref before echoing it ([R155])', () => {
-  const script = stepScript('.github/actions/engine/action.yml', 'ref');
-
-  // [R41]: myst.yml is ungated, so the rule holds on every event.
+describe('the engine action refuses a malformed pin before echoing it ([R155])', () => {
+  // [R41]: a pull request can change its pins.yml, so the rule holds on every event.
   it('refuses an unmerged oak pull request, a raw commit or a branch, on any event', () => {
     for (const v of ['refs/pull/7/merge', 'a'.repeat(40), 'main']) {
       const r = refStep(v);
@@ -97,6 +121,13 @@ describe('the engine action refuses a malformed ref before echoing it ([R155])',
       expect(r.out).toContain('need v0.3.0-dev.1 or newer');
       expect(r.output).toBe('');
     }
+  });
+
+  it('refuses a missing launchers-metadata.yml, naming the file', () => {
+    const r = refStep('v1.0.0', '', PINNED_COMMIT, 'o/engine', false);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('launchers-metadata.yml is missing; run oak upgrade');
+    expect(r.output).toBe('');
   });
 
   it('allows min_engine_version and above, its dev releases included', () => {
@@ -117,24 +148,58 @@ describe('the engine action refuses a malformed ref before echoing it ([R155])',
     }
   });
 
-  it('reads the myst.yml in paper-dir, and names it when the version is missing', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'oak-ref-'));
-    const bin = mkdtempSync(join(tmpdir(), 'oak-bin-'));
-    // yq prints the file it was given, so the test sees which myst.yml the step read.
-    writeFileSync(join(bin, 'yq'), '#!/bin/sh\nprintf "%s" "$2" > yq-arg\n');
-    chmodSync(join(bin, 'yq'), 0o755);
-    const r = run(script, { PATH: `${bin}:${process.env.PATH}`, PAPER_DIR: 'papers/one' }, dir);
-    expect(readFileSync(join(dir, 'yq-arg'), 'utf8')).toBe('papers/one/myst.yml');
-    expect(r.code).toBe(1);
-    expect(r.out).toContain('missing from papers/one/myst.yml');
+  it('refuses an engine_commit that is not a full lowercase hash, or injects a line', () => {
+    for (const c of ['', 'abc123', 'C'.repeat(40), `${PINNED_COMMIT}\ninjected=PWNED`]) {
+      const r = refStep('v1.2.3', '', c);
+      expect(r.code, JSON.stringify(c)).toBe(1);
+      expect(r.out).toContain('not a full commit hash');
+      expect(r.output).toBe('');
+    }
   });
 
-  it('writes exactly one ref= line for the versions a paper actually pins', () => {
+  it('refuses an engine_repo that is not owner/name, so no line is forged', () => {
+    for (const engine of [`o/e\ncommit=${'d'.repeat(40)}`, '../x']) {
+      const r = refStep('v1.2.3', '', PINNED_COMMIT, engine);
+      expect(r.code, JSON.stringify(engine)).toBe(1);
+      expect(r.output).toBe('');
+    }
+  });
+
+  it('writes one ref= and one commit= line for the versions a paper actually pins', () => {
     for (const v of ['v1.2.3', 'v0.0.0-dev.35']) {
       const r = refStep(v);
       expect(r.code).toBe(0);
-      expect(r.output.trim()).toBe(`ref=${v}`);
+      const lines = r.output.trim().split('\n');
+      expect(lines.filter((l) => l.startsWith('ref='))).toEqual([`ref=${v}`]);
+      expect(lines.filter((l) => l.startsWith('commit='))).toEqual([`commit=${PINNED_COMMIT}`]);
     }
+  });
+});
+
+describe('the engine action runs only the pinned commit', () => {
+  const script = stepScript('.github/actions/engine/action.yml', 'commit');
+  /** A checkout at `.engine` with one commit; returns the directory above it and the commit. */
+  function engineCheckout(): { dir: string; head: string } {
+    const dir = mkdtempSync(join(tmpdir(), 'oak-engine-co-'));
+    const engine = join(dir, '.engine');
+    const git = (...args: string[]) =>
+      spawnSync('git', ['-C', engine, ...args], { encoding: 'utf8' }).stdout.trim();
+    mkdirSync(engine);
+    spawnSync('git', ['-c', 'init.defaultBranch=main', 'init', '-q', engine]);
+    git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'x');
+    return { dir, head: git('rev-parse', 'HEAD') };
+  }
+
+  it('passes when the tag still points at the pinned commit', () => {
+    const { dir, head } = engineCheckout();
+    expect(run(script, { REF: 'v1.2.3', COMMIT: head }, dir).code).toBe(0);
+  });
+
+  it('stops when the tag moved', () => {
+    const { dir } = engineCheckout();
+    const r = run(script, { REF: 'v1.2.3', COMMIT: PINNED_COMMIT }, dir);
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('the tag moved');
   });
 });
 
@@ -376,11 +441,18 @@ describe('the engine action returns the verb result', () => {
 });
 
 describe('the templates declare the oldest engine they run with', () => {
-  it('pins.yml names a release tag, which bootstrap and upgrade carry into a repo', async () => {
+  it('launchers-metadata.yml names a release tag, which bootstrap carries into a repo', async () => {
     const { readMinEngine } = await import('../src/upgrade.js');
-    const { renderPaperTemplate } = await import('../src/bootstrap.js');
+    const { renderPaperTemplate, LAUNCHERS_METADATA_PATH } = await import('../src/bootstrap.js');
     const min = readMinEngine(SHIM);
     expect(min).toMatch(ENGINE_VERSION);
+    const meta = parseDocument(readFileSync(join(SHIM, LAUNCHERS_METADATA_PATH), 'utf8'));
+    expect(meta.get('min_engine_version')).toBe(min);
+    expect(
+      parseDocument(readFileSync(join(SHIM, '.github/actions/engine/pins.yml'), 'utf8')).has(
+        'min_engine_version',
+      ),
+    ).toBe(false);
     const repo = mkdtempSync(join(tmpdir(), 'oak-min-'));
     renderPaperTemplate(SHIM, repo, {
       engineRepo: 'me/engine',
@@ -390,6 +462,8 @@ describe('the templates declare the oldest engine they run with', () => {
       edition: 'e',
     });
     expect(readMinEngine(repo)).toBe(min);
+    const written = parseDocument(readFileSync(join(repo, LAUNCHERS_METADATA_PATH), 'utf8'));
+    expect(written.get('launchers_version')).toBe('v9.9.9');
   });
 });
 

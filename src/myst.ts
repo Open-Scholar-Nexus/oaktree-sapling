@@ -68,7 +68,7 @@ export function createMystEdge(): MystEdge {
         const site = !opts.exportsOnly;
         if (site) await findCurrentSiteAndLoad(session, dir);
 
-        // myst's `build` logs a failed export and carries on, and its HTML build ends the
+        // myst's `build` logs a failed export and continues, and its HTML build ends the
         // process, so oak runs the exports itself and reports them before the site.
         const exports =
           opts.exportsOnly || opts.all

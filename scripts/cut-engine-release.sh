@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Cuts a release: builds oak and typst, tests them, commits both to a new commit off HEAD,
-# tags it and creates the GitHub release. Branches never move. Runs locally or from the
-# cut-engine-release workflow [R57].
+# Cuts a release: builds oak and typst, tests them, commits both on a new commit off HEAD and
+# tags it, then creates the GitHub release as a draft and starts conformance, which publishes the
+# release if it passes. Branches never move. Runs locally or from the cut-engine-release workflow
+# [R57].
 #
 #   scripts/cut-engine-release.sh v0.3.0-dev.4   # pre-release
 #   scripts/cut-engine-release.sh v1.2.0
@@ -12,7 +13,7 @@ set -euo pipefail
 version="${1:-}"
 cd "$(cd "$(dirname "$0")/.." && pwd)"
 
-# ENGINE_VERSION in src/schema.ts.
+# The same pattern as ENGINE_VERSION in src/schema.ts.
 if [[ ! "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-dev\.[0-9]+)?$ ]]; then
   echo "::error::version must look like v1.2.0 or v1.2.0-dev.4 (got '${version:-<empty>}')" >&2
   exit 1
@@ -21,29 +22,21 @@ fi
 # An existing tag is never moved, pre-releases included: a version names one build.
 if git rev-parse -q --verify "refs/tags/$version" >/dev/null 2>&1 \
    || git ls-remote --exit-code --tags origin "refs/tags/$version" >/dev/null 2>&1; then
-  echo "::error::tag $version already exists, bump the version (dev releases accumulate)" >&2
+  echo "::error::tag $version already exists. Cut a new version." >&2
   exit 1
 fi
 
-# The build writes only ignored paths, so the release is exactly HEAD plus the build.
+# The build writes only ignored paths, so the release is HEAD plus dist/cli.cjs and bin/ (typst, its
+# license and notice).
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-  echo "::error::working tree has uncommitted tracked changes, commit or stash first" >&2
+  echo "::error::tracked files have uncommitted changes. Commit or stash them first." >&2
   exit 1
 fi
 src_sha="$(git rev-parse HEAD)"
 
 # The tests render with the typst binary that ships in the release [R34] [R66].
-typst_version="$(tr -d '[:space:]' < typst.version)"
-typst_asset="typst-x86_64-unknown-linux-musl"
-echo "fetching typst ${typst_version} (${typst_asset})"
-mkdir -p bin
-tmp_typst="$(mktemp -d)"
-curl -fsSL "https://github.com/typst/typst/releases/download/v${typst_version}/${typst_asset}.tar.xz" \
-  | tar -xJ -C "$tmp_typst"
-install -m 0755 "$tmp_typst/${typst_asset}/typst" bin/typst
-rm -rf "$tmp_typst"
+scripts/fetch-typst.sh
 export PATH="$PWD/bin:$PATH"
-bin/typst --version
 
 # The bundle reports the release's version with `oak --version`.
 export OAK_VERSION="${version#v}"
@@ -59,9 +52,10 @@ export GIT_AUTHOR_NAME="${GIT_AUTHOR_NAME:-oak-release-bot}"
 export GIT_AUTHOR_EMAIL="${GIT_AUTHOR_EMAIL:-oak-release-bot@users.noreply.github.com}"
 export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME"
 export GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
-# Unstage on any exit, so the build cannot ride the next local commit onto a branch [R112].
-trap 'git reset -q -- dist/cli.cjs bin/typst 2>/dev/null || true' EXIT
-git add -f dist/cli.cjs bin/typst
+# The trap unstages dist/ and bin/ on any exit, so they never go into the next local
+# commit [R112].
+trap 'git reset -q -- dist/ bin/ 2>/dev/null || true' EXIT
+git add -f dist/cli.cjs dist/THIRD-PARTY-LICENSES.txt bin/typst bin/typst.LICENSE bin/typst.NOTICE
 tree="$(git write-tree)"
 leaf="$(git commit-tree "$tree" -p "$src_sha" -m "release: $version (engine bundle + typst)")"
 git reset -q
@@ -69,9 +63,11 @@ git reset -q
 git tag -a "$version" -m "$version" "$leaf"
 git push origin "refs/tags/$version"
 
+# Created as a draft: conformance attaches its result, then publishes the release. A published
+# immutable release accepts no new files.
 prerelease=()
 [[ "$version" == *-* ]] && prerelease=(--prerelease)
-if ! gh release create "$version" "${prerelease[@]}" \
+if ! gh release create "$version" "${prerelease[@]}" --draft --verify-tag \
   --title "$version" \
   --notes "The build (\`dist/cli.cjs\`, \`bin/typst\`) is committed at this tag."; then
   echo "release creation failed; removing the tag so $version can be cut again" >&2
@@ -80,4 +76,14 @@ if ! gh release create "$version" "${prerelease[@]}" \
   exit 1
 fi
 
-echo "cut $version at ${leaf} (source ${src_sha})"
+echo "cut $version at ${leaf} (source ${src_sha}), as a draft"
+
+# Conformance runs from main, or from staging for a cut from staging (RELEASING.md).
+source_branch="${GITHUB_REF_NAME:-$(git rev-parse --abbrev-ref HEAD)}"
+conformance_ref=main
+[ "$source_branch" = staging ] && conformance_ref=staging
+if gh workflow run conformance.yml --ref "$conformance_ref" -f tag="$version"; then
+  echo "started conformance on $version from $conformance_ref; it publishes the release if it passes"
+else
+  echo "::warning::could not start conformance. Start it with: gh workflow run conformance.yml --ref $conformance_ref -f tag=$version" >&2
+fi

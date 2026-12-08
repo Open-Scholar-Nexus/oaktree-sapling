@@ -164,7 +164,7 @@ export const usage = (): string =>
   `                    and branding applied (the same config its CI builds). Reloads as you\n` +
   `                    edit; Ctrl-C stops it. Run in the journal repo, it previews the\n` +
   `                    journal website instead.\n` +
-  `  validate, build, start and the release subcommands run the oak version the paper's myst.yml\n` +
+  `  validate, build, start and the release subcommands run the oak version the paper's pins.yml\n` +
   `  pins, fetched once into ~/.cache/oak.\n` +
   `  OAK_USE_RUNNING=1 runs this oak instead of fetching, for developing oak itself.\n` +
   `\n` +
@@ -214,7 +214,7 @@ export const flagTakesNoValue = (name: string): string => `--${name} takes no va
 
 export const version = (v: string): string => `oak ${v}`;
 
-/** An argument `oak <verb>` does not read; `near` is the closest flag it does, if any. */
+/** An argument that `oak <verb>` does not read; `near` is the closest flag it does, if any. */
 export const unknownArg = (verb: string, arg: string, near: string | null): string =>
   `oak ${verb} does not take ${arg.startsWith('-') ? `the flag ${arg}` : `'${arg}'`}` +
   `${near ? `; did you mean ${near}?` : '.'}\n${seeHelp}`;
@@ -329,6 +329,11 @@ export const declared = {
 };
 
 export const bootstrap = {
+  /** `git ls-remote` found no such tag in the engine repository. */
+  noEngineTag: (engineRepo: string, tag: string): string =>
+    `oak bootstrap: ${engineRepo} has no tag ${tag}, so there is no commit to pin. Name a ` +
+    `release with --engine-version.`,
+
   // refusals, before anything is created
   journalRequired:
     'oak bootstrap paper: pass --journal <owner/journal-repo>, the journal this paper ' +
@@ -412,7 +417,7 @@ export const bootstrap = {
     `  ○ turn on GitHub Pages for the journal website (${siteUrl}) and link it from the repo page`,
   planNoSite: '  ○ no journal website (--no-site)',
 
-  // the issue labels oak creates, shown in the repo's labels list
+  // the issue labels that oak creates, shown in the repo's labels list
   labelZenodoFailed: 'A Zenodo publish run failed and needs editor attention',
 
   // the repo descriptions, shown on GitHub
@@ -552,22 +557,29 @@ export const upgrade = {
     `oak upgrade: could not look up the newest release of ${engineRepo} (${why}); nothing was ` +
     `changed. Check the network and \`gh auth status\`, or pass --to <tag>.`,
 
-  /** `--files-only` would leave a version the engine action refuses. */
-  badPin: (pin: string): string =>
-    `oak upgrade: myst.yml pins ${JSON.stringify(pin.slice(0, 60))}, not a release tag like ` +
-    `v1.2.3 or v1.2.3-dev.4, and --files-only leaves it; nothing was changed. Run it without ` +
-    `--files-only, which moves the version too.`,
+  /** The newest release's `conformance.json` does not say `ok`. */
+  latestNotPassed: (engineRepo: string, tag: string, status: string): string =>
+    `${engineRepo}'s newest release ${tag} has conformance ${JSON.stringify(status.slice(0, 40))}, ` +
+    `not ok, so oak upgrade does not pick it; nothing was changed. Pass --to <tag> to name a ` +
+    `release.`,
 
-  /** Releases v0.3.0-dev.7 to v0.3.0-dev.13 write their minimum as `v0.3.0-0`. */
+  /** `--files-only` would keep a pin that the engine action refuses. */
+  badPin: (pin: string, commit: string): string =>
+    `oak upgrade: pins.yml pins ${JSON.stringify(pin.slice(0, 60))} at commit ` +
+    `${JSON.stringify(commit.slice(0, 60))}, not a release tag like v1.2.3 with its full commit ` +
+    `hash, and --files-only leaves it; nothing was changed. Run it without --files-only, which ` +
+    `writes both.`,
+
+  /** The target's minimum is not an engine version. */
   badMinimum: (min: string, target: string): string =>
-    `oak upgrade: pins.yml at ${target} names min_engine_version ${JSON.stringify(min.slice(0, 60))}, ` +
+    `oak upgrade: launchers-metadata.yml at ${target} names min_engine_version ${JSON.stringify(min.slice(0, 60))}, ` +
     `which this oak cannot compare with a version; nothing was changed. Pass --to <tag> naming ` +
     `a newer release.`,
 
   /** The pin this run leaves is older than the workflows it leaves need. */
   belowMinimum: (pin: string, min: string, filesOnly: boolean): string =>
     `oak upgrade: the workflows need engine ${min} or newer, and this run would leave ` +
-    `myst.yml at ${pin}; nothing was changed. ` +
+    `pins.yml at ${pin}; nothing was changed. ` +
     (filesOnly
       ? `Run it without --files-only, which moves the version too.`
       : `Pass --to <tag> naming ${min} or newer.`),
@@ -580,7 +592,10 @@ export const upgrade = {
         : `: the newest release of ${engineRepo} right now, no --to given (pass --to <tag> to pick one)`
     }`,
   planBumpVersion: (from: string, target: string): string =>
-    `  ○ set the engine version in myst.yml: ${from || '(unset)'} → ${target}`,
+    `  ○ set the engine version and its commit in pins.yml: ${from || '(unset)'} → ${target}`,
+  planCommitMoved: (target: string, from: string, to: string): string =>
+    `  ⚠ ${target} now points at commit ${to.slice(0, 12)}, not ${from.slice(0, 12)} as pinned: ` +
+    `the tag moved. Pin the new commit only if you know why it moved.`,
   planResync: (count: number, target: string, files: string): string =>
     `  ○ restore ${count} engine-managed file(s) that no longer match the ${target} template: ${files}`,
   planFilesMatch: (target: string): string =>
@@ -594,8 +609,9 @@ export const upgrade = {
 
   prTitle: (target: string): string => `Upgrade engine to ${target}`,
   prBodyHeader: (target: string): string => `Moves this repo to engine \`${target}\`.`,
-  prBodyVersion: (target: string): string =>
-    `- sets \`project.options.oaktree-sapling.version\` → \`${target}\` in myst.yml`,
+  prBodyVersion: (target: string, commit: string): string =>
+    `- sets \`engine_version\` → \`${target}\` and \`engine_commit\` → \`${commit}\` in ` +
+    `\`.github/actions/engine/pins.yml\``,
   prBodyFiles: (target: string): string =>
     `- restores these engine-managed files to their ${target} version (a code owner must approve changes under \`.github/\`):`,
   planExtraFiles: (extra: string[]): string =>
@@ -655,7 +671,8 @@ const WITHOUT_JOURNAL: Record<JournalVerb, string> = {
   'deploy-preview': "a preview without the journal's settings",
 };
 
-/** A template URL myst cannot fetch, and what to write (`unfetchableTemplateUrl` in compose.ts). */
+/** A template URL that myst cannot fetch, and what to write (`unfetchableTemplateUrl` in
+ *  compose.ts). */
 function templateUnfetchable(value: string, fix: string | undefined): string {
   return (
     `typst template "${value}" cannot be fetched: myst downloads a template URL only when it ` +
@@ -671,7 +688,7 @@ export const build = {
     'deployed until it is set',
   finishFailed: (why: string): string =>
     `oak build: the site was built, but preparing it for upload failed (${why})`,
-  /** Exports myst did not write (`runBuild`). `reason` is myst's first error, which may belong
+  /** Exports that myst did not write (`runBuild`). `reason` is myst's first error, which may belong
    *  to another export. */
   exportFailed: (
     missing: Array<{ id?: string; format: string; output: string }>,
@@ -685,7 +702,7 @@ export const build = {
       (reason ? `myst's error: ${reason}` : 'myst reported no error; see its log above.')
     );
   },
-  /** The chosen typst template is a URL myst cannot fetch (`runBuild`). */
+  /** The chosen typst template is a URL that myst cannot fetch (`runBuild`). */
   templateUnfetchable: (value: string, fix: string | undefined): string =>
     `oak build: the ${templateUnfetchable(value, fix)}`,
   /** oak's install lacks `templates/typst`, which every release and npm package ships. */
@@ -704,21 +721,22 @@ export const build = {
     `--paper <path to the paper>.\n` +
     `What this repo is for: ${docsUrl(DOCS.journalStart)}`,
 
-  /** The paper's `project.options.oaktree-sapling` version or edition is missing. */
-  missingEngineCoordinate: (field: 'version' | 'edition', mystPath: string): string =>
-    `oak: ${mystPath} has no engine ${field}. Add the \`${field}:\` line back under ` +
-    `\`project.options.oaktree-sapling\` (\`oak bootstrap paper\` writes ` +
-    `${field === 'version' ? 'it and the edition' : 'it and the version'} when it creates a ` +
-    `paper, and \`oak upgrade\` is what changes the version afterwards).\n` +
-    (field === 'version'
-      ? `It names the engine release that builds this paper, e.g. \`version: v0.1.0\`.`
-      : `It names which of the journal's editions this paper appears in; the ids are the ` +
-        `filenames under editions/ in the journal repo.`),
+  /** The paper's `project.options.oaktree-sapling.edition` is missing. */
+  missingEdition: (mystPath: string): string =>
+    `oak: ${mystPath} has no edition. Add the \`edition:\` line back under ` +
+    `\`project.options.oaktree-sapling\` (\`oak bootstrap paper\` writes it when it creates a ` +
+    `paper).\nIt names which of the journal's editions this paper appears in; the ids are the ` +
+    `filenames under editions/ in the journal repo.`,
 
-  badEngineVersion: (got: string, mystPath: string): string =>
-    `project.options.oaktree-sapling.version is ${JSON.stringify(got.slice(0, 60))} in ${mystPath}. ` +
-    `Pin a release tag like v1.2.3 or v1.2.3-dev.4, as the paper's CI does; \`oak upgrade\` ` +
-    `sets one.`,
+  /** No `pins.yml`, or no `engine_version` in it. */
+  missingEngineVersion: (paperRoot: string): string =>
+    `oak: no engine version for the paper at ${paperRoot}: .github/actions/engine/pins.yml is ` +
+    `missing or has no \`engine_version:\`. \`oak bootstrap paper\` writes it with ` +
+    `\`engine_commit:\`, and \`oak upgrade\` changes both.`,
+
+  badEngineVersion: (got: string, pinsPath: string): string =>
+    `engine_version is ${JSON.stringify(got.slice(0, 60))} in ${pinsPath}. Pin a release tag ` +
+    `like v1.2.3 or v1.2.3-dev.4, as the paper's CI does; \`oak upgrade\` sets one.`,
 
   badEdition: (got: string, mystPath: string): string =>
     `project.options.oaktree-sapling.edition is ${JSON.stringify(got.slice(0, 40))} in ${mystPath}. ` +
@@ -767,16 +785,11 @@ export const build = {
   preflightFailed: (findings: string): string =>
     `oak build: pre-flight validation failed:\n${findings}`,
 
-  /** The version and edition the paper declares differ from the merged config's: an extended
-   *  layer overrides `project.options`. */
-  coordinateMismatch: (
-    version: string,
-    edition: string,
-    resolvedVersion: string,
-    resolvedEdition: string,
-  ): string =>
-    `options.oaktree-sapling mismatch: the CI workflow read {version:${version}, edition:${edition}} ` +
-    `but the merged config has {version:${resolvedVersion}, edition:${resolvedEdition}}. ` +
+  /** The edition that the paper declares differs from the merged config's: an extended layer
+   *  overrides `project.options`. */
+  coordinateMismatch: (edition: string, resolvedEdition: string): string =>
+    `options.oaktree-sapling mismatch: the paper's myst.yml has {edition:${edition}} but the ` +
+    `merged config has {edition:${resolvedEdition}}. ` +
     `An extended config is likely overriding project.options.`,
 
   coordinateMissingFromResolved:
@@ -802,7 +815,6 @@ export const build = {
 /** zod's messages for the values oak reads from myst.yml, journal.yml and pins.yml (schema.ts). */
 export const schema = {
   editionId: 'must be a plain name (letters, digits, . _ -)',
-  engineVersion: 'must be a release tag like v1.2.3 or v1.2.3-dev.4',
   paperLinkOption:
     'must be a myst.yml option name: lowercase letters, digits and _, starting with a letter',
   paperLinkRelation:
@@ -844,8 +856,8 @@ export const start = {
     `previous version: ${message}`,
 };
 
-/** `oak build`, `validate`, `start` and `release` handing the command to the oak version the
- *  paper pins, and `oak bootstrap` to the one `--engine-version` names. */
+/** `oak build`, `validate`, `start` and `release` handing the command to the oak version that
+ *  the paper pins, and `oak bootstrap` to the one that `--engine-version` names. */
 export const pinned = {
   running: (
     verb: HandoffVerb,
@@ -855,7 +867,7 @@ export const pinned = {
     current: string,
   ): string =>
     `oak ${verb}: running oak ${pin.version} from ${pin.engineRepo}, the version ` +
-    `${source.kind === 'paper' ? 'myst.yml pins' : '--engine-version names'} (${dir}). Set ` +
+    `${source.kind === 'paper' ? 'pins.yml pins' : '--engine-version names'} (${dir}). Set ` +
     `OAK_USE_RUNNING=1 to run this oak (${current}).`,
 
   downloading: (verb: HandoffVerb, pin: PinnedEngine, dir: string): string =>
@@ -875,8 +887,18 @@ export const pinned = {
     `oak ${verb}: the oak version in ${where} is ${JSON.stringify(got.slice(0, 60))}; pin a ` +
     `release tag like v1.2.3 or v1.2.3-dev.4.`,
 
-  belowDepositMin: (verb: HandoffVerb, got: string, min: string): string =>
-    `oak ${verb}: myst.yml pins oak ${got}, and oak ${verb} needs ${min} or later, since older ` +
+  badCommit: (verb: HandoffVerb, got: string, pinsPath: string): string =>
+    `oak ${verb}: engine_commit in ${pinsPath} is ${JSON.stringify(got.slice(0, 60))}, not a ` +
+    `full commit hash. Run oak upgrade, which writes the version and its commit together.`,
+
+  commitMismatch: (verb: HandoffVerb, pin: PinnedEngine, head: string, dir: string): string =>
+    `oak ${verb}: ${pin.engineRepo} ${pin.version} is commit ${head.slice(0, 12)} in ${dir}, and ` +
+    `pins.yml pins ${String(pin.commit).slice(0, 12)}: the tag moved after the pin was written, ` +
+    `or the cached copy is out of date. Delete ${dir} and run again; if it still differs, tell ` +
+    `the journal's editors.`,
+
+  belowReleaseMin: (verb: HandoffVerb, got: string, min: string): string =>
+    `oak ${verb}: pins.yml pins oak ${got}, and oak ${verb} needs ${min} or later, since older ` +
     `ones can build the paper beside the Zenodo token. Run oak upgrade on the paper repo, ` +
     `merge its pull request, and push a new tag.`,
 
@@ -887,12 +909,12 @@ export const pinned = {
 
   fetchFailed: (verb: HandoffVerb, pin: PinnedEngine, source: PinSource, why: string): string =>
     `oak ${verb}: could not fetch oak ${pin.version} from ${pin.engineRepo} (${why}). Check ` +
-    `${source.kind === 'paper' ? 'the version in myst.yml' : '--engine-version'}, or set ` +
+    `${source.kind === 'paper' ? 'engine_version in pins.yml' : '--engine-version'}, or set ` +
     `OAK_USE_RUNNING=1 to run this oak.`,
 
   noBuild: (verb: HandoffVerb, pin: PinnedEngine, source: PinSource, dir: string): string =>
     `oak ${verb}: ${pin.engineRepo} ${pin.version} has no build (no dist/cli.cjs in ${dir}); ` +
-    `${source.kind === 'paper' ? 'pin a release tag in myst.yml' : 'name a release tag'}.`,
+    `${source.kind === 'paper' ? 'pin a release tag in pins.yml' : 'name a release tag'}.`,
 };
 
 // ── oak validate ──
@@ -1306,8 +1328,8 @@ export const workflow = {
     `the journal commit the PDF was built from (${at}) could not be fetched (${why}). Re-run ` +
     `the whole workflow, so the build and the deposit read the same journal commit.`,
 
-  /** The DOI pull request `gh.openDoiPr` opens. GitHub starts no checks on a pull request a
-   *  workflow opens, so in Actions the body says why. */
+  /** The DOI pull request that `gh.openDoiPr` opens. GitHub starts no checks on a pull request
+   *  that a workflow opens, so in Actions the body says why. */
   doiPrTitle: 'Reserve Zenodo DOI',
   doiCommitMessage: (conceptDoi: string): string => `chore: reserve Zenodo DOI ${conceptDoi}`,
   doiPrChecksSkipped:
@@ -1321,7 +1343,7 @@ export const workflow = {
             '<details>',
             '<summary>Why are the checks not running?</summary>',
             '',
-            'GitHub starts no checks on a pull request a workflow opens. This one changes only ' +
+            'GitHub starts no checks on a pull request that a workflow opens. This one changes only ' +
               'the DOI in `myst.yml`, so the workflow skipped the Journal checks, and the other ' +
               'checks are not needed to merge. If the Journal checks are missing, close and ' +
               'reopen this pull request to run them.',
@@ -1351,7 +1373,7 @@ export const workflow = {
   releaseCommitComment: (url: string, published: boolean): string =>
     published ? `Zenodo record published: ${url}` : `Zenodo draft populated: ${url}`,
   releaseFailureIssue: (tag: string): string => `Zenodo publish failed for ${tag}`,
-  /** The notes of the GitHub release the deposit files are attached to. */
+  /** The notes of the GitHub release that the deposit files are attached to. */
   releaseNotes: 'The files deposited on Zenodo for this version.',
   releaseFailureIssueFailed: (message: string): string =>
     `oak release deposit: the deposit failed, and opening the issue that says so failed too (${message})`,
@@ -1449,8 +1471,8 @@ export const workflow = {
   /** `tag` is the tag that was read, or null for the default branch. */
   releaseNotPaper: (repo: string, tag: string | null): string =>
     `oak release: ${repo} is not an oak paper repo: ` +
-    `${tag ? `at ${tag}` : 'on the default branch'} it has no myst.yml naming an oak ` +
-    `version (project.options.oaktree-sapling.version). Check --repo, or pass --repo ` +
+    `${tag ? `at ${tag}` : 'on the default branch'} it has no myst.yml, or no ` +
+    `.github/actions/engine/pins.yml naming an oak version (engine_version). Check --repo, or pass --repo ` +
     `<owner>/<paper-repo> to publish from any folder: oak clones it into a temporary folder.`,
   releaseTagNoDoi: (tag: string, repo: string): string =>
     `oak release: ${tag} on ${repo} has no Zenodo DOI in its myst.yml, so it was tagged before ` +
@@ -1631,6 +1653,10 @@ export const workflow = {
     'set per paper repo: `oak bootstrap paper` accepts the same flags, or set them in the ' +
     "paper repo's environment settings.",
   conformanceResetArgs: 'oak conformance reset: --repo <owner/name> is required',
+  conformanceNoFork:
+    'oak conformance run: the fork preview is one of the paths a release must pass, so it needs ' +
+    'the fork: pass --fork-repo <owner/name> or set CONFORMANCE_FORK_REPO, and set ' +
+    'CONFORMANCE_FORK_PAT to a token for it.',
   conformanceRunArgs: 'oak conformance run: --repo <owner/name> and --tag <vX.Y.Z> are required',
   conformanceUsage:
     'oak conformance: usage:\n' +
@@ -1655,7 +1681,7 @@ export const workflow = {
   wranglerFailed: 'wrangler could not deploy the preview; see the workflow log for its output',
 };
 
-/** The commits and pull requests `oak conformance run` makes on the test repo (gh.ts). */
+/** The commits and pull requests that `oak conformance run` makes on the test repo (gh.ts). */
 export const conformance = {
   previewCommit: (marker: string): string => `conformance preview probe ${marker}`,
   previewPrTitle: (marker: string): string => `conformance preview ${marker}`,

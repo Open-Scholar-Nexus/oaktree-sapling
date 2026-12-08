@@ -1,11 +1,8 @@
 /**
  * `oak upgrade`: renders a paper's engine-managed files at a target version from the repo's own
- * settings (`pins.yml`, `CODEOWNERS`), compares them with the files on disk, and opens a pull
- * request that sets the target in `myst.yml` and overwrites the files that differ (CODEOWNERS
- * review applies). `--files-only` leaves the version in `myst.yml` as it is. Engine-managed files
- * are never edited by hand, so every difference is reset to the template; a deliberate edit still
- * shows in the pull request. Nothing records a template version, so the differences come from
- * rendering the template again.
+ * settings (`pins.yml`, `CODEOWNERS`) and opens a pull request that sets the target and its commit
+ * in `pins.yml` and overwrites each file that differs (CODEOWNERS review applies). `--files-only`
+ * leaves the pin as it is. A hand edit to these files is reset, and shows in the pull request.
  *
  * An up-to-date repo gets no pull request. Without `--to`, the target is the newest stable
  * release, and a pin already past it stays. Each target has its own branch, and running again
@@ -19,14 +16,17 @@ import { readDoc, writeDoc } from './yaml-io.js';
 import {
   renderPins,
   renderCodeowners,
+  renderLaunchersMetadata,
   codeownersColumns,
+  LAUNCHERS_METADATA_PATH,
   type TemplateAnswers,
 } from './bootstrap.js';
 import * as msg from './messages.js';
-import { firstLine } from './messages.js';
+import { firstLine, UserError } from './messages.js';
 import { err, type Outcome } from './result.js';
 import {
   compareEngineVersions,
+  ENGINE_COMMIT,
   ENGINE_MANAGED_PATHS,
   ENGINE_VERSION,
   underPaths,
@@ -39,15 +39,15 @@ export const UPGRADE_BRANCH_PREFIX = 'oak/upgrade-';
 
 const PINS_REL = posix.join('.github', 'actions', 'engine', 'pins.yml');
 
-/** The pins.yml key naming the oldest engine the workflows beside it run with. */
+/** The launchers-metadata.yml key naming the oldest engine that the launchers run with. */
 export const MIN_ENGINE_KEY = 'min_engine_version';
 
-/** `min_engine_version` from the pins.yml under `root` (a repo or a template), or null when the
- *  file or the key is absent. */
+/** `min_engine_version` from the launchers-metadata.yml under `root` (a repo or a template), or
+ *  null when the file or the key is absent. */
 export function readMinEngine(root: string): string | null {
-  const pins = join(root, PINS_REL);
-  if (!existsSync(pins)) return null;
-  const v = readDoc(pins).get(MIN_ENGINE_KEY);
+  const meta = join(root, LAUNCHERS_METADATA_PATH);
+  if (!existsSync(meta)) return null;
+  const v = readDoc(meta).get(MIN_ENGINE_KEY);
   return typeof v === 'string' && v ? v : null;
 }
 const CODEOWNERS_REL = 'CODEOWNERS';
@@ -70,23 +70,24 @@ function codeownersOnDisk(repoRoot: string): Record<string, string> {
   return existsSync(co) ? codeownersColumns(readFileSync(co, 'utf8')) : {};
 }
 
+/** The repo's settings, read from pins.yml, CODEOWNERS and myst.yml. */
 export function readAnswers(repoRoot: string): TemplateAnswers {
   // A missing pins.yml means no oak pin here; cmdUpgrade reports that in a sentence.
   const pinsPath = join(repoRoot, PINS_REL);
   const pins = existsSync(pinsPath) ? readDoc(pinsPath) : null;
   const engineRepo = String(pins?.get('engine_repo') ?? '');
   const journalRepo = String(pins?.get('journal_repo') ?? '.');
+  const version = String(pins?.get('engine_version') ?? '');
+  const commit = String(pins?.get('engine_commit') ?? '');
   const coPath = join(repoRoot, CODEOWNERS_REL);
   const owner = existsSync(coPath) ? ownerFromCodeowners(readFileSync(coPath, 'utf8')) : '@ghost';
   const myst = join(repoRoot, 'myst.yml');
-  let version = '';
   let edition = '';
   if (existsSync(myst)) {
     const doc = readDoc(myst);
-    version = String(doc.getIn(['project', 'options', 'oaktree-sapling', 'version']) ?? '');
     edition = String(doc.getIn(['project', 'options', 'oaktree-sapling', 'edition']) ?? '');
   }
-  return { engineRepo, journalRepo, owner, version, edition };
+  return { engineRepo, journalRepo, owner, version, commit, edition };
 }
 
 /* --------------------------------------------------------------------------
@@ -109,15 +110,17 @@ function engineManagedFiles(templateAtTarget: string): string[] {
   return out.sort();
 }
 
-/** Renders one engine-managed file at the target with the repo's settings, keeping its own
+/** Renders one engine-managed file at `target` with the repo's settings, keeping its own
  *  CODEOWNERS columns ({@link codeownersOnDisk}). */
 export function renderEngineManagedFile(
   templateAtTarget: string,
   rel: string,
   answers: TemplateAnswers,
+  target: string,
   owners: Record<string, string> = {},
 ): string {
   if (rel === PINS_REL) return renderPins(templateAtTarget, answers);
+  if (rel === LAUNCHERS_METADATA_PATH) return renderLaunchersMetadata(templateAtTarget, target);
   if (rel === CODEOWNERS_REL)
     return renderCodeowners(
       readFileSync(join(templateAtTarget, rel), 'utf8'),
@@ -155,11 +158,12 @@ export function computeDrift(
   repoRoot: string,
   templateAtTarget: string,
   answers: TemplateAnswers,
+  target: string,
 ): string[] {
   const changed: string[] = [];
   const owners = codeownersOnDisk(repoRoot);
   for (const rel of engineManagedFiles(templateAtTarget)) {
-    const rendered = renderEngineManagedFile(templateAtTarget, rel, answers, owners);
+    const rendered = renderEngineManagedFile(templateAtTarget, rel, answers, target, owners);
     const onDisk = join(repoRoot, rel);
     if (!existsSync(onDisk) || readFileSync(onDisk, 'utf8') !== rendered) changed.push(rel);
   }
@@ -186,8 +190,8 @@ export interface UpgradeDeps {
   /** The latest stable release tag of `engineRepo`, used when `--to` is absent; null when there
    *  is none. Throws when the lookup fails. */
   resolveTarget(engineRepo: string): string | null;
-  /** Gets `templates/paper/` of `engineRepo` at `tag`; returns its path. */
-  materializeTemplate(engineRepo: string, tag: string): string;
+  /** Gets `templates/paper/` of `engineRepo` at `tag`; returns its path and the tag's commit. */
+  materializeTemplate(engineRepo: string, tag: string): { root: string; commit: string };
   pr: UpgradePr;
   log(msg: string): void;
   confirm(plan: string[]): Promise<boolean>;
@@ -196,15 +200,16 @@ export interface UpgradeDeps {
 export interface UpgradeInput {
   repoRoot: string;
   to?: string; // target tag; else latest release
-  filesOnly?: boolean; // leave the version in myst.yml as it is
+  filesOnly?: boolean; // leave the pin in pins.yml as it is
 }
 
-/** Writes the target version into `myst.yml`. */
-function bumpVersion(repoRoot: string, target: string): void {
-  const myst = join(repoRoot, 'myst.yml');
-  const doc = readDoc(myst);
-  doc.setIn(['project', 'options', 'oaktree-sapling', 'version'], target);
-  writeDoc(myst, doc);
+/** Writes the target version and its commit into `pins.yml`. */
+function bumpVersion(repoRoot: string, target: string, commit: string): void {
+  const pins = join(repoRoot, PINS_REL);
+  const doc = readDoc(pins);
+  doc.set('engine_version', target);
+  doc.set('engine_commit', commit);
+  writeDoc(pins, doc);
 }
 
 /** Overwrites the engine-managed files that differ with their render at the target. */
@@ -212,13 +217,14 @@ function resyncFiles(
   repoRoot: string,
   templateAtTarget: string,
   answers: TemplateAnswers,
+  target: string,
   drift: string[],
 ): void {
   const owners = codeownersOnDisk(repoRoot);
   for (const rel of drift) {
     const dest = join(repoRoot, rel);
     mkdirSync(dirname(dest), { recursive: true });
-    writeFileSync(dest, renderEngineManagedFile(templateAtTarget, rel, answers, owners));
+    writeFileSync(dest, renderEngineManagedFile(templateAtTarget, rel, answers, target, owners));
   }
 }
 
@@ -228,7 +234,7 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
   if (!answers.engineRepo) {
     return err(2, msg.upgrade.notAPaperRepo(PINS_REL));
   }
-  // A target oak picked is printed, as in bootstrap, since "the newest right now" cannot be
+  // A target that oak picked is printed, as in bootstrap, since "the newest right now" cannot be
   // reproduced.
   const targetGiven = Boolean(input.to);
   let target = input.to;
@@ -237,6 +243,7 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
     try {
       latest = deps.resolveTarget(answers.engineRepo);
     } catch (e) {
+      if (e instanceof UserError) return err(2, `oak upgrade: ${e.message}`);
       return err(2, msg.upgrade.releaseLookupFailed(answers.engineRepo, firstLine(e)));
     }
     if (latest === null) return err(2, msg.upgrade.noStableRelease(answers.engineRepo));
@@ -247,12 +254,12 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
   if (!ENGINE_VERSION.test(target)) {
     return err(2, msg.upgrade.badTarget(target, answers.engineRepo, targetGiven));
   }
-  if (filesOnly && !ENGINE_VERSION.test(answers.version)) {
-    return err(2, msg.upgrade.badPin(answers.version));
+  if (filesOnly && (!ENGINE_VERSION.test(answers.version) || !ENGINE_COMMIT.test(answers.commit))) {
+    return err(2, msg.upgrade.badPin(answers.version, answers.commit));
   }
 
-  // The newest release leaves a newer pin alone. A pin that is not an engine version runs
-  // nowhere, so it moves.
+  // Without `--to`, a pin newer than the newest release stays. A pin that is not an engine version
+  // runs nowhere, so it moves.
   if (!targetGiven && (compareEngineVersions(answers.version, target) ?? 0) > 0) {
     deps.log(msg.upgrade.pinAhead(answers.version, target, answers.engineRepo));
     return {
@@ -260,14 +267,24 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
       result: { status: 'ok', target, pin: answers.version, pr: null, pin_ahead: true },
     };
   }
-  const versionChanged = !filesOnly && answers.version !== target;
-
-  const templateAtTarget = deps.materializeTemplate(answers.engineRepo, target);
-  const drift = computeDrift(repoRoot, templateAtTarget, answers);
+  const { root: templateAtTarget, commit: targetCommit } = deps.materializeTemplate(
+    answers.engineRepo,
+    target,
+  );
+  // Same version, new commit: the tag moved since the pin was written, which the pull request
+  // shows.
+  const commitMoved =
+    !filesOnly &&
+    answers.version === target &&
+    answers.commit !== '' &&
+    answers.commit !== targetCommit;
+  const versionChanged =
+    !filesOnly && (answers.version !== target || answers.commit !== targetCommit);
+  const drift = computeDrift(repoRoot, templateAtTarget, answers, target);
   const extra = extraEngineManagedFiles(repoRoot, templateAtTarget);
   const filesChanged = drift.length > 0;
 
-  // The pin and the workflows this run leaves must agree: workflows newer than the pin call
+  // The pin and the workflows that this run writes must agree: workflows newer than the pin call
   // verbs it lacks, and on GitHub that fails quietly.
   const pinAfter = filesOnly ? answers.version : target;
   const minEngine = readMinEngine(templateAtTarget);
@@ -296,7 +313,11 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
   const plan = [
     msg.upgrade.planHeader(repoRoot, target),
     msg.upgrade.planTarget(target, answers.engineRepo, targetGiven),
-    ...(versionChanged ? [msg.upgrade.planBumpVersion(answers.version, target)] : []),
+    ...(commitMoved
+      ? [msg.upgrade.planCommitMoved(target, answers.commit, targetCommit)]
+      : versionChanged
+        ? [msg.upgrade.planBumpVersion(answers.version, target)]
+        : []),
     filesChanged
       ? msg.upgrade.planResync(drift.length, target, drift.join(', '))
       : msg.upgrade.planFilesMatch(target),
@@ -314,19 +335,19 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
     };
 
   const paths: string[] = [];
-  if (versionChanged) {
-    bumpVersion(repoRoot, target);
-    paths.push('myst.yml');
-  }
   if (filesChanged) {
-    resyncFiles(repoRoot, templateAtTarget, answers, drift);
+    resyncFiles(repoRoot, templateAtTarget, answers, target, drift);
     paths.push(...drift);
+  }
+  if (versionChanged) {
+    bumpVersion(repoRoot, target, targetCommit);
+    if (!paths.includes(PINS_REL)) paths.push(PINS_REL);
   }
 
   const { url, action } = deps.pr.open(repoRoot, {
     branch: `${UPGRADE_BRANCH_PREFIX}${target}`,
     title: msg.upgrade.prTitle(target),
-    body: upgradeBody(target, versionChanged, drift, extra),
+    body: upgradeBody(target, versionChanged ? targetCommit : null, drift, extra),
     paths,
   });
   const logs = {
@@ -352,12 +373,12 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
 
 function upgradeBody(
   target: string,
-  versionChanged: boolean,
+  newCommit: string | null,
   drift: string[],
   extra: string[],
 ): string {
   const lines = [msg.upgrade.prBodyHeader(target), ''];
-  if (versionChanged) lines.push(msg.upgrade.prBodyVersion(target));
+  if (newCommit) lines.push(msg.upgrade.prBodyVersion(target, newCommit));
   if (drift.length) {
     lines.push(msg.upgrade.prBodyFiles(target));
     for (const d of drift) lines.push(`  - \`${d}\``);

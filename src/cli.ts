@@ -43,7 +43,7 @@ type Verb =
   | 'upgrade'
   | 'conformance';
 
-/** oak's root, the directory holding paper-base.yml: the parent of `__dirname`, else
+/** oak's root, the directory containing paper-base.yml: the parent of `__dirname`, else
  *  `__dirname` itself. Found by probing. */
 function engineRoot(): string {
   for (const up of ['..', '.']) {
@@ -131,7 +131,7 @@ async function resolveJournalRoot(
 }
 
 /**
- * Whether this directory is a journal repo. Decided by the version key: a journal's
+ * Whether this directory is a journal repo. Decided by the edition key: a journal's
  * `myst.yml` is its website and has no `project.options.oaktree-sapling`, while a repo
  * that is both journal and paper has one. A `--no-site` journal has no myst.yml at all. An
  * unparseable myst.yml returns false and fails later with its own error.
@@ -141,7 +141,7 @@ function isJournalRepo(root: string): boolean {
   const mystPath = join(root, 'myst.yml');
   if (!existsSync(mystPath)) return true;
   try {
-    const v = readDoc(mystPath).getIn(['project', 'options', 'oaktree-sapling', 'version']);
+    const v = readDoc(mystPath).getIn(['project', 'options', 'oaktree-sapling', 'edition']);
     return !(typeof v === 'string' && v);
   } catch {
     return false;
@@ -166,7 +166,7 @@ function materializeInputFrom(
 }
 
 /** Runs the two-pass build for a paper. Returns the paper root, whose `_build/exports` then
- *  holds the PDF a deposit archives. */
+ *  contains the PDF that a deposit archives. */
 async function buildPaper(a: Args<'build'>): Promise<{ paperRoot: string; resolvedId?: string }> {
   const paperRoot = resolve(a.paper ?? '.');
   const site = { ...portsFrom(a), ...(a['keep-host'] ? { keepHost: true } : {}) };
@@ -215,7 +215,7 @@ async function cmdBuild(argv: string[]): Promise<number> {
 
 /**
  * The build's last steps, run synchronously from the exit handler: drops symlinks from the site
- * (upload-artifact follows them and would publish a runner file); on a `pull_request` run, leaves
+ * (upload-artifact follows them and would publish a runner file); on a `pull_request` run, writes
  * the pull request number and the paper folder for Stage 2 (artifact.ts); and records the
  * result.
  */
@@ -258,8 +258,8 @@ function readProjectIdQuietly(paperRoot: string): string | null {
   }
 }
 
-/** The app and content server ports. Unset, myst picks free ones, which builds started together
- *  can race for. */
+/** The app and content server ports. Unset, myst picks free ones, which builds started
+ *  together can race for. */
 function portsFrom(a: { port?: string; 'server-port'?: string }): {
   port?: number;
   serverPort?: number;
@@ -280,7 +280,7 @@ function portsFrom(a: { port?: string; 'server-port'?: string }): {
   };
 }
 
-/** The `myst start` flags `oak start` passes through, under myst's names. */
+/** The `myst start` flags that `oak start` passes through, under myst's names. */
 function startOptsFrom(a: Args<'start'>): StartOpts {
   const template = a.template;
   const baseurl = a['base-url'];
@@ -699,7 +699,7 @@ async function cmdReleaseDeposit(argv: string[]): Promise<number> {
   // `source.zip` and the provenance are HEAD's, and the metadata the working tree's myst.yml.
   const sha = inActions ? null : release.assertAtTag(paperRoot, tag, gh.realCiBuildSource);
 
-  // In Actions, `_build` holds the build job's artifact.
+  // In Actions, `_build` contains the build job's artifact.
   let builtAt: string | null | undefined;
   let builtHere: { platform: string; typstVersion: string | null } | undefined;
   if (!inActions && useLocalBuild) {
@@ -862,7 +862,7 @@ async function cmdReleaseVersion(argv: string[]): Promise<number> {
   if (process.env.GITHUB_ACTIONS) {
     const why =
       early.flags.tag !== undefined
-        ? msg.workflow.releaseFlowInActions(pinned.DEPOSIT_MIN_VERSION)
+        ? msg.workflow.releaseFlowInActions(pinned.RELEASE_MIN_VERSION)
         : msg.workflow.releaseInActions;
     process.stderr.write(why + '\n');
     return 2;
@@ -972,7 +972,7 @@ async function cmdReleaseVersion(argv: string[]): Promise<number> {
             doi,
           ),
         checkPin: (version) => {
-          if (!process.env[pinned.USE_RUNNING_ENV]) pinned.assertDepositPin('release', version);
+          if (!process.env[pinned.USE_RUNNING_ENV]) pinned.assertReleasePin('release', version);
         },
         reserveDoi: (clone, sb) =>
           runSubcommand(
@@ -1454,6 +1454,7 @@ async function cmdBootstrap(argv: string[]): Promise<number> {
   gh.assertRepoName(engineRepo, '--engine-repo');
   gh.assertGhReady();
   const { engineVersion } = pinned;
+  const engineCommit = gh.remoteTagCommit(engineRepo, engineVersion);
   const resolved = {
     ...pinned.resolved,
     // The npm package is oaktree-sapling's own, so another --engine-repo gets no notice.
@@ -1480,9 +1481,10 @@ async function cmdBootstrap(argv: string[]): Promise<number> {
         from: pa.from,
         sourceRef: pa['source-ref'],
         journal,
-        // No default: the edition must be one the journal already has.
+        // No default: the edition must be one that the journal already has.
         edition: a.edition,
         engineVersion,
+        engineCommit,
         engineRepo,
         owner: a.owner,
         authedUser: gh.authedUser(),
@@ -1507,6 +1509,7 @@ async function cmdBootstrap(argv: string[]): Promise<number> {
         // value, so the two agree. The journal can rename it.
         edition: a.edition,
         engineVersion,
+        engineCommit,
         engineRepo,
         owner: a.owner,
         authedUser: gh.authedUser(),
@@ -1584,16 +1587,20 @@ async function cmdConformance(argv: string[]): Promise<number> {
     }
     const upgrade = await import('./upgrade.js');
     gh.assertRepoName(repo, '--repo');
-    // The fork preview runs only when the fork repo and its token are both set.
+    // The fork preview is one of the paths a release must pass, so both are required.
     const forkFlag = a['fork-repo'];
     const forkRepo = forkFlag ?? process.env.CONFORMANCE_FORK_REPO;
-    if (forkRepo) gh.assertRepoName(forkRepo, forkFlag ? '--fork-repo' : 'CONFORMANCE_FORK_REPO');
     const forkToken = process.env.CONFORMANCE_FORK_PAT;
+    if (!forkRepo || !forkToken) {
+      process.stderr.write(msg.workflow.conformanceNoFork + '\n');
+      return 2;
+    }
+    gh.assertRepoName(forkRepo, forkFlag ? '--fork-repo' : 'CONFORMANCE_FORK_REPO');
     const out = await conformance.cmdConformanceRun(
       { repo, tag, runId: a['run-id'] },
       {
         ...deps,
-        fork: forkRepo && forkToken ? { repo: forkRepo, token: forkToken } : null,
+        fork: { repo: forkRepo, token: forkToken },
         sleep: (ms) => new Promise<void>((r) => setTimeout(r, ms)),
         probe: async (url) => {
           try {
@@ -1669,9 +1676,10 @@ async function handoffContext(verb: HandoffVerb, argv: string[]): Promise<Handof
 }
 
 async function handoffDeps(): Promise<HandoffDeps> {
-  const { cloneEngineTag } = await import('./gh.js');
+  const { cloneEngineTag, headCommit } = await import('./gh.js');
   return {
     clone: cloneEngineTag,
+    headCommit,
     typstRuns: (bin) => {
       try {
         execFileSync(join(bin, 'typst'), ['--version'], { stdio: 'ignore' });

@@ -293,7 +293,7 @@ describe('cmdPostChecks, with fakes for GitHub', () => {
     expect(out.commentPosted).toBe(false);
     expect(runs).toHaveLength(1);
     expect(out.warnings.join(' ')).toContain('comment not posted');
-    // The Check Run carries the result, so a failed comment stays 'ok'.
+    // The Check Run contains the result, so a failed comment stays 'ok'.
     expect(out.status).toBe('ok');
   });
 });

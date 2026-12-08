@@ -1,6 +1,6 @@
 /**
  * The pages oak links to. Messages name an entry here, so moving a page is a one-line edit for
- * oak's output; the seeded templates carry literal URLs under `DOCS_BASE`. Anchors are
+ * oak's output; the seeded templates contain literal URLs under `DOCS_BASE`. Anchors are
  * `(label)=` targets, which survive a reworded heading. `test/docs-links.test.ts` checks that
  * every entry resolves.
  */

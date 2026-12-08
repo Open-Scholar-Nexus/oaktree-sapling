@@ -1,6 +1,6 @@
 name: engine
 description: >-
-  Check out the engine repository pins.yml names, at the version myst.yml names, and run a verb.
+  Check out the engine release pins.yml names, check its commit, and run a verb.
 
 inputs:
   args:
@@ -21,57 +21,63 @@ outputs:
 runs:
   using: composite
   steps:
-    # The paper's own myst.yml, before extends. Key quoted: yq versions disagree on a bare hyphen.
-    - id: ref
-      shell: bash
-      env:
-        PAPER_DIR: ${{ inputs.paper-dir }}
-      run: |
-        myst="${PAPER_DIR:-.}/myst.yml"
-        ref=$(yq '.project.options["oaktree-sapling"].version // ""' "$myst")
-        if [ -z "$ref" ] || [ "$ref" = "null" ]; then
-          echo "::error::project.options.oaktree-sapling.version missing from $myst"
-          exit 1
-        fi
-        # Release tags only, on every event: myst.yml is ungated, and a commit or PR ref can be fork code.
-        # https://scholar.nexus/oaktree-sapling/design/paper-ci#design-paper-ci-engine-ref
-        # The pattern also refuses a newline, which would forge a second $GITHUB_OUTPUT line.
-        version='^v[0-9]+\.[0-9]+\.[0-9]+(-dev\.[0-9]+)?$'
-        if ! [[ "$ref" =~ $version ]]; then
-          echo "::error::engine version '$ref' in $myst is not a release tag; pin one, like v1.2.3"
-          exit 1
-        fi
-        # min_engine_version refuses engines incompatible with these workflows.
-        min=$(yq '.min_engine_version // ""' .github/actions/engine/pins.yml)
-        if [ -n "$min" ] && ! [[ "$min" =~ $version ]]; then
-          echo "::error::min_engine_version in pins.yml is not a release tag like v1.2.3"
-          exit 1
-        fi
-        # Orders versions: vX.Y.Z-dev.N sorts as X.Y.Z.0.N, before vX.Y.Z as X.Y.Z.1.0.
-        key() { local v="${1#v}"; case "$v" in *-dev.*) echo "${v%%-*}.0.${v##*.}" ;; *) echo "$v.1.0" ;; esac; }
-        if [ -n "$min" ] && ! printf '%s\n' "$(key "$min")" "$(key "$ref")" | sort -VC; then
-          echo "::error::$myst pins engine $ref; these workflows need $min or newer. Run oak upgrade."
-          exit 1
-        fi
-        echo "ref=$ref" >> "$GITHUB_OUTPUT"
-
-    - id: pins
+    # The engine pin, from the repo's pins.yml. On a pull request, the pull request's copy is read.
+    - id: pin
       shell: bash
       run: |
         pins=.github/actions/engine/pins.yml
-        engine=$(yq '.engine_repo // ""' "$pins")
-        if [ -z "$engine" ] || [ "$engine" = "null" ]; then
-          echo "::error::engine_repo missing from $pins"
-          exit 1
-        fi
-        echo "engine=$engine" >> "$GITHUB_OUTPUT"
-        echo "journal=$(yq '.journal_repo // "."' "$pins")" >> "$GITHUB_OUTPUT"
+        fail() { echo "::error::$1"; exit 1; }
 
+        engine=$(yq '.engine_repo // ""' "$pins")
+        ref=$(yq '.engine_version // ""' "$pins")
+        commit=$(yq '.engine_commit // ""' "$pins")
+        meta=.github/actions/engine/launchers-metadata.yml
+        [ -f "$meta" ] || fail "$meta is missing; run oak upgrade"
+        min=$(yq '.min_engine_version // ""' "$meta")
+
+        # Release tags only, on every event: a pull request's pins.yml can name fork code.
+        # https://scholar.nexus/oaktree-sapling/design/paper-ci#design-paper-ci-engine-ref
+        # The patterns also refuse a newline, which would forge a second $GITHUB_OUTPUT line.
+        repo='^[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}$' # GITHUB_REPO in src/schema.ts
+        version='^v[0-9]+\.[0-9]+\.[0-9]+(-dev\.[0-9]+)?$'
+        [[ "$engine" =~ $repo ]] || fail "engine_repo in $pins is not owner/name"
+        [[ "$ref" =~ $version ]] || fail "engine_version '$ref' in $pins is not a release tag; pin one, like v1.2.3"
+        [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || fail "engine_commit in $pins is not a full commit hash; run oak upgrade"
+
+        # min_engine_version refuses engines incompatible with these workflows.
+        # Orders versions: vX.Y.Z-dev.N sorts as X.Y.Z.0.N, before vX.Y.Z as X.Y.Z.1.0.
+        if [ -n "$min" ]; then
+          [[ "$min" =~ $version ]] || fail "min_engine_version in $meta is not a release tag like v1.2.3"
+          key() { local v="${1#v}"; case "$v" in *-dev.*) echo "${v%%-*}.0.${v##*.}" ;; *) echo "$v.1.0" ;; esac; }
+          printf '%s\n' "$(key "$min")" "$(key "$ref")" | sort -VC ||
+            fail "$pins pins engine $ref; these workflows need $min or newer ($meta). Run oak upgrade."
+        fi
+
+        {
+          echo "engine=$engine"
+          echo "ref=$ref"
+          echo "commit=$commit"
+        } >> "$GITHUB_OUTPUT"
+
+    # The tag's full ref, so a branch of the same name is never checked out in its place.
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
-        repository: ${{ steps.pins.outputs.engine }}
-        ref: ${{ steps.ref.outputs.ref }}
+        repository: ${{ steps.pin.outputs.engine }}
+        ref: refs/tags/${{ steps.pin.outputs.ref }}
         path: .engine
+
+    # The tag must still point at the pinned commit, so a moved tag runs nothing.
+    - id: commit
+      shell: bash
+      env:
+        REF: ${{ steps.pin.outputs.ref }}
+        COMMIT: ${{ steps.pin.outputs.commit }}
+      run: |
+        head=$(git -C .engine rev-parse HEAD)
+        if [ "$head" != "$COMMIT" ]; then
+          echo "::error::engine $REF is commit $head, and pins.yml pins $COMMIT: the tag moved since the pin was written. Nothing ran; tell the journal's editors."
+          exit 1
+        fi
 
     # Installing runs package scripts: never set paper-env in a job that holds a secret.
     - uses: mamba-org/setup-micromamba@ce51e99f4bb8a82ab7158c4dc59ef4634c59c4f9 # v3.1.0
@@ -85,7 +91,6 @@ runs:
     - id: dispatch
       shell: bash
       env:
-        JOURNAL_REPO: ${{ steps.pins.outputs.journal }}
         PAPER_DIR: ${{ inputs.paper-dir }}
         ARGS: ${{ inputs.args }}
       run: |
