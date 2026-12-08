@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   cacheHome,
-  DEPOSIT_MIN_VERSION,
+  RELEASE_MIN_VERSION,
   handOff,
   readPin,
   runVersion,
@@ -120,11 +120,11 @@ describe('handOff', () => {
     expect(checkout.calls.clones).toEqual([]);
   });
 
-  it('refuses the release subcommands below DEPOSIT_MIN_VERSION, and runs other commands at that pin', async () => {
+  it('refuses the release subcommands below RELEASE_MIN_VERSION, and runs other commands at that pin', async () => {
     {
       const { deps, calls } = fakes();
       await expect(handOff(ctx(paper('v0.2.0'), [], {}, 'release'), deps)).rejects.toThrow(
-        DEPOSIT_MIN_VERSION,
+        RELEASE_MIN_VERSION,
       );
       expect(calls.clones).toEqual([]);
     }

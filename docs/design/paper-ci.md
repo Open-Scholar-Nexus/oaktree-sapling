@@ -174,8 +174,8 @@ As in `ci/run.sh`, only a [release tag](#r57), the commit that carries `dist/cli
 
 For each subcommand, `oak release vX` builds its command line, such as `oak release deposit --tag vX --paper <clone>`, and runs it the same way: with the pinned oak, or with itself when the pinned version is the same as the running one. The command line is what an older or newer oak shares with the running one. When the running oak is the pinned version but not a git checkout, such as an npm install, the subcommands still fetch the pinned version, because the deposit's `engine.zip` is a `git archive` of the engine.
 
-(design-paper-ci-deposit-min)=
-The `oak release` subcommands refuse a pinned version older than `DEPOSIT_MIN_VERSION` in [`pinned.ts`](src:src/pinned.ts), and `oak release` refuses it before it creates the tag. Older versions of `oak release` built the paper, and so ran its plugins, in a process that had the Zenodo token in its environment. A checkout of a pull request can name any version in its `pins.yml`, so refusing those versions keeps a branch that lowers it from running the paper's plugins beside the editor's token.
+(design-paper-ci-release-min)=
+The `oak release` subcommands refuse a pinned version older than `RELEASE_MIN_VERSION` in [`pinned.ts`](src:src/pinned.ts), and `oak release` refuses it before it creates the tag. Older versions of `oak release` built the paper, and so ran its plugins, in a process that had the Zenodo token in its environment. A checkout of a pull request can name any version in its `pins.yml`, so refusing those versions keeps a branch that lowers it from running the paper's plugins beside the editor's token.
 
 `oak bootstrap --engine-version` naming another version also runs that version, cloned from `--engine-repo`, so a new repo's files come from the version it pins.
 

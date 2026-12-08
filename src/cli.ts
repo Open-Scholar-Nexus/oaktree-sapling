@@ -862,7 +862,7 @@ async function cmdReleaseVersion(argv: string[]): Promise<number> {
   if (process.env.GITHUB_ACTIONS) {
     const why =
       early.flags.tag !== undefined
-        ? msg.workflow.releaseFlowInActions(pinned.DEPOSIT_MIN_VERSION)
+        ? msg.workflow.releaseFlowInActions(pinned.RELEASE_MIN_VERSION)
         : msg.workflow.releaseInActions;
     process.stderr.write(why + '\n');
     return 2;
@@ -972,7 +972,7 @@ async function cmdReleaseVersion(argv: string[]): Promise<number> {
             doi,
           ),
         checkPin: (version) => {
-          if (!process.env[pinned.USE_RUNNING_ENV]) pinned.assertDepositPin('release', version);
+          if (!process.env[pinned.USE_RUNNING_ENV]) pinned.assertReleasePin('release', version);
         },
         reserveDoi: (clone, sb) =>
           runSubcommand(

@@ -136,18 +136,18 @@ export interface HandoffContext {
 
 /** The verbs that hold the Zenodo token: the `release` steps. They archive oak's checkout into
  *  the deposit, so they never run from the npm package, which has no git history. */
-const DEPOSIT_VERBS: HandoffVerb[] = ['release'];
+const RELEASE_VERBS: HandoffVerb[] = ['release'];
 
 /** The oldest oak version the `oak release` steps are compatible with, and the
  *  `min_engine_version` in templates/paper/.github/actions/engine/launchers-metadata.yml. A pin
- *  on a branch can name any version, so {@link DEPOSIT_VERBS} refuse a pin below this one. */
-export const DEPOSIT_MIN_VERSION = 'v0.4.0-dev.6';
+ *  on a branch can name any version, so {@link RELEASE_VERBS} refuse a pin below this one. */
+export const RELEASE_MIN_VERSION = 'v0.4.0-dev.6';
 
-/** Throws a {@link UserError} when `version` is below {@link DEPOSIT_MIN_VERSION}, or is no
+/** Throws a {@link UserError} when `version` is below {@link RELEASE_MIN_VERSION}, or is no
  *  version at all. */
-export function assertDepositPin(verb: HandoffVerb, version: string): void {
-  if ((compareEngineVersions(version, DEPOSIT_MIN_VERSION) ?? -1) < 0) {
-    throw new UserError(msg.pinned.belowDepositMin(verb, version, DEPOSIT_MIN_VERSION));
+export function assertReleasePin(verb: HandoffVerb, version: string): void {
+  if ((compareEngineVersions(version, RELEASE_MIN_VERSION) ?? -1) < 0) {
+    throw new UserError(msg.pinned.belowReleaseMin(verb, version, RELEASE_MIN_VERSION));
   }
 }
 
@@ -183,7 +183,7 @@ export async function runVersion(
   if (source.kind === 'paper' && !ENGINE_COMMIT.test(pin.commit ?? '')) {
     throw new UserError(msg.pinned.badCommit(verb, pin.commit ?? '', source.pinsPath));
   }
-  if (pin.version === ctx.running && (ctx.runningIsCheckout || !DEPOSIT_VERBS.includes(verb))) {
+  if (pin.version === ctx.running && (ctx.runningIsCheckout || !RELEASE_VERBS.includes(verb))) {
     return null;
   }
 
@@ -192,7 +192,7 @@ export async function runVersion(
     const where = source.kind === 'paper' ? source.pinsPath : '--engine-version';
     throw new UserError(msg.pinned.badVersion(verb, pin.version, where));
   }
-  if (DEPOSIT_VERBS.includes(verb)) assertDepositPin(verb, pin.version);
+  if (RELEASE_VERBS.includes(verb)) assertReleasePin(verb, pin.version);
   if (!GITHUB_REPO.test(pin.engineRepo)) {
     throw new UserError(msg.pinned.badRepo(verb, pin.engineRepo, source));
   }

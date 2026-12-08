@@ -80,7 +80,7 @@ It refuses, before changing anything:
 - a word after `release` that is neither a version nor a subcommand;
 - `--tag` and `--use-local-build`, which belong to `oak release deposit`;
 - a repository whose `.github/actions/engine/pins.yml` names no oak version;
-- a pinned version older than `DEPOSIT_MIN_VERSION`, the first whose subcommands never build beside the Zenodo token ([why](#design-paper-ci-deposit-min));
+- a pinned version older than `RELEASE_MIN_VERSION`, the first whose subcommands never build beside the Zenodo token ([why](#design-paper-ci-release-min));
 - `--sandbox` once a production DOI is committed;
 - an existing tag whose `myst.yml` holds no DOI;
 - a new tag when the newest version on Zenodo is published with another version, since **New version** was not clicked;

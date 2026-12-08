@@ -897,7 +897,7 @@ export const pinned = {
     `or the cached copy is out of date. Delete ${dir} and run again; if it still differs, tell ` +
     `the journal's editors.`,
 
-  belowDepositMin: (verb: HandoffVerb, got: string, min: string): string =>
+  belowReleaseMin: (verb: HandoffVerb, got: string, min: string): string =>
     `oak ${verb}: pins.yml pins oak ${got}, and oak ${verb} needs ${min} or later, since older ` +
     `ones can build the paper beside the Zenodo token. Run oak upgrade on the paper repo, ` +
     `merge its pull request, and push a new tag.`,

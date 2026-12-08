@@ -253,7 +253,7 @@ export interface ReleaseDeps {
   hasToken(sandbox: boolean): boolean;
   readDepositState(conceptDoi: string, sandbox: boolean): Promise<DepositState>;
   /** Throws a {@link UserError} when `version`, the oak version named in pins.yml, is older than the first that has
-   *  `oak release reserve-doi` and `oak release deposit` (pinned.ts `DEPOSIT_MIN_VERSION`). */
+   *  `oak release reserve-doi` and `oak release deposit` (pinned.ts `RELEASE_MIN_VERSION`). */
   checkPin(version: string): void;
   /** Reserves the DOI: `oak release reserve-doi` with the pinned oak in `clone`, on the default
    *  branch, which opens the DOI pull request. */
