@@ -1,7 +1,7 @@
 (start-setup)=
 # Create a journal
 
-Besides GitHub, a journal uses Zenodo to publish papers and, optionally, Cloudflare for live previews. You need neither to create the journal: their tokens are set when you [add a paper](../guide/add-paper.md#paper-secrets).
+Besides GitHub, a journal uses Zenodo to publish papers and, optionally, Cloudflare for live previews. You need neither to create the journal; [Add a paper](../guide/add-paper.md#paper-secrets) covers their tokens.
 
 ## Install
 
@@ -28,7 +28,7 @@ On an organisation, the editors are a team. Before creating the journal:
 1. [Create the organisation](https://github.com/account/organizations/new). The Free plan is enough.
 2. [Create a team](https://docs.github.com/en/organizations/organizing-members-into-teams/creating-a-team) for the editors, for example `editors`, and [add yourself](https://docs.github.com/en/organizations/organizing-members-into-teams/adding-organization-members-to-a-team) to it. A paper's pull requests cannot merge until the team has a member. You will name the team as `--owner @<org>/editors` when you add each paper.
 3. In the organisation's **Settings** > **Actions** > **General**, under **Workflow permissions**, tick **Allow GitHub Actions to create and approve pull requests** ([GitHub's guide](https://docs.github.com/en/organizations/managing-organization-settings/disabling-or-limiting-github-actions-for-your-organization#preventing-github-actions-from-creating-or-approving-pull-requests)). Publishing a paper's first version opens a pull request from a workflow.
-4. If someone else created the organisation, ask them to make you an **Owner** on its **People** page: `oak` creates repositories there and sets their rules.
+4. Make sure you are an owner of the organisation: `oak` creates repositories there and sets their rules.[^owner]
 
 (create-the-journal)=
 ## Create the journal
@@ -46,3 +46,5 @@ oak bootstrap journal --repo <owner>/<journal-repo> \
 On an organisation, give the editors team access to the journal repository so they can change its settings: on the repository's GitHub page, **Settings** > **Collaborators and teams** > **Add teams**, with the **Write** role.
 
 Then go on to [what you just created](journal.md).
+
+[^owner]: If you created the organisation, you are an owner. Otherwise, open the organisation's **People** page, where your role is listed next to your name, and ask an owner to change it to **Owner** if it says **Member**.

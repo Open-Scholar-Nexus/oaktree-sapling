@@ -30,7 +30,7 @@ Every file here is yours to rewrite. The next steps cover the files to edit firs
 Every paper build reads [`journal.yml`](../guide/journal-yml.md). Before the first paper, set:
 
 `name`
-: The journal's name. `--name` also wrote it as the text beside the logo (`logo_text` in `brand/brand.yml`), the venue printed on each paper's PDF (`venue` in `editions/<edition>.yml`), the website's title (`myst.yml`) and the heading of `pages/index.md`. Without `--name`, each says `Acorn Annals`. To rename the journal, change all of them.
+: The journal's name. It also appears as the text beside the logo (`logo_text` in `brand/brand.yml`), the venue printed on each paper's PDF (`venue` in `editions/<edition>.yml`), the website's title (`myst.yml`) and the heading of `pages/index.md`. Without `--name`, each says `Acorn Annals`. To rename the journal, change all of them.
 
 `checks`
 : The editorial checks a paper has to pass. See [editorial checks](../guide/checks.md).

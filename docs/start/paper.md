@@ -35,7 +35,7 @@ Open the address `oak start` prints. The preview reloads as you edit, and shows 
 ## 3. Write the paper
 
 `myst.yml`
-: The paper's metadata. Replace the placeholders: `id`, a short name for the paper made of the first author's surname, the year and a few words of the title, such as `lovelace-2026-tidal-flats` (your editors will tell you if the journal asks for another shape), then `title`, `authors` and `keywords`. The commented-out `authors` block shows the fields. Leave the `oaktree-sapling` block at the bottom as it is.
+: The paper's metadata. Replace the placeholders: `id`, a short name for the paper made of the first author's surname, the year and a few words of the title, such as `lovelace-2026-tidal-flats`,[^id-shape] then `title`, `authors` and `keywords`. The commented-out `authors` block shows the fields. Leave the `oaktree-sapling` block at the bottom as it is.
 
 `index.md`
 : The paper, with its abstract in the frontmatter at the top. The [MyST guide](https://mystmd.org/guide) covers the syntax: headings, figures, equations, citations. [Interactive figures](../guide/interactive-figure.md) covers a chart that is interactive on the website and an image in the PDF.
@@ -69,3 +69,5 @@ This writes the PDF to `_build/exports/paper.pdf`. It needs [typst](https://gith
 [^version]: `oak` runs the version your paper names, the one its CI uses, and downloads it the first time. [Keeping versions current](#pins-local) has the details.
 
 [^settings]: The journal's logo, colours, edition and checks live in the journal's own repository, which the editors maintain and your paper repository names. Your paper's builds read them from there. [Journal settings in a paper](../guide/journal-settings.md) has the details.
+
+[^id-shape]: Your editors will tell you if the journal asks for another shape.
