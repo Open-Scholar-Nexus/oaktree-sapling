@@ -14,6 +14,8 @@ import { existsSync, readdirSync } from 'node:fs';
 import {
   JournalConfig,
   checkIdShape,
+  FILE_SAFE_ID,
+  pdfFileName,
   checkIdUniqueness,
   checkOwnEntryId,
   locationRepo,
@@ -47,7 +49,7 @@ import {
   type JournalCheck,
 } from './checks.js';
 import { materializeDerived, type MystEdge } from './materialize.js';
-import { depositCollisions, RESERVED_DEPOSIT_NAMES } from './zenodo.js';
+import { depositCollisions, reservedDepositNames } from './zenodo.js';
 import type { ComposeInput } from './compose.js';
 import type { PaperData } from './journal-checks.js';
 
@@ -185,22 +187,25 @@ export function checkThumbnail(
 /**
  * A `deposit/` file whose name oak also writes into the bundle [R28], reported on the pull
  * request as well as refused at release. Shares {@link depositCollisions} with `oak release`;
- * top level only, as in the bundle.
+ * top level only, as in the bundle. `pdfName` is the PDF's file name, set when the paper's id can name a file.
  */
-export function checkDepositNames(input: { paperRoot: string }, probes: FsProbes): NamedFinding[] {
+export function checkDepositNames(
+  input: { paperRoot: string; pdfName?: string },
+  probes: FsProbes,
+): NamedFinding[] {
   const entries = probes
     .listTree(join(input.paperRoot, 'deposit'))
     .map((f) => f.replace(/\\/g, '/'));
   const files = entries.filter(
     (e) => !e.includes('/') && !entries.some((o) => o.startsWith(`${e}/`)),
   );
-  const collisions = depositCollisions(files);
+  const collisions = depositCollisions(files, input.pdfName);
   if (!collisions.length) return [];
   return [
     {
       check: 'deposit-names',
       severity: 'error',
-      message: msg.validate.depositCollision(collisions, RESERVED_DEPOSIT_NAMES),
+      message: msg.validate.depositCollision(collisions, reservedDepositNames(input.pdfName)),
       klass: 'config',
     },
   ];
@@ -529,7 +534,9 @@ export function runOakChecks(
     checkThumbnail({ paperRoot, thumbnail: project.thumbnail }, probes),
   );
 
-  findings.push(...checkDepositNames({ paperRoot }, probes));
+  // An id that cannot name the PDF is reported by `id-shape`.
+  const pdfName = project.id && FILE_SAFE_ID.test(project.id) ? pdfFileName(project.id) : undefined;
+  findings.push(...checkDepositNames({ paperRoot, pdfName }, probes));
 
   // Read from the author's myst.yml: the composed config drops it [R66].
   if (authorSetsJournalStamp(paperRoot)) {

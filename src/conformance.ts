@@ -18,7 +18,7 @@ import type { Outcome } from './result.js';
 import * as msg from './messages.js';
 import { JOURNAL_BUNDLE_NAME, RESERVED_BUNDLE_NAMES } from './zenodo.js';
 import { UPGRADE_BRANCH_PREFIX } from './upgrade.js';
-import { pagesUrl, parseZenodoDoi } from './schema.js';
+import { pagesUrl, parseZenodoDoi, pdfFileName } from './schema.js';
 import { pollUntil as poll, type PollOpts } from './poll.js';
 
 /** The label on every pull request a run opens, which is how `reset` finds them, including pull
@@ -88,6 +88,8 @@ export interface ConformanceGh {
   /** `project.doi` from the test repo's `myst.yml` on the default branch, or null. The
    *  deposit test needs a sandbox DOI there. */
   committedDoi(repo: string): string | null;
+  /** `project.id` from the test repo's `myst.yml` on the default branch, or null. */
+  committedPaperId(repo: string): string | null;
   /** The oak version pinned in the test repo's `pins.yml`, or null. */
   committedEngineVersion(repo: string): string | null;
   /** `journal_repo` from the test repo's `pins.yml`, or null. */
@@ -593,10 +595,10 @@ export async function cmdConformanceRun(input: RunInput, deps: ConformanceDeps):
     // its own. Without a Zenodo token this checks names, not contents.
     const releaseAssets = gh.releaseAssets(repo, depositTag);
     const journalRepo = gh.committedJournalRepo(repo);
-    const expected =
-      journalRepo && journalRepo !== '.'
-        ? [...RESERVED_BUNDLE_NAMES, JOURNAL_BUNDLE_NAME]
-        : RESERVED_BUNDLE_NAMES;
+    const paperId = gh.committedPaperId(repo);
+    if (!paperId) throw new Error('the test repo has no committed project.id in myst.yml');
+    const expected = [pdfFileName(paperId), ...RESERVED_BUNDLE_NAMES];
+    if (journalRepo && journalRepo !== '.') expected.push(JOURNAL_BUNDLE_NAME);
     const missing = expected.filter((n) => !releaseAssets.includes(n));
     if (missing.length) {
       throw new Error(

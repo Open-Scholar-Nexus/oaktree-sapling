@@ -151,7 +151,9 @@ describe("compose: the paper's other options are kept", () => {
     const r = compose(base());
     expect(r.ownOverride.project).toEqual({
       exports: [expect.objectContaining({ id: 'typst-pdf' })],
-      downloads: [{ id: 'typst-pdf', title: 'PDF export' }],
+      downloads: [
+        { id: 'typst-pdf', title: 'PDF export', filename: 'fixture-2026-sample-paper.pdf' },
+      ],
     });
     expect(r.ownOverride.project).not.toHaveProperty('options');
   });
@@ -162,6 +164,22 @@ describe('compose: the PDF download', () => {
     const r = compose(base({ pdfDownload: false }));
     expect(r.ownOverride.project).not.toHaveProperty('downloads');
     expect(r.ownOverride.project!.exports![0]!.id).toBe('typst-pdf');
+  });
+
+  it("saves under the paper's id, so a reader's downloads keep distinct names", () => {
+    const r = compose(base());
+    expect(r.ownOverride.project!.downloads![0]!.filename).toBe('fixture-2026-sample-paper.pdf');
+  });
+
+  it("keeps myst's own file name when the paper has no id yet", () => {
+    const { id: _id, ...noId } = resolvedProject;
+    const r = compose(base({ resolvedProject: noId }));
+    expect(r.ownOverride.project!.downloads![0]).not.toHaveProperty('filename');
+  });
+
+  it("keeps MyST's file name for an id that cannot name a file", () => {
+    const r = compose(base({ resolvedProject: { ...resolvedProject, id: '../x' } }));
+    expect(r.ownOverride.project!.downloads![0]).not.toHaveProperty('filename');
   });
 
   it('is left out when there is no typst export to download', () => {

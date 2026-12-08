@@ -67,17 +67,19 @@ When the deposit has a `template.zip`, unzip it too and add `--typst-template <t
 
 | file | holds |
 |---|---|
-| `paper.pdf` | the PDF |
+| `<id>.pdf` | the PDF, named after the paper's `project.id` |
 | `source.zip` | the paper repository at the tagged commit |
 | `myst.yml` | the paper's own config |
 | `myst.oak.yml` | the config the build assembled, kept as a record: its paths are the build machine's |
 | `engine.zip` | oak at the version the paper pins, with typst and oak's PDF template |
 | `journal.zip` | the journal repository at the commit the build used |
 | `template.zip` | the PDF template, when it is the journal's or the author's |
-| `publication-provenance.json` | the paper's and the journal's repository and commit, the paper's website, the DOIs, and where, when and with which typst the PDF was built |
+| `publication-provenance.json` | the PDF's file name (`pdf`), the paper's and the journal's repository and commit, the paper's website, the DOIs, and where, when and with which typst the PDF was built |
+
+The PDF's name comes from the paper, so a tool reading a deposit takes it from the `pdf` field of `publication-provenance.json`. The website's PDF download saves under the same name, so a reader who downloads several papers keeps them apart. A paper id may use only letters, digits, `.`, `_` and `-`, starting with a letter or digit, whatever the journal's `id_pattern`: `oak validate` reports any other id as an error, `oak build` reports it as a warning, and `oak release` refuses it. A website built with such an id offers the PDF under MyST's default file name.
 
 (r28)=
-The files in the paper's `deposit/` folder are added beside them, and these names are reserved (checked by both `oak validate` and `oak release`). `oak release` replaces all draft content.
+The files in the paper's `deposit/` folder are added beside the files in the table, and these names are reserved (checked by both `oak validate` and `oak release`). `oak release` replaces all draft content.
 
 `journal.zip` contains the journal commit the build used, recorded in `myst.oak.yml` under `project.options.oaktree-sapling.journal`. The deposit runs in a job of its own and fetches that commit, so the archive matches the PDF even when the journal has changed since the build, as when a failed deposit job is re-run, or an editor deposits [from the terminal](#from-terminal), days later. The record's Zenodo metadata follows the journal's `zenodo:` settings as they are when the deposit runs. A build from journal files that are not a commit of their own repository, such as local changes, cannot be deposited.
 
