@@ -34,7 +34,7 @@ GitHub also builds each paper and hosts its website, so the journal has no serve
 (why-beautiful)=
 ## Beautiful to read
 
-MyST builds a traditional PDF, and also a website that fits any screen size. On the website, hovering over a link to a reference or a figure shows a preview of it, figures can be fully interactive, and a notebook's outputs sit in the paper next to the code that produced them. MyST can also export [JATS XML](https://mystmd.org/guide/creating-jats-xml), the standard format for journal articles.
+MyST builds a traditional PDF, and also a website that fits any screen size. On the website, hovering over a link to a reference or a figure shows a preview of it, figures can be interactive, and a notebook's outputs sit in the paper next to the code that produced them. MyST can also export [JATS XML](https://mystmd.org/guide/creating-jats-xml), the standard format for journal articles.
 
 :::{figure} #fig-gccm
 :label: fig-why-gccm
