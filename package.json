@@ -22,7 +22,7 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "bundle": "esbuild src/cli.ts --bundle --platform=node --format=cjs --minify-whitespace --outfile=dist/cli.cjs --define:OAK_VERSION=\\\"${OAK_VERSION:-$npm_package_version-unreleased+$(git rev-parse --short HEAD 2>/dev/null || echo nogit)}\\\"",
+    "bundle": "node scripts/bundle.mjs",
     "build:fixture": "node scripts/build-fixture.mjs",
     "fetch:typst": "scripts/fetch-typst.sh",
     "docs": "cd docs && npx -y mystmd@1.12.0 start",
@@ -31,6 +31,7 @@
   },
   "files": [
     "dist/cli.cjs",
+    "dist/THIRD-PARTY-LICENSES.txt",
     "templates/",
     "!templates/*/README.md",
     "ci/",
