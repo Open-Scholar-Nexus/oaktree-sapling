@@ -3,8 +3,6 @@
 name: Acorn Annals
 # url: https://example.org
 
-tier: paper
-
 # https://scholar.nexus/oaktree-sapling/reference/files#id-pattern
 id_pattern: "^[a-z0-9]+-\\d{4}-[a-z0-9-]+$"
 

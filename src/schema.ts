@@ -238,8 +238,6 @@ export const JournalConfig = z
   .object({
     name: z.string().min(1),
     url: z.string().optional(),
-    /** Accepted for the seeded `journal.yml`; nothing reads it yet. Only papers are built. */
-    tier: z.enum(['paper', 'edition', 'journal']).default('paper'),
     /** The template's placeholder `id:`, which `oak validate` rejects on a real paper. Set per
      *  journal. */
     id_sentinel: z.string().optional(),
@@ -264,8 +262,8 @@ export type JournalConfig = z.infer<typeof JournalConfig>;
  * Two coordinates:
  *   - id       → the deposit and dedup key, myst's project.id
  *   - location → where the paper lives, read by {@link parseLocation}
- * An entry may carry `slug`, `edition` and `doi`; nothing reads them. The website reads the
- * edition and the DOI from the paper's own `myst.yml`.
+ * An entry may carry `edition`; nothing reads it. The website reads the edition and the DOI
+ * from the paper's own `myst.yml`.
  * ------------------------------------------------------------------------ */
 
 /** What {@link parseLocation} returns: a GitHub repository with the paper at its root, or a
@@ -300,9 +298,7 @@ export const RegistryEntry = z
   .object({
     id: z.string().min(1),
     location: z.string().refine((v) => parseLocation(v) !== null),
-    slug: z.string().min(1).optional(),
     edition: EDITION_ID.optional(),
-    doi: z.string().optional(),
     /**
      * Where the paper is published, when that is not its GitHub Pages URL ({@link pagesUrl}),
      * which the gallery otherwise derives from the location. Display data such as the title is

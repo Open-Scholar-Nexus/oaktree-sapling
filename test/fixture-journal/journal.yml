@@ -1,8 +1,6 @@
 name: Fixture Journal
 url: https://fixture.example.org
 
-tier: paper
-
 # The template's placeholder id, which `oak validate` rejects.
 id_sentinel: fixture-template-placeholder
 id_pattern: "^fixture-\\d{4}-[a-z0-9-]+$"

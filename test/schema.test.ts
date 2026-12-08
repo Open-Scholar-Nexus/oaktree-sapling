@@ -229,7 +229,7 @@ describe('checkIdUniqueness, which needs the registry', () => {
     expect(r.ok).toBe(true);
   });
 
-  it('accepts an entry with no slug, edition or doi, and ignores them when set', () => {
+  it('accepts an entry with no edition, and ignores unknown fields', () => {
     const r = Registry.parse([
       { id: 'a', location: 'o/a' },
       { id: 'b', slug: 'b', edition: 'e', doi: '10.5281/zenodo.1', location: 'o/b' },
