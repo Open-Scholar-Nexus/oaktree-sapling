@@ -1,30 +1,11 @@
-#!/usr/bin/env node
 /**
  * Writes dist/THIRD-PARTY-LICENSES.txt: the license of every npm package esbuild put into
- * dist/cli.cjs, so the copyright and license texts travel with the bundle. Reads the metafile
- * `npm run bundle` writes, takes each input under node_modules/, and copies the package's
- * LICENSE, LICENCE, COPYING and NOTICE files, with a source link from its `repository` field.
- *
- *   node scripts/bundle-licenses.mjs [metafile]    # default dist/meta.json
- *
- * Fails when a package has neither a license file nor a `license` field in its package.json.
+ * dist/cli.cjs, so the copyright and license texts travel with the bundle. scripts/bundle.mjs
+ * calls {@link writeLicenses} with the build's metafile. Fails when a package has neither a
+ * license file nor a `license` field in its package.json.
  */
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join, dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-const engineDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const metafile = resolve(engineDir, process.argv[2] ?? 'dist/meta.json');
-const out = join(engineDir, 'dist', 'THIRD-PARTY-LICENSES.txt');
-
-const { inputs } = JSON.parse(readFileSync(metafile, 'utf8'));
-
-// The package dir is the path up to the last node_modules/ segment plus the package name.
-const pkgDirs = new Set();
-for (const input of Object.keys(inputs)) {
-  const m = input.match(/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//);
-  if (m && !input.startsWith('(disabled):')) pkgDirs.add(m[1]);
-}
+import { join } from 'node:path';
 
 /** The `license` field as text; older packages use an object or a `licenses` array. */
 function licenseField(pkg) {
@@ -53,48 +34,60 @@ const LICENSE_FIXES = {
   citeproc: 'CPAL-1.0-or-later OR AGPL-3.0-or-later, used under the CPAL',
 };
 
-const entries = new Map();
-const noFile = [];
-const noInfo = [];
-for (const dir of pkgDirs) {
-  const abs = join(engineDir, dir);
-  const pkg = JSON.parse(readFileSync(join(abs, 'package.json'), 'utf8'));
-  const id = `${pkg.name}@${pkg.version}`;
-  if (entries.has(id)) continue;
-  const files = readdirSync(abs)
-    .filter((f) => /^(licen[cs]e|copying|notice)([.-]|$)/i.test(f))
-    .sort();
-  const license = LICENSE_FIXES[pkg.name] ?? licenseField(pkg);
-  if (files.length === 0) (license ? noFile : noInfo).push(id);
-  const texts = files.map((f) => readFileSync(join(abs, f), 'utf8').trim());
-  entries.set(id, { license: license ?? 'unknown', source: sourceField(pkg), texts });
-}
+/**
+ * Takes each metafile input under node_modules/ and copies its package's LICENSE, LICENCE,
+ * COPYING and NOTICE files, with a source link from its `repository` field.
+ */
+export function writeLicenses(metafile, engineDir) {
+  // The package dir is the path up to the last node_modules/ segment plus the package name.
+  const pkgDirs = new Set();
+  for (const input of Object.keys(metafile.inputs)) {
+    const m = input.match(/^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//);
+    if (m && !input.startsWith('(disabled):')) pkgDirs.add(m[1]);
+  }
 
-if (noInfo.length > 0) {
-  console.error(`No license file or license field: ${noInfo.join(', ')}`);
-  process.exit(1);
-}
+  const entries = new Map();
+  const noFile = [];
+  const noInfo = [];
+  for (const dir of pkgDirs) {
+    const abs = join(engineDir, dir);
+    const pkg = JSON.parse(readFileSync(join(abs, 'package.json'), 'utf8'));
+    const id = `${pkg.name}@${pkg.version}`;
+    if (entries.has(id)) continue;
+    const files = readdirSync(abs)
+      .filter((f) => /^(licen[cs]e|copying|notice)([.-]|$)/i.test(f))
+      .sort();
+    const license = LICENSE_FIXES[pkg.name] ?? licenseField(pkg);
+    if (files.length === 0) (license ? noFile : noInfo).push(id);
+    const texts = files.map((f) => readFileSync(join(abs, f), 'utf8').trim());
+    entries.set(id, { license: license ?? 'unknown', source: sourceField(pkg), texts });
+  }
 
-const sorted = [...entries].sort(([a], [b]) => a.localeCompare(b));
-const rule = '-'.repeat(80);
-const body = sorted
-  .map(([id, { license, source, texts }]) =>
-    [
-      rule,
-      id,
-      `License: ${license}`,
-      ...(source ? [`Source: ${source}`] : []),
-      '',
-      texts.length > 0 ? texts.join('\n\n') : '(The package ships no license file.)',
-    ].join('\n'),
-  )
-  .join('\n\n');
-writeFileSync(
-  out,
-  `Third-party npm packages bundled into dist/cli.cjs, each with its version, license and source.\n\n${body}\n`,
-);
+  if (noInfo.length > 0) {
+    throw new Error(`No license file or license field: ${noInfo.join(', ')}`);
+  }
 
-console.error(`Wrote ${sorted.length} package licenses to dist/THIRD-PARTY-LICENSES.txt`);
-if (noFile.length > 0) {
-  console.error(`No license file, license field only: ${noFile.join(', ')}`);
+  const sorted = [...entries].sort(([a], [b]) => a.localeCompare(b));
+  const rule = '-'.repeat(80);
+  const body = sorted
+    .map(([id, { license, source, texts }]) =>
+      [
+        rule,
+        id,
+        `License: ${license}`,
+        ...(source ? [`Source: ${source}`] : []),
+        '',
+        texts.length > 0 ? texts.join('\n\n') : '(The package ships no license file.)',
+      ].join('\n'),
+    )
+    .join('\n\n');
+  writeFileSync(
+    join(engineDir, 'dist', 'THIRD-PARTY-LICENSES.txt'),
+    `Third-party npm packages bundled into dist/cli.cjs, each with its version, license and source.\n\n${body}\n`,
+  );
+
+  console.error(`Wrote ${sorted.length} package licenses to dist/THIRD-PARTY-LICENSES.txt`);
+  if (noFile.length > 0) {
+    console.error(`No license file, license field only: ${noFile.join(', ')}`);
+  }
 }
