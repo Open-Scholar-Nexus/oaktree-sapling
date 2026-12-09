@@ -70,16 +70,16 @@ describe('selectEntries', () => {
   });
 
   it('shows only the papers named in :papers:, in the order given', () => {
-    expect(ids(selectEntries(papers, { papers: ['c', 'a'] }))).toEqual(['c', 'a']);
+    expect(ids(selectEntries(papers, { ids: ['c', 'a'] }))).toEqual(['c', 'a']);
   });
 
-  it('throws naming an id in :papers: that is not in the registry, and the registry', () => {
-    expect(() => selectEntries(papers, { papers: ['a', 'zz'] })).toThrow('"zz"');
-    expect(() => selectEntries(papers, { papers: ['a', 'zz'] })).toThrow(REGISTRY_PATH);
+  it('names the unknown id and the registry file', () => {
+    expect(() => selectEntries(papers, { ids: ['a', 'zz'] })).toThrow('"zz"');
+    expect(() => selectEntries(papers, { ids: ['a', 'zz'] })).toThrow(REGISTRY_PATH);
   });
 
   it('refuses :papers: together with :edition:', () => {
-    expect(() => selectEntries(papers, { edition: 'ed-2026', papers: ['a'] })).toThrow(
+    expect(() => selectEntries(papers, { edition: 'ed-2026', ids: ['a'] })).toThrow(
       /:edition: or :papers:, not both/,
     );
   });

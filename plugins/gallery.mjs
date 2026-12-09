@@ -62,15 +62,13 @@ export function editionOf(config) {
 }
 
 /**
- * The papers a `:::{paper-cards}` block shows, in the order of `registry/papers.yml`, so editors
- * order the gallery by where they insert an entry. Without `edition`, every registered paper
- * is shown; a journal with several editions adds a page per edition and filters it [S6].
- * `opts.papers` is a list of registry ids, shown in its own order; it cannot be combined with
- * `edition`, and an id missing from the registry throws.
+ * The papers a `:::{paper-cards}` block shows. With `opts.ids`, those registry ids in that order;
+ * an unknown id, or `ids` with `edition`, throws. Otherwise in the order of `registry/papers.yml`,
+ * so editors order the gallery by where they insert an entry, filtered by `edition` if set [S6].
  * `papers` pairs each entry with its fetched `myst.yml`, which sets the edition.
  */
 export function selectEntries(papers, opts = {}) {
-  const { edition, papers: ids } = opts;
+  const { edition, ids } = opts;
   if (ids && edition) {
     throw new Error('paper-cards: a block takes :edition: or :papers:, not both; remove one.');
   }
@@ -285,7 +283,7 @@ const paperCardsDirective = {
         type: 'paper-cards-ref',
         registry: loadRegistry(),
         edition: data.options?.edition,
-        papers: parsePaperIds(data.options?.papers),
+        ids: parsePaperIds(data.options?.papers),
       },
     ];
   },
@@ -298,11 +296,11 @@ function paperCardsTransform(opts, utils) {
       nodes.map(async (node) => {
         const rendered = await renderCards(node.registry, {
           edition: node.edition,
-          papers: node.papers,
+          ids: node.ids,
         });
         delete node.registry;
         delete node.edition;
-        delete node.papers;
+        delete node.ids;
         Object.assign(node, rendered);
       }),
     );
