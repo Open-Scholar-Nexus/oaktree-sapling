@@ -37,6 +37,18 @@ function partTrees(
   return Object.fromEntries(Object.entries(resolved).map(([name, { mdast }]) => [name, mdast]));
 }
 
+/**
+ * NODE_OPTIONS for the theme's renderer, which myst runs as a child process in the site build.
+ * The renderer connects to myst's content server at `localhost`, which listens on only one of
+ * `::1` and `127.0.0.1`. Waiting 10 s on each address lets a busy renderer still reach the one
+ * that listens; the other refuses at once, so the wait adds no time.
+ * https://nodejs.org/api/cli.html#--network-family-autoselection-attempt-timeout
+ */
+function withRendererNodeOptions(nodeOptions: string | undefined): string {
+  const flag = '--network-family-autoselection-attempt-timeout=10000';
+  return nodeOptions ? `${nodeOptions} ${flag}` : flag;
+}
+
 export function createMystEdge(): MystEdge {
   /**
    * One Session per config file [R71]. `configFiles` makes myst read the derived config and
@@ -94,12 +106,19 @@ export function createMystEdge(): MystEdge {
         // when it ends, closing any Jupyter kernel. The site build runs myst's app and content
         // servers, with these options when given.
         if (site) {
-          await build(session, [], {
-            html: opts.html,
-            port: opts.port,
-            serverPort: opts.serverPort,
-            keepHost: opts.keepHost,
-          });
+          const nodeOptions = process.env.NODE_OPTIONS;
+          process.env.NODE_OPTIONS = withRendererNodeOptions(nodeOptions);
+          try {
+            await build(session, [], {
+              html: opts.html,
+              port: opts.port,
+              serverPort: opts.serverPort,
+              keepHost: opts.keepHost,
+            });
+          } finally {
+            if (nodeOptions === undefined) delete process.env.NODE_OPTIONS;
+            else process.env.NODE_OPTIONS = nodeOptions;
+          }
         } else session.dispose();
       } finally {
         process.chdir(prev);
