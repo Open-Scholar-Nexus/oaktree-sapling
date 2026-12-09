@@ -85,7 +85,7 @@ gh release list --limit 100 --json tagName,isPrerelease \
 Set the version in `typst.version` and the sha256 of `typst-x86_64-unknown-linux-musl.tar.xz` from that typst release in `typst.sha256`, then cut a release ([why](https://scholar.nexus/oaktree-sapling/design/releases#r66)). GitHub lists the digest beside each release file:
 
 ```bash
-gh api repos/typst/typst/releases/tags/v0.14.2 \
+gh api repos/typst/typst/releases/tags/v0.15.1 \
   --jq '.assets[] | select(.name == "typst-x86_64-unknown-linux-musl.tar.xz") | .digest'
 ```
 
