@@ -22,6 +22,7 @@ import {
   selectors,
 } from 'myst-cli';
 import type { ISession } from 'myst-cli';
+import type { PageFrontmatter } from 'myst-frontmatter';
 import { resolve } from 'node:path';
 import type { MystEdge, StartOpts } from './materialize.js';
 import type { ResolvedProject } from './compose.js';
@@ -156,7 +157,8 @@ export function createMystEdge(): MystEdge {
       return {
         root,
         project: projectConfig,
-        projectParts: partTrees(session, projectConfig),
+        // Store state is frozen since myst-cli 1.13; resolveFrontmatterParts only reads it.
+        projectParts: partTrees(session, projectConfig as PageFrontmatter),
         pages,
       };
     },
