@@ -13,10 +13,10 @@ id_pattern: "^[a-z0-9]+-\\d{4}-[a-z0-9-]+$"
 preview:
   provider: artifact
 
-zenodo:
-  # community: your-zenodo-community
-  # description_blurb: >-
-  #   Published in Acorn Annals.
+# zenodo:
+#   community: your-zenodo-community
+#   description_blurb: >-
+#     Published in Acorn Annals.
 
 # editorial checks a paper must pass in CI. https://scholar.nexus/oaktree-sapling/guide/checks
 checks:
