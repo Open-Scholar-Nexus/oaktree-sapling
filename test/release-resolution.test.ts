@@ -12,7 +12,7 @@
  * A repo with only pre-releases has no stable release, so the message says that, not "no
  * releases", and names the flag that picks a pre-release.
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -73,16 +73,14 @@ describe('latestEngineRelease picks only a release that passed conformance', () 
         'esac\n',
     );
     chmodSync(join(bin, 'gh'), 0o755);
-    const saved = { ...process.env };
-    Object.assign(process.env, {
-      PATH: `${bin}${delimiter}${process.env.PATH}`,
-      GH_LATEST: latestTag ?? '',
-      GH_RECORD: record ?? '',
-    });
+    // Stubbed in place: a replaced process.env does not reach the processes oak spawns.
+    vi.stubEnv('PATH', `${bin}${delimiter}${process.env.PATH}`);
+    vi.stubEnv('GH_LATEST', latestTag ?? '');
+    vi.stubEnv('GH_RECORD', record ?? '');
     try {
       return latestEngineRelease('o/engine');
     } finally {
-      process.env = saved;
+      vi.unstubAllEnvs();
     }
   }
 
