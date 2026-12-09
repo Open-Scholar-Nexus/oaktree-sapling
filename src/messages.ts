@@ -820,10 +820,6 @@ export const schema = {
   editionId: 'must be a plain name (letters, digits, . _ -)',
   paperLinkOption:
     'must be a myst.yml option name: lowercase letters, digits and _, starting with a letter',
-  previewNoCloudflare:
-    'is required when preview.provider is cloudflare: set cloudflare.project_name to your Pages project',
-  previewCloudflareUnused: (provider: string): string =>
-    `is only read when preview.provider is cloudflare, and it is '${provider}': remove it or set provider: cloudflare`,
   paperLinkRelation:
     'must be a DataCite relation as Zenodo spells it, such as isSupplementedBy. See ' +
     docsUrl(DOCS.fileJournalYml),
@@ -1619,7 +1615,6 @@ export const workflow = {
   // preview
   previewProviderIsNot: (provider: string): string => `preview.provider is '${provider}'`,
   previewNoCloudflareSecrets: 'Cloudflare secrets are not configured',
-  previewNoProjectName: 'preview.cloudflare.project_name is unset in journal.yml',
   previewNoPrNumberReason: 'no .pr-number in artifact',
   previewCloudflareFailedReason: (message: string): string => `cloudflare-failed: ${message}`,
   cloudflareDegraded: (message: string): string =>

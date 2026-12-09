@@ -178,35 +178,19 @@ export function readEngineOptions(
  * 2. journal.yml: the journal's settings
  * ------------------------------------------------------------------------ */
 
-export const PreviewConfig = z
-  .object({
-    /** 'artifact' links the build artifact instead, for a journal without Cloudflare secrets. */
-    provider: z.enum(['cloudflare', 'artifact']).default('artifact'),
-    /** Settings read only when `provider: cloudflare`. */
-    cloudflare: z
-      .object({ project_name: z.string().min(1) })
-      .loose()
-      .optional(),
-    /** Preview branch naming; `{repo}` / `{pr}` placeholders. */
-    branch_pattern: z.string().default('paper-{repo}-{pr}'),
-  })
-  .loose()
-  .superRefine((p, ctx) => {
-    if (p.provider === 'cloudflare' && !p.cloudflare) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['cloudflare'],
-        message: msg.schema.previewNoCloudflare,
-      });
-    }
-    if (p.provider !== 'cloudflare' && p.cloudflare) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['cloudflare'],
-        message: msg.schema.previewCloudflareUnused(p.provider),
-      });
-    }
-  });
+/** `provider: artifact` links the build artifact instead, for a journal without Cloudflare
+ *  secrets. */
+export const PreviewConfig = z.discriminatedUnion('provider', [
+  z.object({ provider: z.literal('artifact') }).strict(),
+  z
+    .object({
+      provider: z.literal('cloudflare'),
+      project_name: z.string().min(1),
+      /** Preview branch naming; `{repo}` / `{pr}` placeholders. */
+      branch_pattern: z.string().default('paper-{repo}-{pr}'),
+    })
+    .strict(),
+]);
 export type PreviewConfig = z.infer<typeof PreviewConfig>;
 
 /** The DataCite relation types a paper link may use, in the camelCase that Zenodo's legacy
@@ -269,7 +253,7 @@ export const JournalConfig = z
      *  to the journal repo) or a URL. The author's own template outranks it, with a
      *  warning; oak's is the default. */
     typst_template: z.string().optional(),
-    preview: PreviewConfig.prefault({}),
+    preview: PreviewConfig.default({ provider: 'artifact' }),
     zenodo: ZenodoConfig.prefault({}),
     paper_links: z.array(PaperLink).default([]),
     /** The editorial checks `oak validate` runs. */

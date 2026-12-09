@@ -14,7 +14,6 @@ id_pattern: "^[a-z0-9]+-\\d{4}-[a-z0-9-]+$"
 
 preview:
   provider: artifact
-  branch_pattern: paper-{repo}-{pr}
 
 zenodo: {}
   # community: your-zenodo-community

@@ -17,8 +17,8 @@ A parsing error[^journal-error] in `journal.yml` stops every oak command and nam
 | `checks` | none | The editorial checks every paper must pass, and their options. See [editorial checks](../guide/checks.md). |
 | `typst_template` | oak's template | The PDF template: a `./` or `../` path in the journal repository, a URL, or a MyST template name. See [your own PDF template](../guide/journal-yml.md#typst-template). |
 | `preview.provider` | `artifact` | `cloudflare` for preview links on Cloudflare Pages, `artifact` for a downloadable copy.[^providers] See [pull request previews](../guide/journal-yml.md#pr-previews). |
-| `preview.cloudflare.project_name` | | The Cloudflare Pages project the previews go to. Required with `provider: cloudflare`, and `preview.cloudflare` is rejected with any other provider. |
-| `preview.branch_pattern` | `paper-{repo}-{pr}` | The name of each preview inside the project, with `{repo}` and `{pr}` filled in. It is lowercased and cut to 28 characters by shortening `{repo}`, which then ends in a 4-character hash so that papers with similar names stay distinct. |
+| `preview.project_name` | | The Cloudflare Pages project the previews go to. Required with `provider: cloudflare`, and allowed only with it. |
+| `preview.branch_pattern` | `paper-{repo}-{pr}` | The name of each preview inside the project, with `{repo}` and `{pr}` filled in. Allowed only with `provider: cloudflare`. It is lowercased and cut to 28 characters by shortening `{repo}`, which then ends in a 4-character hash so that papers with similar names stay distinct. |
 | `zenodo.community` | | The Zenodo community a paper's first version is submitted to. See [Zenodo community](../guide/journal-yml.md#zenodo-community). |
 | `zenodo.description_blurb` | | A paragraph added to every deposit's description, after the abstract. |
 | `paper_links` | | Links a paper sets as `project.options.<option>`, each shown as a line in its deposit's description. Each entry has `option` (lowercase letters, digits and `_`, starting with a letter), `label`, `text` and an optional `relation`.[^relations] See [paper links](../guide/journal-yml.md#paper-links). |

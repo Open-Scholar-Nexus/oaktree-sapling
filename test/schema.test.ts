@@ -154,24 +154,33 @@ describe('preview provider settings in journal.yml', () => {
   const parse = (preview: Record<string, unknown>) =>
     JournalConfig.safeParse({ name: 'J', preview });
 
+  it('defaults to the artifact provider', () => {
+    expect(JournalConfig.parse({ name: 'J' }).preview).toEqual({ provider: 'artifact' });
+  });
+
   it('reads the Cloudflare project name', () => {
-    const r = parse({ provider: 'cloudflare', cloudflare: { project_name: 'p' } });
-    expect(r.success && r.data.preview.cloudflare?.project_name).toBe('p');
+    const r = parse({ provider: 'cloudflare', project_name: 'p' });
+    expect(r.success && r.data.preview).toEqual({
+      provider: 'cloudflare',
+      project_name: 'p',
+      branch_pattern: 'paper-{repo}-{pr}',
+    });
   });
 
   it.each([
-    ['cloudflare without its settings', { provider: 'cloudflare' }, 'is required'],
-    ['cloudflare with an empty project name', { provider: 'cloudflare', cloudflare: {} }, ''],
+    ['cloudflare without a project name', { provider: 'cloudflare' }, ['preview', 'project_name']],
     [
-      'cloudflare settings with another provider',
-      { provider: 'artifact', cloudflare: { project_name: 'p' } },
-      'only read when',
+      'an empty project name',
+      { provider: 'cloudflare', project_name: '' },
+      ['preview', 'project_name'],
     ],
-  ])('refuses %s', (_, preview, says) => {
+    ['a project name with artifact', { provider: 'artifact', project_name: 'p' }, ['preview']],
+    ['the old key', { provider: 'cloudflare', cf_project_name: 'p' }, ['preview']],
+    ['an unknown provider', { provider: 'netlify' }, ['preview', 'provider']],
+  ])('refuses %s', (_, preview, path) => {
     const r = parse(preview);
     expect(r.success).toBe(false);
-    expect(r.error?.issues[0]?.path.slice(0, 2)).toEqual(['preview', 'cloudflare']);
-    expect(r.error?.issues[0]?.message).toContain(says);
+    expect(r.error?.issues.map((i) => i.path)).toContainEqual(path);
   });
 });
 
