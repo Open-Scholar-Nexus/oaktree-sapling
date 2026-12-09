@@ -1749,5 +1749,4 @@ export const zenodoRecord = {
 };
 
 /** An error oak did not expect, with its stack. */
-export const engineCrash = (stack: string): string =>
-  `oak: unexpected error; the details below are what to report.\n${stack}`;
+export const engineCrash = (stack: string): string => `oak: unexpected error; details:\n${stack}`;
