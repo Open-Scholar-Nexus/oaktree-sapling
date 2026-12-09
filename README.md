@@ -36,7 +36,7 @@ See `CONTRIBUTING.md`.
 
 BSD 3-Clause, copyright Neuromatch, Inc. See `LICENSE`.
 
-One subtree is not covered by it: `templates/typst/` is the [LaPreprint](https://github.com/curvenote/lapreprint) typst template, MIT-licensed and copyright Rowan Cockett. It keeps its own `LICENSE` alongside it, which ships with the package and with every release tag.
+One subtree is not covered by it: `templates/typst/` is the [LaPreprint](https://github.com/myst-templates/lapreprint-typst) typst template, MIT-licensed and copyright Rowan Cockett. It keeps its own `LICENSE` alongside it, which ships with the package and with every release tag.
 
 Each release tag also carries `bin/typst`, the [typst](https://github.com/typst/typst) binary, which is Apache-2.0 licensed. Its `LICENSE` and `NOTICE` are beside it, as `bin/typst.LICENSE` and `bin/typst.NOTICE`.
 
