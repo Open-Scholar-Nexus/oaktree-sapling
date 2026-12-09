@@ -92,6 +92,8 @@ The journal website's landing page. `oak bootstrap journal` writes it once, with
 
 With `:edition: <id>`, a `paper-cards` directive lists only the papers of that edition. A page can have one such directive per edition.
 
+With `:papers: <id>, <id>`, a `paper-cards` directive lists only the papers with those ids in `registry/papers.yml`, in that order. A directive takes `:edition:` or `:papers:`, not both.
+
 (file-site-workflow)=
 ## .github/workflows/site.yml
 
