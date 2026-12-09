@@ -267,14 +267,10 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
       result: { status: 'ok', target, pin: answers.version, pr: null, pin_ahead: true },
     };
   }
-  let materialized: { root: string; commit: string };
-  try {
-    materialized = deps.materializeTemplate(answers.engineRepo, target);
-  } catch (e) {
-    if (e instanceof UserError) return err(2, msg.upgrade.targetUnavailable(e.message));
-    throw e;
-  }
-  const { root: templateAtTarget, commit: targetCommit } = materialized;
+  const { root: templateAtTarget, commit: targetCommit } = deps.materializeTemplate(
+    answers.engineRepo,
+    target,
+  );
   // Same version, new commit: the tag moved since the pin was written, which the pull request
   // shows.
   const commitMoved =

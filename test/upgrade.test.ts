@@ -19,7 +19,6 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseDocument } from 'yaml';
-import { UserError } from '../src/messages.js';
 import {
   renderCodeowners,
   codeownersColumns,
@@ -345,22 +344,6 @@ describe('cmdUpgrade', () => {
     );
     expect(out.result.up_to_date).toBe(true);
     expect(out.result.pr).toBeNull();
-    expect(opened).toHaveLength(0);
-  });
-});
-
-describe('a --to tag the engine repo does not have', () => {
-  it('is refused with exit 2, naming the tag', async () => {
-    const repo = makeRepo();
-    const { pr, opened } = fakePr();
-    const out = await cmdUpgrade(
-      { repoRoot: repo, to: 'v1.0.0-dev.4' },
-      deps(pr, 'v1.0.0', () => {
-        throw new UserError('o/engine has no tag v1.0.0-dev.4.');
-      }),
-    );
-    expect(out.exitCode).toBe(2);
-    expect(out.result.message).toContain('v1.0.0-dev.4');
     expect(opened).toHaveLength(0);
   });
 });

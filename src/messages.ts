@@ -531,9 +531,6 @@ export const bootstrap = {
 // ── oak upgrade ──
 
 export const upgrade = {
-  /** The target tag is gone or mistyped (`cmdUpgrade`). `why` names the repo and the tag. */
-  targetUnavailable: (why: string): string => `oak upgrade: ${why} Nothing was changed.`,
-
   missingTarget: 'oak upgrade: pass --paper <dir> or --repo <owner/name>',
 
   notAPaperRepo: (pinsRel: string): string => `no engine_repo in ${pinsRel}. Is this a paper repo?`,
@@ -1179,18 +1176,6 @@ export const workflow = {
   // release reserve-doi and status
   badRepoName: (source: string, got: string): string =>
     `${source} takes a GitHub repo as owner/name, not ${JSON.stringify(got.slice(0, 60))}.`,
-  /** `git fetch` found no such tag (gh.ts `cloneEngineTag`). */
-  engineTagMissing: (engineRepo: string, tag: string): string =>
-    `${engineRepo} has no tag ${tag}: a dev release may have been pruned, or the name is ` +
-    `mistyped. Its tags are at https://github.com/${engineRepo}/tags.`,
-  /** GitHub answered 404 for the account (gh.ts `realProvisioner.ownerType`). */
-  ownerNotFound: (owner: string): string =>
-    `GitHub has no user or organization ${JSON.stringify(owner)}, the owner in --repo. Check ` +
-    `the name; nothing was created.`,
-  /** `gh repo clone` found no such repo (gh.ts `tempClone`). */
-  repoNotFound: (repo: string): string =>
-    `GitHub has no repo ${repo} that gh can see. Check --repo, and \`gh auth status\` if it ` +
-    `is private; nothing was changed.`,
   badOwner: (got: string): string =>
     `--owner takes a GitHub user as @user or a team as @org/team, not ` +
     `${JSON.stringify(got.slice(0, 60))}.`,

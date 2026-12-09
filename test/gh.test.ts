@@ -9,7 +9,6 @@ import {
   assertIngestSource,
   assertRepoName,
   cachedJournal,
-  cloneEngineTag,
   currentRepo,
   changedFiles,
   apiList,
@@ -23,7 +22,6 @@ import {
   realGhPr,
   realPagesDeployer,
   realProvisioner,
-  tempClone,
   uploadReleaseAsset,
   commitStatusFor,
 } from '../src/gh.js';
@@ -514,49 +512,6 @@ describe('the preview deploy pins wrangler', () => {
     const npx = child.calls.find((c) => c.tool === 'npx')!;
     expect(npx.args.some((a) => /^wrangler@\d+\.\d+\.\d+$/.test(a))).toBe(true);
     expect(npx.args, 'a floating wrangler is not pinned').not.toContain('wrangler');
-  });
-});
-
-describe('a repo, owner or tag GitHub does not have is a UserError', () => {
-  beforeEach(() => {
-    child.calls.length = 0;
-  });
-
-  it('realProvisioner.ownerType names the owner', () => {
-    child.respond = () => ({ status: 1, stdout: '', stderr: 'gh: Not Found (HTTP 404)' });
-    expect(() => realProvisioner.ownerType('nobody')).toThrow(UserError);
-    expect(() => realProvisioner.ownerType('nobody')).toThrow('"nobody"');
-  });
-
-  it('tempClone names the repo', () => {
-    child.respond = () => ({
-      status: 1,
-      stdout: '',
-      stderr: "GraphQL: Could not resolve to a Repository with the name 'o/nope'. (repository)",
-    });
-    expect(() => tempClone('o/nope')).toThrow(UserError);
-  });
-
-  it('cloneEngineTag names the tag', () => {
-    child.respond = (args) =>
-      args.includes('fetch')
-        ? { status: 128, stdout: '', stderr: "fatal: couldn't find remote ref refs/tags/v9.9.9" }
-        : { status: 0, stdout: '', stderr: '' };
-    expect(() => cloneEngineTag('o/engine', 'v9.9.9', '/nonexistent')).toThrow(
-      'o/engine has no tag v9.9.9',
-    );
-  });
-
-  it('keeps any other failure as it is', () => {
-    child.respond = () => ({ status: 1, stdout: '', stderr: 'gh: Forbidden (HTTP 403)' });
-    let err: unknown;
-    try {
-      realProvisioner.ownerType('o');
-    } catch (e) {
-      err = e;
-    }
-    expect(err).toBeInstanceOf(Error);
-    expect(err).not.toBeInstanceOf(UserError);
   });
 });
 
