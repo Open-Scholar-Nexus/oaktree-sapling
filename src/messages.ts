@@ -818,6 +818,7 @@ export const build = {
 /** zod's messages for the values oak reads from myst.yml, journal.yml and pins.yml (schema.ts). */
 export const schema = {
   editionId: 'must be a plain name (letters, digits, . _ -)',
+  idPattern: (why: string): string => `is not a regex oak can read: ${why}`,
   paperLinkOption:
     'must be a myst.yml option name: lowercase letters, digits and _, starting with a letter',
   paperLinkRelation:

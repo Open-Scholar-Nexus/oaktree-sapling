@@ -238,6 +238,16 @@ export const Check = z
   .loose();
 export type Check = z.infer<typeof Check>;
 
+/** Why `source` is not a valid JavaScript regex, or null when it compiles. */
+function regexError(source: string): string | null {
+  try {
+    new RegExp(source);
+    return null;
+  } catch (e) {
+    return (e as Error).message;
+  }
+}
+
 export const JournalConfig = z
   .object({
     name: z.string().min(1),
@@ -246,7 +256,13 @@ export const JournalConfig = z
      *  journal. */
     id_sentinel: z.string().optional(),
     /** Anchored regex a paper `id:` must match. */
-    id_pattern: z.string().optional(),
+    id_pattern: z
+      .string()
+      .superRefine((v, ctx) => {
+        const why = regexError(v);
+        if (why) ctx.addIssue({ code: 'custom', message: msg.schema.idPattern(why) });
+      })
+      .optional(),
     /** The journal's typst template [R76]: a name, a path (only a `./` or `../` value, relative
      *  to the journal repo) or a URL. The author's own template outranks it, with a
      *  warning; oak's is the default. */
