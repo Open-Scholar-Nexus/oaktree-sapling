@@ -30,12 +30,12 @@ If `engine_repo` in `pins.yml` names a repository other than oaktree-sapling's, 
 [^other-repo]: It asks even with `--yes`, and refuses without a terminal, so someone has to type yes: the download runs that repository's code on your computer.
 
 (version-numbers)=
-## What a version number tells you
+## Versions
 
-A release's number says how much work moving to it takes, as `major.minor.patch`:
+A release, as `major.minor.patch`:
 
 Patch, such as `v1.0.1`
-: Fixes only. Merge the `oak upgrade` pull request and nothing else changes.
+: Fixes only. Merge the `oak upgrade` pull request.
 
 Minor, such as `v1.1.0`
 : New features and fixes. Journal and paper files keep working as they are, so merging the `oak upgrade` pull request is all there is to do, and new features are off until a journal turns them on. Papers may look different, and the release notes say how.
@@ -43,7 +43,7 @@ Minor, such as `v1.1.0`
 Major, such as `v2.0.0`
 : Something has to change by hand in a journal or paper repository, such as a renamed setting, a removed `oak` option, or a pull request to follow the upgrade. The release notes say what.
 
-Dev releases, such as `v1.1.0-dev.3`, are for testing and follow none of this.
+Dev releases, such as `v1.1.0-dev.3`, are for testing and give no guarantees.
 
 (site-pins)=
 ## The journal website's versions

@@ -6,7 +6,7 @@ The documentation is at [scholar.nexus/oaktree-sapling](https://scholar.nexus/oa
 
 ## Status
 
-Version 1.0 and in active development. Each release's number says how much work moving to it takes; see [what a version number tells you](https://scholar.nexus/oaktree-sapling/guide/pins#version-numbers). Its original design served the Neuromatch Impact Scholars Program 2025.
+In active development, and used by Neuromatch Impact Scholars Program 2026-2027. Documentation work is ongoing. Its original design served the Neuromatch Impact Scholars Program 2025.
 
 ## Features
 
