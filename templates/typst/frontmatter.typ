@@ -7,7 +7,7 @@
 
   if (orcid == none) {
     // Without an ORCID, show the bare logo.
-    box(height: 1.1em, baseline: 13.5%, [#image.decode(orcidSvg)])
+    box(height: 1.1em, baseline: 13.5%, [#image(bytes(orcidSvg))])
     return
   }
 

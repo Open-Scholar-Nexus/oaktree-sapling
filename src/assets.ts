@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 /** The myst-theme release this oak version uses, pinned. */
 export const THEME_REPO = 'jupyter-book/myst-theme';
-export const THEME_VERSION = 'myst-to-react@1.4.1';
+export const THEME_VERSION = 'myst-to-react@2.1.1';
 
 /**
  * Where the docs are published. Everything else names a page in `docs-links.ts`. A printed or
