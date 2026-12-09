@@ -1435,6 +1435,8 @@ async function cmdBootstrap(argv: string[]): Promise<number> {
   gh.assertRepoName(repo, '--repo');
   const journal = pa?.journal;
   if (journal && journal !== '.') gh.assertRepoName(journal, '--journal');
+  if (a.edition !== undefined) gh.assertEditionFlag(a.edition);
+  if (a.owner !== undefined) gh.assertCodeOwner(a.owner);
   // Malformed arguments are refused before any gh call.
   const external = ja !== null && !ja['co-located'];
   if (sub === 'journal') {

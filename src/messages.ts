@@ -1161,6 +1161,12 @@ export const workflow = {
   // release reserve-doi and status
   badRepoName: (source: string, got: string): string =>
     `${source} takes a GitHub repo as owner/name, not ${JSON.stringify(got.slice(0, 60))}.`,
+  badOwner: (got: string): string =>
+    `--owner takes a GitHub user as @user or a team as @org/team, not ` +
+    `${JSON.stringify(got.slice(0, 60))}.`,
+  badEditionFlag: (got: string): string =>
+    `--edition takes an edition id, the name of a file under editions/ without .yml ` +
+    `(letters, digits, . _ -), not ${JSON.stringify(got.slice(0, 60))}.`,
 
   /** `why` is the reading error, which names journal.yml (yaml-io.ts `readJournalConfig`). */
   previewBadJournal: (why: string): string =>
