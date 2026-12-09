@@ -268,7 +268,8 @@ export const JournalConfig = z
      *  warning; oak's is the default. */
     typst_template: z.string().optional(),
     preview: PreviewConfig.default({ provider: 'artifact' }),
-    zenodo: ZenodoConfig.prefault({}),
+    /** `zenodo:` with every key commented out reads as null, the same as `{}`. */
+    zenodo: z.preprocess((v) => v ?? {}, ZenodoConfig),
     paper_links: z.array(PaperLink).default([]),
     /** The editorial checks `oak validate` runs. */
     checks: z.array(Check).default([]),

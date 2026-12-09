@@ -192,6 +192,28 @@ describe('id_pattern in journal.yml', () => {
   });
 });
 
+describe('the seeded templates/journal/journal.yml', () => {
+  const text = readFileSync(
+    fileURLToPath(new URL('../templates/journal/journal.yml', import.meta.url)),
+    'utf8',
+  );
+  const lines = text.split('\n');
+  const keyLines = lines.flatMap((l, i) => (/^\s*# [a-z_]+:( |$)/.test(l) ? [i] : []));
+
+  it.each(keyLines.map((i) => [lines[i]!.trim(), i]))(
+    'still parses with `%s` uncommented',
+    (_, i) => {
+      const edited = [...lines];
+      edited[i as number] = lines[i as number]!.replace('# ', '');
+      // A block scalar key takes its commented continuation lines along.
+      for (let j = (i as number) + 1; /^\s*#   /.test(edited[j] ?? ''); j++) {
+        edited[j] = edited[j]!.replace('# ', '');
+      }
+      expect(JournalConfig.safeParse(parse(edited.join('\n'))).success).toBe(true);
+    },
+  );
+});
+
 describe('JournalConfig additive-only', () => {
   it('ignores an unknown top-level key instead of rejecting', () => {
     const j = JournalConfig.parse({ name: 'X', future_field: 42 });
