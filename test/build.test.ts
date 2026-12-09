@@ -405,7 +405,7 @@ describe('a paper folder oak cannot build is a sentence, not a stack', () => {
     }).catch((e) => e);
     expect(err).toBeInstanceOf(UserError);
     expect(err.message).toContain('"fixture-edition"');
-    expect(err.message).toContain('Its editions are: 2026.');
+    expect(err.message).toContain('(it has: 2026)');
   });
 });
 

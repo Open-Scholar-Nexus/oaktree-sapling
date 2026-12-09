@@ -740,19 +740,12 @@ export const build = {
 
   /** No `myst.yml` in the paper folder (materialize.ts `materializeDerived`). */
   noMystYml: (mystPath: string): string =>
-    `There is no ${mystPath}. oak runs in a paper's folder, which has a myst.yml at its ` +
-    `root: run it there, or pass --paper <folder>.`,
+    `${mystPath} not found: run oak in a paper's folder, or pass --paper <folder>.`,
   /** The edition names no file in the journal (materialize.ts `materializeDerived`). */
-  editionNotInJournal: (
-    edition: string,
-    mystPath: string,
-    journalRoot: string,
-    have: string[],
-  ): string =>
-    `${mystPath} names the edition "${edition}", and the journal has no ` +
-    `editions/${edition}.yml (in ${journalRoot}). ` +
-    (have.length ? `Its editions are: ${have.join(', ')}. ` : 'It has no editions. ') +
-    `Fix the edition in myst.yml.`,
+  editionNotInJournal: (edition: string, mystPath: string, have: string[]): string =>
+    `${mystPath} names the edition "${edition}", which the journal does not have` +
+    (have.length ? ` (it has: ${have.join(', ')})` : '') +
+    `. Fix the edition in myst.yml.`,
   badEdition: (got: string, mystPath: string): string =>
     `project.options.oaktree-sapling.edition is ${JSON.stringify(got.slice(0, 40))} in ${mystPath}. ` +
     `It names a file (editions/<edition>.yml), so it must be a plain name: letters, digits, . _ -`,
@@ -833,7 +826,7 @@ export const build = {
 /** zod's messages for the values oak reads from myst.yml, journal.yml and pins.yml (schema.ts). */
 export const schema = {
   editionId: 'must be a plain name (letters, digits, . _ -)',
-  idPattern: (why: string): string => `is not a regex oak can read: ${why}`,
+  idPattern: (why: string): string => `is not a valid regex: ${why}`,
   paperLinkOption:
     'must be a myst.yml option name: lowercase letters, digits and _, starting with a letter',
   paperLinkRelation:

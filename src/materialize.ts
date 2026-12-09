@@ -162,9 +162,7 @@ export async function materializeDerived(
     // myst names only the missing file, so an edition the journal does not have is named here.
     if (journalRoot && !existsSync(join(journalRoot, 'editions', `${edition}.yml`))) {
       const have = journalEditions(journalRoot);
-      throw new msg.UserError(
-        msg.build.editionNotInJournal(edition, authorPath, journalRoot, have),
-      );
+      throw new msg.UserError(msg.build.editionNotInJournal(edition, authorPath, have));
     }
     throw e;
   });
