@@ -7,7 +7,6 @@ id_pattern: "^fixture-\\d{4}-[a-z0-9-]+$"
 
 preview:
   provider: artifact
-  branch_pattern: paper-{repo}-{pr}
 
 zenodo:
   community: fixture-community

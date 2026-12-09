@@ -1615,7 +1615,6 @@ export const workflow = {
   // preview
   previewProviderIsNot: (provider: string): string => `preview.provider is '${provider}'`,
   previewNoCloudflareSecrets: 'Cloudflare secrets are not configured',
-  previewNoProjectName: 'preview.cf_project_name is unset in journal.yml',
   previewNoPrNumberReason: 'no .pr-number in artifact',
   previewCloudflareFailedReason: (message: string): string => `cloudflare-failed: ${message}`,
   cloudflareDegraded: (message: string): string =>

@@ -150,6 +150,40 @@ describe('paper_links in journal.yml', () => {
   });
 });
 
+describe('preview provider settings in journal.yml', () => {
+  const parse = (preview: Record<string, unknown>) =>
+    JournalConfig.safeParse({ name: 'J', preview });
+
+  it('defaults to the artifact provider', () => {
+    expect(JournalConfig.parse({ name: 'J' }).preview).toEqual({ provider: 'artifact' });
+  });
+
+  it('reads the Cloudflare project name', () => {
+    const r = parse({ provider: 'cloudflare', project_name: 'p' });
+    expect(r.success && r.data.preview).toEqual({
+      provider: 'cloudflare',
+      project_name: 'p',
+      branch_pattern: 'paper-{repo}-{pr}',
+    });
+  });
+
+  it.each([
+    ['cloudflare without a project name', { provider: 'cloudflare' }, ['preview', 'project_name']],
+    [
+      'an empty project name',
+      { provider: 'cloudflare', project_name: '' },
+      ['preview', 'project_name'],
+    ],
+    ['a project name with artifact', { provider: 'artifact', project_name: 'p' }, ['preview']],
+    ['the old key', { provider: 'cloudflare', cf_project_name: 'p' }, ['preview']],
+    ['an unknown provider', { provider: 'netlify' }, ['preview', 'provider']],
+  ])('refuses %s', (_, preview, path) => {
+    const r = parse(preview);
+    expect(r.success).toBe(false);
+    expect(r.error?.issues.map((i) => i.path)).toContainEqual(path);
+  });
+});
+
 describe('JournalConfig additive-only', () => {
   it('ignores an unknown top-level key instead of rejecting', () => {
     const j = JournalConfig.parse({ name: 'X', future_field: 42 });
