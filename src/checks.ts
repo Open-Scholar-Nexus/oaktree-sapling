@@ -3,7 +3,7 @@
  * `@curvenote/check-implementations` and `@curvenote/check-definitions` (credited in README.md),
  * and the journal's own check files (journal-checks.ts) [R208].
  */
-import { basename, isAbsolute, relative } from 'node:path';
+import { basename, isAbsolute, relative, sep } from 'node:path';
 import { DERIVED_CONFIG_FILE } from './yaml-io.js';
 import * as messages from './messages.js';
 import { annotate, firstLine, UserError } from './messages.js';
@@ -206,7 +206,10 @@ export function toCheckRun(
     .filter((r) => r.file && r.position && basename(r.file) !== DERIVED_CONFIG_FILE)
     .slice(0, GITHUB_MAX_ANNOTATIONS)
     .map((r) => ({
-      path: pathBase && isAbsolute(r.file!) ? relative(pathBase, r.file!) : r.file!,
+      path:
+        pathBase && isAbsolute(r.file!)
+          ? relative(pathBase, r.file!).split(sep).join('/')
+          : r.file!,
       start_line: r.position!.start.line,
       end_line: (r.position!.end ?? r.position!.start).line,
       annotation_level: (r.optional ? 'warning' : 'failure') as 'warning' | 'failure',

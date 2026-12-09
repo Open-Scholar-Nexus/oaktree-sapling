@@ -47,6 +47,9 @@ const { metafile } = await build({
     js: `/* Includes citeproc-js, ${citeprocCopyright}, used under the CPAL v1 or later (https://github.com/juris-m/citeproc-js). The licenses of all bundled packages are in THIRD-PARTY-LICENSES.txt. */`,
   },
   // @wordpress/wordcount is GPL; src/wordcount.ts replaces it in the BSD-3-Clause bundle.
+  // chokidar requires fsevents inside a try, and falls back without it. macOS installs it, so
+  // left external the bundle is the same on every platform.
+  external: ['fsevents'],
   alias: { '@wordpress/wordcount': join(engineDir, 'src/wordcount.ts') },
   define: { OAK_VERSION: JSON.stringify(version()) },
   absWorkingDir: engineDir,

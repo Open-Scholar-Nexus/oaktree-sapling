@@ -13,6 +13,7 @@ import {
   existsSync,
   mkdirSync,
   cpSync,
+  realpathSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -26,7 +27,8 @@ const bundle = join(engineDir, 'dist', 'cli.cjs');
  * `myst.oak.yml` in the paper root, and vitest runs test files in parallel; two suites
  * validating one directory would read each other's `myst.oak.yml`.
  */
-const fixturePaper = mkdtempSync(join(tmpdir(), 'oak-fixture-paper-'));
+// Real path, as `process.cwd()` gives it (macOS's temporary folder is under a symlink).
+const fixturePaper = realpathSync(mkdtempSync(join(tmpdir(), 'oak-fixture-paper-')));
 cpSync(join(engineDir, 'test', 'fixture-paper'), fixturePaper, {
   recursive: true,
   filter: (src) => !src.endsWith('myst.oak.yml'),

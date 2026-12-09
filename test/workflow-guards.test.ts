@@ -467,7 +467,8 @@ describe('the templates declare the oldest engine they run with', () => {
   });
 });
 
-describe('version rule parity', () => {
+// The copies run in bash on ubuntu runners only.
+describe.skipIf(process.platform === 'win32')('version rule parity', () => {
   // The workflows and the release script cannot import TypeScript, so each keeps its own copy of
   // a rule in src/schema.ts.
   /** The pattern of the `[[ ... =~ <pattern> ]]` test in `file`. */

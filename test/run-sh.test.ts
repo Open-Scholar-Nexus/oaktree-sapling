@@ -40,7 +40,8 @@ function run(dir: string, args: string[], env: Record<string, string> = {}) {
   };
 }
 
-describe('ci/run.sh', () => {
+// The workflows run ci/run.sh on ubuntu only.
+describe.skipIf(process.platform !== 'linux')('ci/run.sh', () => {
   it('writes the result as one result= line, whatever the strings in it hold', () => {
     const result = { status: 'error', message: 'line one\nforged=1', pr_number: '7' };
     const r = run(engine(result), ['post-checks']);

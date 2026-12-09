@@ -7,7 +7,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, cpSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundleState, assertBundleNotStale, bundlePath } from './bundle-state.js';
 
@@ -28,9 +28,11 @@ describe.skipIf(bundleState() === 'absent')('the npm tarball', () => {
     assertBundleNotStale();
     const dir = mkdtempSync(join(tmpdir(), 'oak-npm-pack-'));
     // --ignore-scripts: prepack would rebuild the bundle `npm test` just built.
+    // npm is a .cmd on Windows, which runs only through a shell.
     execFileSync('npm', ['pack', '--ignore-scripts', '--silent', '--pack-destination', dir], {
       cwd: engineDir,
       stdio: 'ignore',
+      shell: process.platform === 'win32',
     });
     const tarball = readdirSync(dir).find((f) => f.endsWith('.tgz'));
     if (!tarball) throw new Error(`npm pack wrote no tarball to ${dir}`);
@@ -55,7 +57,7 @@ describe.skipIf(bundleState() === 'absent')('the npm tarball', () => {
     const packed = new Set(
       readdirSync(join(pkgDir, 'templates'), { recursive: true, withFileTypes: true })
         .filter((e) => e.isFile())
-        .map((e) => join(e.parentPath, e.name).slice(pkgDir.length + 1)),
+        .map((e) => relative(pkgDir, join(e.parentPath, e.name)).split(sep).join('/')),
     );
     expect(tracked.filter((rel) => !packed.has(rel))).toEqual([]);
   });

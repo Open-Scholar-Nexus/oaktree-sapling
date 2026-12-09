@@ -19,6 +19,7 @@ import {
   mkdtempSync,
   readFileSync,
   writeFileSync,
+  realpathSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -89,6 +90,8 @@ function build(engine: string, paper: string, journal: string): void {
 function composed(paper: string, roots: Record<string, string>): unknown {
   let text = readFileSync(join(paper, DERIVED_CONFIG_FILE), 'utf8');
   for (const [name, root] of Object.entries(roots)) text = text.split(root).join(`<${name}>`);
+  // compose joins some paths with the platform's separator.
+  text = text.replaceAll('\\', '/');
   const config = parseDocument(text).toJS();
   return {
     extends: config.extends,
@@ -131,7 +134,8 @@ describe.skipIf(!runnable)('rebuilding the PDF from a deposit', () => {
     assertPinnedTypst();
   });
   it('renders from the unzipped engine.zip, journal.zip and source.zip alone', async () => {
-    const tmp = mkdtempSync(join(tmpdir(), 'oak-rebuild-'));
+    // Real path, as myst writes it (macOS's temporary folder is under a symlink).
+    const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'oak-rebuild-')));
     const engine = join(tmp, 'engine');
     const journal = join(tmp, 'journal');
     const paper = join(tmp, 'paper');

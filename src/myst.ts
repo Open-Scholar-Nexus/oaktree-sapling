@@ -23,6 +23,7 @@ import {
 } from 'myst-cli';
 import type { ISession } from 'myst-cli';
 import type { PageFrontmatter } from 'myst-frontmatter';
+import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { MystEdge, StartOpts } from './materialize.js';
 import type { ResolvedProject } from './compose.js';
@@ -156,7 +157,10 @@ export function createMystEdge(): MystEdge {
     },
     paperForChecks(session: ISession, root: string): PaperFromMyst {
       const state = session.store.getState();
-      const project = selectors.selectLocalProject(state, root);
+      // myst keys the project by the cwd it loaded from, which has symlinks resolved (on macOS,
+      // the temporary folder is under one).
+      const key = realpathSync(root);
+      const project = selectors.selectLocalProject(state, key);
       if (!project) throw new Error(`myst has no processed project at ${root}`);
       // `filterPages` puts the index page first.
       const pages = filterPages(project).map(({ file }) => {
@@ -172,7 +176,7 @@ export function createMystEdge(): MystEdge {
           parts: partTrees(session, data.frontmatter),
         };
       });
-      const projectConfig = selectors.selectLocalProjectConfig(state, root) ?? {};
+      const projectConfig = selectors.selectLocalProjectConfig(state, key) ?? {};
       return {
         root,
         project: projectConfig,

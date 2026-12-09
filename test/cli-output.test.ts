@@ -15,6 +15,7 @@ import {
   existsSync,
   rmSync,
   utimesSync,
+  realpathSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -409,28 +410,32 @@ describe.skipIf(bundleState() === 'absent')('bootstrap preflight', () => {
     expect(stderr).not.toMatch(/\bat \w+ \(/);
   });
 
-  it('a gh that is installed but logged out says gh auth login', () => {
-    const ghStub = join(mkdtempSync(join(tmpdir(), 'oak-fakegh-')), 'gh');
-    const { code, stderr } = oakOffline(
-      [
-        'bootstrap',
-        'paper',
-        '--repo',
-        'me/p',
-        '--journal',
-        'me/i',
-        '--edition',
-        'e',
-        '--engine-version',
-        'v1.2.3',
-      ],
-      { ghStub },
-    );
-    expect(code).toBe(2);
-    expect(stderr).toContain('no account is logged in');
-    expect(stderr).toContain('gh auth login');
-    expect(stderr).not.toContain('no stable release');
-  });
+  // The gh stub is a shell script, which Windows cannot run.
+  it.skipIf(process.platform === 'win32')(
+    'a gh that is installed but logged out says gh auth login',
+    () => {
+      const ghStub = join(mkdtempSync(join(tmpdir(), 'oak-fakegh-')), 'gh');
+      const { code, stderr } = oakOffline(
+        [
+          'bootstrap',
+          'paper',
+          '--repo',
+          'me/p',
+          '--journal',
+          'me/i',
+          '--edition',
+          'e',
+          '--engine-version',
+          'v1.2.3',
+        ],
+        { ghStub },
+      );
+      expect(code).toBe(2);
+      expect(stderr).toContain('no account is logged in');
+      expect(stderr).toContain('gh auth login');
+      expect(stderr).not.toContain('no stable release');
+    },
+  );
 
   it('a typed secret flag on bootstrap journal is refused, before any gh call', () => {
     const { code, stderr } = oakOffline([
@@ -493,7 +498,8 @@ describe.skipIf(bundleState() === 'absent')("an install missing oak's typst temp
 
   it('stops the build and names the directory', () => {
     // engineRoot() finds the install by its paper-base.yml; this one has no templates/.
-    const install = mkdtempSync(join(tmpdir(), 'oak-notypst-'));
+    // Real path, as oak finds its install (macOS's temporary folder is under a symlink).
+    const install = realpathSync(mkdtempSync(join(tmpdir(), 'oak-notypst-')));
     mkdirSync(join(install, 'dist'));
     copyFileSync(bundlePath, join(install, 'dist', 'cli.cjs'));
     copyFileSync(join(engineDir, 'paper-base.yml'), join(install, 'paper-base.yml'));
@@ -1093,33 +1099,37 @@ describe.skipIf(bundleState() === 'absent')(
       expect(r.stderr).toContain('no PDF under _build/exports');
     });
 
-    it('in Actions, a deposit that fails opens a zenodo-publish-failed issue', () => {
-      // No `project.github`, so the deposit fails before any Zenodo call.
-      const dir = sandboxPaper();
-      mkdirSync(join(dir, '_build', 'exports'), { recursive: true });
-      writeFileSync(join(dir, '_build', 'exports', 'paper.pdf'), '%PDF-1.4\n');
-      const bin = mkdtempSync(join(tmpdir(), 'oak-gh-stub-'));
-      const ghLog = join(bin, 'gh.log');
-      writeFileSync(join(bin, 'gh'), `#!/bin/sh\nprintf '%s\\n' "$@" >> "${ghLog}"\n`, {
-        mode: 0o755,
-      });
-      const r = oak(
-        ['release', 'deposit', '--tag', 'v1.0.0', '--paper', dir, '--no-journal'],
-        {
-          ...noTokens,
-          ZENODO_TOKEN_SANDBOX: 'sandbox-token',
-          GH_TOKEN: 'x',
-          PATH: `${bin}:${dirname(process.execPath)}`,
-        },
-        true,
-      );
-      expect(r.code).toBe(2);
-      const args = readFileSync(ghLog, 'utf8').split('\n');
-      expect(args.slice(0, 2)).toEqual(['issue', 'create']);
-      expect(args[args.indexOf('--title') + 1]).toBe(msg.workflow.releaseFailureIssue('v1.0.0'));
-      expect(args[args.indexOf('--body') + 1]).toContain('project.github missing');
-      expect(args[args.indexOf('--label') + 1]).toBe('zenodo-publish-failed');
-    });
+    // The gh stub is a shell script, which Windows cannot run.
+    it.skipIf(process.platform === 'win32')(
+      'in Actions, a deposit that fails opens a zenodo-publish-failed issue',
+      () => {
+        // No `project.github`, so the deposit fails before any Zenodo call.
+        const dir = sandboxPaper();
+        mkdirSync(join(dir, '_build', 'exports'), { recursive: true });
+        writeFileSync(join(dir, '_build', 'exports', 'paper.pdf'), '%PDF-1.4\n');
+        const bin = mkdtempSync(join(tmpdir(), 'oak-gh-stub-'));
+        const ghLog = join(bin, 'gh.log');
+        writeFileSync(join(bin, 'gh'), `#!/bin/sh\nprintf '%s\\n' "$@" >> "${ghLog}"\n`, {
+          mode: 0o755,
+        });
+        const r = oak(
+          ['release', 'deposit', '--tag', 'v1.0.0', '--paper', dir, '--no-journal'],
+          {
+            ...noTokens,
+            ZENODO_TOKEN_SANDBOX: 'sandbox-token',
+            GH_TOKEN: 'x',
+            PATH: `${bin}:${dirname(process.execPath)}`,
+          },
+          true,
+        );
+        expect(r.code).toBe(2);
+        const args = readFileSync(ghLog, 'utf8').split('\n');
+        expect(args.slice(0, 2)).toEqual(['issue', 'create']);
+        expect(args[args.indexOf('--title') + 1]).toBe(msg.workflow.releaseFailureIssue('v1.0.0'));
+        expect(args[args.indexOf('--body') + 1]).toContain('project.github missing');
+        expect(args[args.indexOf('--label') + 1]).toBe('zenodo-publish-failed');
+      },
+    );
 
     // An unset secret reaches the workflow step as an empty string.
     const emptySecrets = { OAK_USE_RUNNING: '1', ZENODO_TOKEN: '', ZENODO_TOKEN_SANDBOX: '' };
@@ -1172,7 +1182,8 @@ describe.skipIf(bundleState() === 'absent')('oak clean', () => {
     const cache = mkdtempSync(join(tmpdir(), 'oak-clean-cache-'));
     mkdirSync(join(cache, 'oak'));
     writeFileSync(join(cache, 'oak', 'x'), 'cached');
-    const r = oak(['clean', '--json'], { TMPDIR: dir, XDG_CACHE_HOME: cache });
+    // os.tmpdir() reads TMPDIR, or TEMP and TMP on Windows.
+    const r = oak(['clean', '--json'], { TMPDIR: dir, TEMP: dir, TMP: dir, XDG_CACHE_HOME: cache });
     expect(r.code).toBe(0);
     expect(r.stderr).toContain(`no clones kept by oak release in ${dir}`);
     expect(r.stderr).toContain(`${join(cache, 'oak')} uses`);

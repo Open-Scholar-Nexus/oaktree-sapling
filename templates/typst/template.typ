@@ -82,7 +82,8 @@
   venue: "[-doc.venue.title-]",
 [# endif #]
 [# if options.logo #]
-  logo: "[-options.logo-]",
+  // myst writes this path with backslashes on Windows, which typst refuses.
+  logo: "[-options.logo | replace('\\', '/')-]",
 [# endif #]
 [# if options.kind #]
   kind: "[-options.kind-]",

@@ -89,7 +89,7 @@ describe('a check file path is refused', () => {
     ['../x.mjs', messages.pr.checkFileOutside],
     ['./sub/../../x.mjs', messages.pr.checkFileOutside],
     ['./not-mjs.js', messages.pr.checkFileNotMjs],
-    ['./missing.mjs', messages.pr.checkFileMissing(`${journalRoot}/missing.mjs`)],
+    ['./missing.mjs', messages.pr.checkFileMissing(join(journalRoot, 'missing.mjs'))],
   ];
   for (const [id, message] of refused) {
     it(id, async () => {
@@ -146,7 +146,7 @@ describe('a paper oak cannot read', () => {
         throw new Error('unreachable');
       },
     });
-    expect(out[0]!.message).toBe(messages.pr.checkFileMissing(`${journalRoot}/missing.mjs`));
+    expect(out[0]!.message).toBe(messages.pr.checkFileMissing(join(journalRoot, 'missing.mjs')));
   });
 });
 

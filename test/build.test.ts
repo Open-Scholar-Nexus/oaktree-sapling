@@ -294,7 +294,7 @@ describe('a build whose export myst did not write', () => {
     }));
     const err = await done.catch((e) => e);
     expect(err).toBeInstanceOf(UserError);
-    expect(err.message).toContain('"typst-pdf" (_build/exports/paper.pdf)');
+    expect(err.message).toContain(`"typst-pdf" (${join('_build', 'exports', 'paper.pdf')})`);
     expect(err.message).toContain('is not valid JSON');
     expect(calls).not.toContain('site');
   });
@@ -302,7 +302,7 @@ describe('a build whose export myst did not write', () => {
   it('stops when myst raised no error but wrote nothing', async () => {
     const err = await run((root) => ({ exports: [typst(root)] })).done.catch((e) => e);
     expect(err).toBeInstanceOf(UserError);
-    expect(err.message).toContain('_build/exports/paper.pdf');
+    expect(err.message).toContain(join('_build', 'exports', 'paper.pdf'));
     expect(err.message).toContain('myst reported no error');
   });
 
@@ -349,7 +349,7 @@ describe('a missing engine version is a sentence, not a stack', () => {
     }).catch((e) => e);
 
     expect(err).toBeInstanceOf(UserError);
-    expect(err.message).toContain(PINS); // the file to edit
+    expect(err.message).toContain('.github/actions/engine/pins.yml'); // the file to edit
     expect(err.message).toContain('engine_version'); // where in it
     expect(err.message).toContain('oak upgrade'); // and what changes it for you
   });

@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import {
   cacheHome,
   RELEASE_MIN_VERSION,
@@ -150,7 +150,7 @@ describe('handOff', () => {
     expect(calls.spawns[1]).toEqual({
       cli: join(cached, 'dist', 'cli.cjs'),
       argv: ['build', '--paper', dir, '--exports-only'],
-      env: { PATH: `${join(cached, 'bin')}:/usr/bin`, [USE_RUNNING_ENV]: '1' },
+      env: { PATH: `${join(cached, 'bin')}${delimiter}/usr/bin`, [USE_RUNNING_ENV]: '1' },
     });
     expect(calls.log.filter((l) => l.includes('downloading'))).toHaveLength(1);
     expect(calls.log.filter((l) => l.includes('running oak v2.0.0 from'))).toHaveLength(2);
@@ -270,8 +270,8 @@ describe('handOff', () => {
 describe('cacheHome', () => {
   it('uses an absolute XDG_CACHE_HOME, else ~/.cache', () => {
     expect(cacheHome({ XDG_CACHE_HOME: '/x/cache' }, '/home/a')).toBe('/x/cache');
-    expect(cacheHome({ XDG_CACHE_HOME: 'rel' }, '/home/a')).toBe('/home/a/.cache');
-    expect(cacheHome({}, '/home/a')).toBe('/home/a/.cache');
+    expect(cacheHome({ XDG_CACHE_HOME: 'rel' }, '/home/a')).toBe(join('/home/a', '.cache'));
+    expect(cacheHome({}, '/home/a')).toBe(join('/home/a', '.cache'));
   });
 });
 

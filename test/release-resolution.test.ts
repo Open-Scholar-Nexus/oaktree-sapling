@@ -60,41 +60,45 @@ describe('the release a repo gets by default', () => {
   });
 });
 
-describe('latestEngineRelease picks only a release that passed conformance', () => {
-  /** Runs it with a stub `gh` first on PATH: `releases/latest` answers `latest` (or 404 when
-   *  null), and `release download` prints `record` (or fails when null). */
-  function latest(latestTag: string | null, record: string | null) {
-    const bin = mkdtempSync(join(tmpdir(), 'oak-gh-'));
-    writeFileSync(
-      join(bin, 'gh'),
-      '#!/bin/sh\ncase "$1" in\n' +
-        '  api) [ -n "$GH_LATEST" ] || { echo "HTTP 404: Not Found" >&2; exit 1; }; echo "$GH_LATEST" ;;\n' +
-        '  release) [ -n "$GH_RECORD" ] || { echo "release asset not found" >&2; exit 1; }; printf "%s" "$GH_RECORD" ;;\n' +
-        'esac\n',
-    );
-    chmodSync(join(bin, 'gh'), 0o755);
-    // Stubbed in place: a replaced process.env does not reach the processes oak spawns.
-    vi.stubEnv('PATH', `${bin}${delimiter}${process.env.PATH}`);
-    vi.stubEnv('GH_LATEST', latestTag ?? '');
-    vi.stubEnv('GH_RECORD', record ?? '');
-    try {
-      return latestEngineRelease('o/engine');
-    } finally {
-      vi.unstubAllEnvs();
+// The gh stub is a shell script, which Windows cannot run.
+describe.skipIf(process.platform === 'win32')(
+  'latestEngineRelease picks only a release that passed conformance',
+  () => {
+    /** Runs it with a stub `gh` first on PATH: `releases/latest` answers `latest` (or 404 when
+     *  null), and `release download` prints `record` (or fails when null). */
+    function latest(latestTag: string | null, record: string | null) {
+      const bin = mkdtempSync(join(tmpdir(), 'oak-gh-'));
+      writeFileSync(
+        join(bin, 'gh'),
+        '#!/bin/sh\ncase "$1" in\n' +
+          '  api) [ -n "$GH_LATEST" ] || { echo "HTTP 404: Not Found" >&2; exit 1; }; echo "$GH_LATEST" ;;\n' +
+          '  release) [ -n "$GH_RECORD" ] || { echo "release asset not found" >&2; exit 1; }; printf "%s" "$GH_RECORD" ;;\n' +
+          'esac\n',
+      );
+      chmodSync(join(bin, 'gh'), 0o755);
+      // Stubbed in place: a replaced process.env does not reach the processes oak spawns.
+      vi.stubEnv('PATH', `${bin}${delimiter}${process.env.PATH}`);
+      vi.stubEnv('GH_LATEST', latestTag ?? '');
+      vi.stubEnv('GH_RECORD', record ?? '');
+      try {
+        return latestEngineRelease('o/engine');
+      } finally {
+        vi.unstubAllEnvs();
+      }
     }
-  }
 
-  it('returns the tag when its conformance.json says ok', () => {
-    expect(latest('v1.2.0', '{"status":"ok"}')).toBe('v1.2.0');
-  });
+    it('returns the tag when its conformance.json says ok', () => {
+      expect(latest('v1.2.0', '{"status":"ok"}')).toBe('v1.2.0');
+    });
 
-  it('refuses one whose conformance.json is not ok, or missing, or not JSON', () => {
-    for (const record of ['{"status":"failed"}', null, 'not json']) {
-      expect(() => latest('v1.2.0', record), String(record)).toThrow(UserError);
-    }
-  });
+    it('refuses one whose conformance.json is not ok, or missing, or not JSON', () => {
+      for (const record of ['{"status":"failed"}', null, 'not json']) {
+        expect(() => latest('v1.2.0', record), String(record)).toThrow(UserError);
+      }
+    });
 
-  it('returns null when the repo has no stable release', () => {
-    expect(latest(null, null)).toBeNull();
-  });
-});
+    it('returns null when the repo has no stable release', () => {
+      expect(latest(null, null)).toBeNull();
+    });
+  },
+);
