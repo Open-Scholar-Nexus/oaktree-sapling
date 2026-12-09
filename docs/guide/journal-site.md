@@ -27,6 +27,16 @@ With `:edition:`, it shows only the papers whose `myst.yml` sets that edition, f
 :::
 ```
 
+With `:papers:`, it shows only the papers with those ids in `registry/papers.yml`, in the order given, for example a few featured papers on the landing page:
+
+```markdown
+:::{paper-cards}
+:papers: lovelace-2026-tidal-flats, hopper-2026-reef-survey
+:::
+```
+
+An id that is not in `registry/papers.yml` fails the build. A block takes `:edition:` or `:papers:`, not both.
+
 The website reads each paper when it builds. To show a change to a paper's `myst.yml` or thumbnail, run **Journal site** again from the **Actions** tab (**Run workflow**).
 
 A paper whose `myst.yml` cannot be fetched fails the build, for example a private repository or a wrong `location`; the error names the entry. A paper with no `thumbnails/thumbnail.png` gets a card without a picture.

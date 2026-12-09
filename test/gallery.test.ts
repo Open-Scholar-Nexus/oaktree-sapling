@@ -11,6 +11,7 @@ import { join } from 'node:path';
 // @ts-expect-error: a plain .mjs consumed by myst at runtime; no types by design.
 import {
   selectEntries,
+  parsePaperIds,
   paperUrls,
   cardFrom,
   loadRegistry,
@@ -66,6 +67,31 @@ describe('selectEntries', () => {
 
   it("keeps the registry's order, which the editor sets", () => {
     expect(ids(selectEntries([...papers].reverse()))).toEqual(['c', 'b', 'a']);
+  });
+
+  it('shows only the papers named in :papers:, in the order given', () => {
+    expect(ids(selectEntries(papers, { papers: ['c', 'a'] }))).toEqual(['c', 'a']);
+  });
+
+  it('throws naming an id in :papers: that is not in the registry, and the registry', () => {
+    expect(() => selectEntries(papers, { papers: ['a', 'zz'] })).toThrow('"zz"');
+    expect(() => selectEntries(papers, { papers: ['a', 'zz'] })).toThrow(REGISTRY_PATH);
+  });
+
+  it('refuses :papers: together with :edition:', () => {
+    expect(() => selectEntries(papers, { edition: 'ed-2026', papers: ['a'] })).toThrow(
+      /:edition: or :papers:, not both/,
+    );
+  });
+});
+
+describe('parsePaperIds', () => {
+  it('splits the option on commas and trims each id', () => {
+    expect(parsePaperIds('c,  a , b,')).toEqual(['c', 'a', 'b']);
+  });
+
+  it('is undefined when the option is unset', () => {
+    expect(parsePaperIds(undefined)).toBeUndefined();
   });
 });
 

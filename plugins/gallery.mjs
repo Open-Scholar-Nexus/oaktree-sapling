@@ -65,11 +65,37 @@ export function editionOf(config) {
  * The papers a `:::{paper-cards}` block shows, in the order of `registry/papers.yml`, so editors
  * order the gallery by where they insert an entry. Without `edition`, every registered paper
  * is shown; a journal with several editions adds a page per edition and filters it [S6].
+ * `opts.papers` is a list of registry ids, shown in its own order; it cannot be combined with
+ * `edition`, and an id missing from the registry throws.
  * `papers` pairs each entry with its fetched `myst.yml`, which sets the edition.
  */
 export function selectEntries(papers, opts = {}) {
-  const { edition } = opts;
+  const { edition, papers: ids } = opts;
+  if (ids && edition) {
+    throw new Error('paper-cards: a block takes :edition: or :papers:, not both; remove one.');
+  }
+  if (ids) {
+    return ids.map((id) => {
+      const paper = papers.find(({ entry }) => entry.id === id);
+      if (!paper) {
+        throw new Error(
+          `paper-cards: :papers: names "${id}", which is not an id in ${REGISTRY_PATH}; ` +
+            `fix the id or add the paper's entry there.`,
+        );
+      }
+      return paper;
+    });
+  }
   return edition ? papers.filter(({ config }) => editionOf(config) === edition) : [...papers];
+}
+
+/** The ids in a `:papers:` option, `a, b, c`, in order; undefined when the option is unset. */
+export function parsePaperIds(value) {
+  if (typeof value !== 'string') return undefined;
+  return value
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean);
 }
 
 /**
@@ -210,7 +236,7 @@ export async function renderCards(registry, opts = {}, fetchImpl = fetch) {
   const papers = await Promise.all(
     registry.map(async (entry) => ({ entry, config: await cachedPaperConfig(entry, fetchImpl) })),
   );
-  const shown = selectEntries(papers, { edition: opts.edition }).filter(({ entry, config }) => {
+  const shown = selectEntries(papers, opts).filter(({ entry, config }) => {
     const doi = sandboxDoi(config);
     if (doi) {
       console.warn(
@@ -246,11 +272,22 @@ const paperCardsDirective = {
       type: String,
       doc: 'Only show papers whose own myst.yml sets this edition. Omit for every registered paper.',
     },
+    papers: {
+      type: String,
+      doc: 'Only show these registry ids, comma-separated, in this order. Cannot be combined with edition.',
+    },
   },
   run(data) {
     // A directive runs synchronously, but the edition is set in each paper's myst.yml.
     // This node marks the block; {@link paperCardsTransform} fetches, filters and fills it.
-    return [{ type: 'paper-cards-ref', registry: loadRegistry(), edition: data.options?.edition }];
+    return [
+      {
+        type: 'paper-cards-ref',
+        registry: loadRegistry(),
+        edition: data.options?.edition,
+        papers: parsePaperIds(data.options?.papers),
+      },
+    ];
   },
 };
 
@@ -259,9 +296,13 @@ function paperCardsTransform(opts, utils) {
     const nodes = utils.selectAll('paper-cards-ref', mdast);
     await Promise.all(
       nodes.map(async (node) => {
-        const rendered = await renderCards(node.registry, { edition: node.edition });
+        const rendered = await renderCards(node.registry, {
+          edition: node.edition,
+          papers: node.papers,
+        });
         delete node.registry;
         delete node.edition;
+        delete node.papers;
         Object.assign(node, rendered);
       }),
     );
