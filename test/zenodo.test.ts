@@ -7,7 +7,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { existsSync, mkdtempSync, writeFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import AdmZip from 'adm-zip';
 import { parseDocument } from 'yaml';
@@ -482,7 +482,7 @@ describe('buildBundle', () => {
     const root = paperWithDeposit({ 'data.csv': '1,2,3', 'extra.txt': 'hi' });
     const out = join(root, '_bundle');
     const files = (await buildBundle(out, join(root, 'paper.pdf'), root, root, prov, fakeGit)).map(
-      (p) => p.split('/').pop(),
+      (p) => basename(p),
     );
     expect(files).toEqual(
       [
@@ -535,7 +535,7 @@ describe('buildBundle', () => {
       `project:\n  exports:\n  - id: typst-pdf\n    format: typst\n    template: ${template}\n`,
     );
   }
-  const namesIn = (files: string[]) => files.map((p) => p.split('/').pop());
+  const namesIn = (files: string[]) => files.map((p) => basename(p));
 
   it("adds no template.zip when the template is in oak's checkout", async () => {
     const { paper, engine } = paperAndEngine();
@@ -1729,7 +1729,7 @@ describe('journal.zip', () => {
     const git: GitContext = {
       ...fakeGit,
       async gitArchive(root, outZip, commit = 'HEAD') {
-        archived.push({ root, zip: outZip.split('/').pop()!, commit });
+        archived.push({ root, zip: basename(outZip), commit });
         await fakeGit.gitArchive(root, outZip);
       },
       async fetchCommit(_root, commit) {

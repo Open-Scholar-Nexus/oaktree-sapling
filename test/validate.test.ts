@@ -133,7 +133,7 @@ describe('checkThumbnail', () => {
     expect(
       checkThumbnail({ paperRoot: '/paper', thumbnail: 'thumbnails/thumbnail.png' }, probes).ok,
     ).toBe(true);
-    expect(seen).toContain('/paper/thumbnails/thumbnail.png');
+    expect(seen).toContain(join('/paper', 'thumbnails', 'thumbnail.png'));
   });
 });
 

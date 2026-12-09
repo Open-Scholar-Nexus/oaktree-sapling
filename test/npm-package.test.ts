@@ -28,9 +28,11 @@ describe.skipIf(bundleState() === 'absent')('the npm tarball', () => {
     assertBundleNotStale();
     const dir = mkdtempSync(join(tmpdir(), 'oak-npm-pack-'));
     // --ignore-scripts: prepack would rebuild the bundle `npm test` just built.
+    // npm is a .cmd on Windows, which runs only through a shell.
     execFileSync('npm', ['pack', '--ignore-scripts', '--silent', '--pack-destination', dir], {
       cwd: engineDir,
       stdio: 'ignore',
+      shell: process.platform === 'win32',
     });
     const tarball = readdirSync(dir).find((f) => f.endsWith('.tgz'));
     if (!tarball) throw new Error(`npm pack wrote no tarball to ${dir}`);

@@ -5,6 +5,7 @@ import {
   type ComposeInput,
   type ResolvedProject,
 } from '../src/compose.js';
+import { join } from 'node:path';
 import { themeZipUrl } from '../src/assets.js';
 
 const ENGINE = '.engine';
@@ -71,7 +72,7 @@ describe("compose: what oak sets on the paper's own config [R52]", () => {
   it('writes the whole typst entry, articles and template', () => {
     const r = compose(base());
     const exp = r.ownOverride.project!.exports[0]!;
-    expect(exp.template).toBe(`${ENGINE}/templates/typst`);
+    expect(exp.template).toBe(join(ENGINE, 'templates', 'typst'));
     expect(exp.articles).toEqual([{ file: 'index.md', level: 0 }]); // kept, since entries are not merged field by field
     expect(exp.id).toBe('typst-pdf');
   });
@@ -104,14 +105,14 @@ describe('compose: brand paths made absolute [R62]', () => {
   it('rewrites relative site paths to <journalRoot>/<x>', () => {
     const r = compose(base({ brandAssets }));
     expect(r.ownOverride.site!.options).toMatchObject({
-      logo: `${JOURNAL}/brand/logo.svg`,
-      favicon: `${JOURNAL}/brand/favicon.svg`,
+      logo: join(JOURNAL, 'brand', 'logo.svg'),
+      favicon: join(JOURNAL, 'brand', 'favicon.svg'),
     });
   });
 
   it('puts the typst watermark in project.options.logo, as an absolute path', () => {
     const r = compose(base({ brandAssets }));
-    expect(r.ownOverride.project!.options!.logo).toBe(`${JOURNAL}/brand/logo-watermark.svg`);
+    expect(r.ownOverride.project!.options!.logo).toBe(join(JOURNAL, 'brand', 'logo-watermark.svg'));
     // and it sits beside the typst export entry, not replacing it
     expect(r.ownOverride.project!.exports![0]!.id).toBe('typst-pdf');
   });
@@ -130,7 +131,7 @@ describe('compose: brand paths made absolute [R62]', () => {
   it('sets asset options without a theme too (siteTemplate: null)', () => {
     const r = compose(base({ brandAssets, assetOverrides: { siteTemplate: null } }));
     expect(r.ownOverride.site!.template).toBeUndefined();
-    expect(r.ownOverride.site!.options!.logo).toBe(`${JOURNAL}/brand/logo.svg`);
+    expect(r.ownOverride.site!.options!.logo).toBe(join(JOURNAL, 'brand', 'logo.svg'));
   });
 
   it('sets no asset options without brandAssets (only the template and typst export)', () => {
@@ -189,7 +190,7 @@ describe('compose: the PDF download', () => {
 });
 
 describe('compose: which typst template wins: author, then journal, then oak [R76]', () => {
-  const ENGINE_LOCAL = `${ENGINE}/templates/typst`;
+  const ENGINE_LOCAL = join(ENGINE, 'templates', 'typst');
   /** A paper with its own template: the only way the resolved export has a `template:`, since
    *  paper-base and editions never set one. */
   const withAuthorTemplate = (template: string): ResolvedProject => ({
@@ -205,7 +206,7 @@ describe('compose: which typst template wins: author, then journal, then oak [R7
 
   it("the journal's template wins over oak's", () => {
     const r = compose(base({ journalTypstTemplate: './typst-template' }));
-    expect(templateOf(r)).toBe(`${JOURNAL}/typst-template`);
+    expect(templateOf(r)).toBe(join(JOURNAL, 'typst-template'));
   });
 
   it("the author's template wins over the journal's, with a warning", () => {
@@ -247,7 +248,7 @@ describe('compose: which typst template wins: author, then journal, then oak [R7
     const journal = (v: string) => templateOf(compose(base({ journalTypstTemplate: v })));
 
     it("resolves ./ and ../ against the journal repo's root, where journal.yml is", () => {
-      expect(journal('./typst-template')).toBe(`${JOURNAL}/typst-template`);
+      expect(journal('./typst-template')).toBe(join(JOURNAL, 'typst-template'));
       // join() normalises, so `../` leaves the journal repo's root as written
       expect(journal('../shared/typst')).toBe('shared/typst');
     });

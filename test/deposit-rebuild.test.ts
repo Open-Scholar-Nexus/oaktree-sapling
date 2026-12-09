@@ -89,6 +89,8 @@ function build(engine: string, paper: string, journal: string): void {
 function composed(paper: string, roots: Record<string, string>): unknown {
   let text = readFileSync(join(paper, DERIVED_CONFIG_FILE), 'utf8');
   for (const [name, root] of Object.entries(roots)) text = text.split(root).join(`<${name}>`);
+  // compose joins some paths with the platform's separator.
+  text = text.replaceAll('\\', '/');
   const config = parseDocument(text).toJS();
   return {
     extends: config.extends,
