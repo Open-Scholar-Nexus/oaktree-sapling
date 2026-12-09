@@ -5,7 +5,7 @@
  */
 import * as msg from './messages.js';
 import { UserError } from './messages.js';
-import { ENGINE_MANAGED_PATHS, GITHUB_REPO, repoFromGithubUrl } from './schema.js';
+import { EDITION_ID, ENGINE_MANAGED_PATHS, GITHUB_REPO, repoFromGithubUrl } from './schema.js';
 import { clonePrefix } from './clean.js';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
@@ -192,6 +192,23 @@ export function apiList(path: string, jq: string): string[] {
 export function assertRepoName(repo: string, source: string): string {
   if (!GITHUB_REPO.test(repo)) throw new UserError(msg.workflow.badRepoName(source, repo));
   return repo;
+}
+
+/** A CODEOWNERS owner `--owner` may name: `@user` or `@org/team`, with GitHub's characters. */
+const CODE_OWNER = /^@[A-Za-z0-9][A-Za-z0-9-]{0,38}(?:\/[A-Za-z0-9][A-Za-z0-9_-]{0,99})?$/;
+
+/** `owner` when it is {@link CODE_OWNER}; else throws a UserError. */
+export function assertCodeOwner(owner: string): string {
+  if (!CODE_OWNER.test(owner)) throw new UserError(msg.workflow.badOwner(owner));
+  return owner;
+}
+
+/** `edition` when it is an {@link EDITION_ID}; else throws a UserError. */
+export function assertEditionFlag(edition: string): string {
+  if (!EDITION_ID.safeParse(edition).success) {
+    throw new UserError(msg.workflow.badEditionFlag(edition));
+  }
+  return edition;
 }
 
 /**

@@ -769,7 +769,7 @@ describe('runValidate: when there is nothing to compose [R82]', () => {
     // The compose error is the whole result, and it blocks the merge.
     expect(out.errors).toHaveLength(1);
     expect(out.errors[0]).toMatchObject({ check: 'compose', severity: 'error' });
-    expect(out.errors[0]!.message).toMatch(/editions\/typo\.yml/);
+    expect(out.errors[0]!.message).toMatch(/edition "typo"/);
     expect(out.warnings).toEqual([]);
     expect(out.checks).toEqual([]);
     expect(out.notes).toEqual([]);

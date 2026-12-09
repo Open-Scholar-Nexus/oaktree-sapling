@@ -184,6 +184,31 @@ describe('preview provider settings in journal.yml', () => {
   });
 });
 
+describe('id_pattern in journal.yml', () => {
+  it('refuses a pattern that does not compile, naming the key and the regex error', () => {
+    const root = mkdtempSync(join(tmpdir(), 'oak-journal-'));
+    writeFileSync(join(root, 'journal.yml'), 'name: J\nid_pattern: "^(unclosed"\n');
+    expect(() => readJournalConfig(root)).toThrow(/id_pattern: .*Unterminated group/);
+  });
+});
+
+describe('the seeded templates/journal/journal.yml', () => {
+  const text = readFileSync(
+    fileURLToPath(new URL('../templates/journal/journal.yml', import.meta.url)),
+    'utf8',
+  );
+
+  it('parses as seeded', () => {
+    expect(JournalConfig.safeParse(parse(text)).success).toBe(true);
+  });
+
+  it('parses with every commented setting uncommented', () => {
+    // A setting line is `# key:`; its nested and continuation lines start `#   `.
+    const edited = text.replace(/^# (?=[a-z_]+:( |$)|  )/gm, '');
+    expect(JournalConfig.safeParse(parse(edited)).success).toBe(true);
+  });
+});
+
 describe('JournalConfig additive-only', () => {
   it('ignores an unknown top-level key instead of rejecting', () => {
     const j = JournalConfig.parse({ name: 'X', future_field: 42 });

@@ -4,6 +4,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  assertCodeOwner,
+  assertEditionFlag,
   assertIngestSource,
   assertRepoName,
   cachedJournal,
@@ -115,6 +117,34 @@ describe('assertRepoName', () => {
 
   it('keeps cachedJournal inside _build/journal', () => {
     expect(() => cachedJournal('../..', '/nonexistent-paper')).toThrow(UserError);
+  });
+});
+
+describe('assertCodeOwner and assertEditionFlag', () => {
+  it('accepts @user, @org/team and a plain edition id', () => {
+    for (const ok of ['@octocat', '@Open-Scholar-Nexus/editors', '@org/team_2'])
+      expect(assertCodeOwner(ok)).toBe(ok);
+    for (const ok of ['2026', 'seedling', 'v1.special_issue-2'])
+      expect(assertEditionFlag(ok)).toBe(ok);
+  });
+
+  it('refuses an owner that is not a GitHub user or team', () => {
+    for (const bad of [
+      '@bad owner',
+      'octocat',
+      '@-octocat',
+      `@${'o'.repeat(40)}`,
+      '@org/',
+      '@org/team/x',
+      '@${X}',
+      '',
+    ])
+      expect(() => assertCodeOwner(bad), bad).toThrow(UserError);
+  });
+
+  it('refuses an edition that is a path or carries shell syntax', () => {
+    for (const bad of ['../evil', '../../escaped', 'a/b', '.hidden', '${X}', '-x', ''])
+      expect(() => assertEditionFlag(bad), bad).toThrow(UserError);
   });
 });
 

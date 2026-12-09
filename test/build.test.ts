@@ -373,6 +373,42 @@ describe('a missing engine version is a sentence, not a stack', () => {
   });
 });
 
+describe('a paper folder oak cannot build is a sentence, not a stack', () => {
+  it('names the missing myst.yml', async () => {
+    const paperRoot = mkdtempSync(join(tmpdir(), 'oak-build-empty-'));
+    const err = await runBuild({
+      paperRoot,
+      engineRoot: '.engine',
+      journalRoot: '.journal',
+      baseUrl: '',
+      edge: fakeEdge().edge,
+    }).catch((e) => e);
+    expect(err).toBeInstanceOf(UserError);
+    expect(err.message).toContain(join(paperRoot, 'myst.yml'));
+  });
+
+  it("names an edition the journal does not have, and the journal's editions", async () => {
+    const paperRoot = tmpPaper();
+    const journalRoot = mkdtempSync(join(tmpdir(), 'oak-journal-'));
+    mkdirSync(join(journalRoot, 'editions'));
+    writeFileSync(join(journalRoot, 'editions', '2026.yml'), '');
+    const { edge } = fakeEdge();
+    edge.loadProject = async () => {
+      throw new Error('Cannot find config file');
+    };
+    const err = await runBuild({
+      paperRoot,
+      engineRoot: '.engine',
+      journalRoot,
+      baseUrl: '',
+      edge,
+    }).catch((e) => e);
+    expect(err).toBeInstanceOf(UserError);
+    expect(err.message).toContain('"fixture-edition"');
+    expect(err.message).toContain('(it has: 2026)');
+  });
+});
+
 describe('runStart: compose, then hand off to myst', () => {
   it('composes the same myst.oak.yml as a build and gives it to the server', async () => {
     const paperRoot = tmpPaper();

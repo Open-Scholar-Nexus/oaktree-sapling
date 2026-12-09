@@ -738,6 +738,14 @@ export const build = {
     `engine_version is ${JSON.stringify(got.slice(0, 60))} in ${pinsPath}. Pin a release tag ` +
     `like v1.2.3 or v1.2.3-dev.4, as the paper's CI does; \`oak upgrade\` sets one.`,
 
+  /** No `myst.yml` in the paper folder (materialize.ts `materializeDerived`). */
+  noMystYml: (mystPath: string): string =>
+    `${mystPath} not found: run oak in a paper's folder, or pass --paper <folder>.`,
+  /** The edition names no file in the journal (materialize.ts `materializeDerived`). */
+  editionNotInJournal: (edition: string, mystPath: string, have: string[]): string =>
+    `${mystPath} names the edition "${edition}", which the journal does not have` +
+    (have.length ? ` (it has: ${have.join(', ')})` : '') +
+    `. Fix the edition in myst.yml.`,
   badEdition: (got: string, mystPath: string): string =>
     `project.options.oaktree-sapling.edition is ${JSON.stringify(got.slice(0, 40))} in ${mystPath}. ` +
     `It names a file (editions/<edition>.yml), so it must be a plain name: letters, digits, . _ -`,
@@ -818,6 +826,7 @@ export const build = {
 /** zod's messages for the values oak reads from myst.yml, journal.yml and pins.yml (schema.ts). */
 export const schema = {
   editionId: 'must be a plain name (letters, digits, . _ -)',
+  idPattern: (why: string): string => `is not a valid regex: ${why}`,
   paperLinkOption:
     'must be a myst.yml option name: lowercase letters, digits and _, starting with a letter',
   paperLinkRelation:
@@ -1160,6 +1169,12 @@ export const workflow = {
   // release reserve-doi and status
   badRepoName: (source: string, got: string): string =>
     `${source} takes a GitHub repo as owner/name, not ${JSON.stringify(got.slice(0, 60))}.`,
+  badOwner: (got: string): string =>
+    `--owner takes a GitHub user as @user or a team as @org/team, not ` +
+    `${JSON.stringify(got.slice(0, 60))}.`,
+  badEditionFlag: (got: string): string =>
+    `--edition takes an edition id, the name of a file under editions/ without .yml ` +
+    `(letters, digits, . _ -), not ${JSON.stringify(got.slice(0, 60))}.`,
 
   /** `why` is the reading error, which names journal.yml (yaml-io.ts `readJournalConfig`). */
   previewBadJournal: (why: string): string =>
@@ -1711,7 +1726,5 @@ export const zenodoRecord = {
   funding: 'Funding',
 };
 
-/** A bug in oak: say so, then show the stack. */
-export const engineCrash = (stack: string): string =>
-  `oak: unexpected error. This is a bug in oak, not something you did ` +
-  `wrong; the details below are what to report.\n${stack}`;
+/** An error oak did not expect, with its stack. */
+export const engineCrash = (stack: string): string => `oak: unexpected error; details:\n${stack}`;
