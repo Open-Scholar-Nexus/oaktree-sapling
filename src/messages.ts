@@ -531,6 +531,9 @@ export const bootstrap = {
 // ── oak upgrade ──
 
 export const upgrade = {
+  /** The target tag is gone or mistyped (`cmdUpgrade`). `why` names the repo and the tag. */
+  targetUnavailable: (why: string): string => `oak upgrade: ${why} Nothing was changed.`,
+
   missingTarget: 'oak upgrade: pass --paper <dir> or --repo <owner/name>',
 
   notAPaperRepo: (pinsRel: string): string => `no engine_repo in ${pinsRel}. Is this a paper repo?`,
@@ -738,6 +741,21 @@ export const build = {
     `engine_version is ${JSON.stringify(got.slice(0, 60))} in ${pinsPath}. Pin a release tag ` +
     `like v1.2.3 or v1.2.3-dev.4, as the paper's CI does; \`oak upgrade\` sets one.`,
 
+  /** No `myst.yml` in the paper folder (materialize.ts `materializeDerived`). */
+  noMystYml: (mystPath: string): string =>
+    `There is no ${mystPath}. oak runs in a paper's folder, which has a myst.yml at its ` +
+    `root: run it there, or pass --paper <folder>.`,
+  /** The edition names no file in the journal (materialize.ts `materializeDerived`). */
+  editionNotInJournal: (
+    edition: string,
+    mystPath: string,
+    journalRoot: string,
+    have: string[],
+  ): string =>
+    `${mystPath} names the edition "${edition}", and the journal has no ` +
+    `editions/${edition}.yml (in ${journalRoot}). ` +
+    (have.length ? `Its editions are: ${have.join(', ')}. ` : 'It has no editions. ') +
+    `Fix the edition in myst.yml.`,
   badEdition: (got: string, mystPath: string): string =>
     `project.options.oaktree-sapling.edition is ${JSON.stringify(got.slice(0, 40))} in ${mystPath}. ` +
     `It names a file (editions/<edition>.yml), so it must be a plain name: letters, digits, . _ -`,
@@ -1161,6 +1179,18 @@ export const workflow = {
   // release reserve-doi and status
   badRepoName: (source: string, got: string): string =>
     `${source} takes a GitHub repo as owner/name, not ${JSON.stringify(got.slice(0, 60))}.`,
+  /** `git fetch` found no such tag (gh.ts `cloneEngineTag`). */
+  engineTagMissing: (engineRepo: string, tag: string): string =>
+    `${engineRepo} has no tag ${tag}: a dev release may have been pruned, or the name is ` +
+    `mistyped. Its tags are at https://github.com/${engineRepo}/tags.`,
+  /** GitHub answered 404 for the account (gh.ts `realProvisioner.ownerType`). */
+  ownerNotFound: (owner: string): string =>
+    `GitHub has no user or organization ${JSON.stringify(owner)}, the owner in --repo. Check ` +
+    `the name; nothing was created.`,
+  /** `gh repo clone` found no such repo (gh.ts `tempClone`). */
+  repoNotFound: (repo: string): string =>
+    `GitHub has no repo ${repo} that gh can see. Check --repo, and \`gh auth status\` if it ` +
+    `is private; nothing was changed.`,
   badOwner: (got: string): string =>
     `--owner takes a GitHub user as @user or a team as @org/team, not ` +
     `${JSON.stringify(got.slice(0, 60))}.`,
@@ -1718,7 +1748,6 @@ export const zenodoRecord = {
   funding: 'Funding',
 };
 
-/** A bug in oak: say so, then show the stack. */
+/** An error oak did not expect, with its stack. */
 export const engineCrash = (stack: string): string =>
-  `oak: unexpected error. This is a bug in oak, not something you did ` +
-  `wrong; the details below are what to report.\n${stack}`;
+  `oak: unexpected error; the details below are what to report.\n${stack}`;

@@ -820,9 +820,14 @@ export const realCheckRun: CheckRunPoster = {
 
 export const realProvisioner: Provisioner = {
   ownerType(owner) {
-    return gh(['api', `users/${owner}`, '--jq', '.type']) === 'Organization'
-      ? 'Organization'
-      : 'User';
+    let type: string;
+    try {
+      type = gh(['api', `users/${owner}`, '--jq', '.type'], { quiet: true });
+    } catch (e) {
+      if (/HTTP 404/.test(childStderr(e))) throw new UserError(msg.workflow.ownerNotFound(owner));
+      throw e;
+    }
+    return type === 'Organization' ? 'Organization' : 'User';
   },
   repoExists(repo) {
     return ghOk(['api', `repos/${repo}`]);
@@ -1090,8 +1095,21 @@ export function assertGhReady(): void {
 /** A full clone of `repo` into a temporary directory, for an upgrade. */
 export function tempClone(repo: string): string {
   const tmp = mkdtempSync(join(tmpdir(), 'oak-upgrade-'));
-  gh(['repo', 'clone', repo, tmp]);
+  try {
+    gh(['repo', 'clone', repo, tmp], { quiet: true });
+  } catch (e) {
+    rmSync(tmp, { recursive: true, force: true });
+    if (/Could not resolve to a Repository|HTTP 404/i.test(childStderr(e))) {
+      throw new UserError(msg.workflow.repoNotFound(repo));
+    }
+    throw e;
+  }
   return tmp;
+}
+
+/** The stderr that {@link run} keeps on a failed command's error. */
+function childStderr(e: unknown): string {
+  return String((e as { stderr?: unknown })?.stderr ?? '');
 }
 
 /** How long a cached journal clone is used as it is before oak fetches the journal again. */
@@ -1179,14 +1197,23 @@ export function latestEngineRelease(engineRepo: string): string | null {
 function fetchTag(url: string, tag: string, dest: string): void {
   run('git', ['-c', 'init.defaultBranch=main', 'init', '--quiet', dest]);
   const ref = `refs/tags/${tag}`;
-  run('git', ['-C', dest, 'fetch', '--depth', '1', '--quiet', url, `${ref}:${ref}`]);
+  run('git', ['-C', dest, 'fetch', '--depth', '1', '--quiet', url, `${ref}:${ref}`], {
+    quiet: true,
+  });
   run('git', ['-C', dest, 'checkout', '--quiet', ref]);
 }
 
 /** Fetches `engineRepo` at `tag` into the empty directory `dest`, for {@link handOff} in
  *  pinned.ts. Plain git, as {@link cachedJournal}: an author may have no gh login. */
 export function cloneEngineTag(engineRepo: string, tag: string, dest: string): void {
-  fetchTag(`https://github.com/${assertRepoName(engineRepo, 'engine_repo')}.git`, tag, dest);
+  try {
+    fetchTag(`https://github.com/${assertRepoName(engineRepo, 'engine_repo')}.git`, tag, dest);
+  } catch (e) {
+    if (/couldn't find remote ref/i.test(childStderr(e))) {
+      throw new UserError(msg.workflow.engineTagMissing(engineRepo, tag));
+    }
+    throw e;
+  }
 }
 
 /** The commit that `tag` points at in `engineRepo` (an annotated tag peeled), for pins.yml's

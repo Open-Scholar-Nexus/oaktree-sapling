@@ -3,7 +3,9 @@
  * `myst.oak.yml`. It is separate from build.ts because build also runs validate's `runOakChecks`
  * between the passes, and validate imports this module [R82].
  */
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import * as msg from './messages.js';
 import type { ISession } from 'myst-cli';
 import { compose, extendsChainFor, type ResolvedProject, type ComposeInput } from './compose.js';
 import {
@@ -139,6 +141,7 @@ export async function materializeDerived(
   // The author's config is read, never written [R71].
   const authorPath = join(paperRoot, 'myst.yml');
   const derivedPath = join(paperRoot, DERIVED_CONFIG_FILE);
+  if (!existsSync(authorPath)) throw new msg.UserError(msg.build.noMystYml(authorPath));
   const doc = readDoc(authorPath);
 
   // The edition, read before the merge.
@@ -155,7 +158,16 @@ export async function materializeDerived(
   dropJournalStamp(doc);
   writeDerivedDoc(derivedPath, doc);
 
-  const resolvedProject = await edge.loadProject(paperRoot, DERIVED_CONFIG_FILE);
+  const resolvedProject = await edge.loadProject(paperRoot, DERIVED_CONFIG_FILE).catch((e) => {
+    // myst names only the missing file, so an edition the journal does not have is named here.
+    if (journalRoot && !existsSync(join(journalRoot, 'editions', `${edition}.yml`))) {
+      const have = journalEditions(journalRoot);
+      throw new msg.UserError(
+        msg.build.editionNotInJournal(edition, authorPath, journalRoot, have),
+      );
+    }
+    throw e;
+  });
 
   preflight?.(resolvedProject, { edition });
 
@@ -196,4 +208,14 @@ export async function materializeDerived(
     warnings: result.warnings,
     typstTemplate,
   };
+}
+
+/** The edition ids under `<journalRoot>/editions/`, sorted. */
+function journalEditions(journalRoot: string): string[] {
+  const dir = join(journalRoot, 'editions');
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.yml'))
+    .map((f) => f.slice(0, -'.yml'.length))
+    .sort();
 }
