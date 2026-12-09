@@ -1,0 +1,172 @@
+name: cross-platform
+
+# The commands authors run on their own machine, on macOS and Windows. The workflows run oak on
+# ubuntu only, and test.yml covers that. Not a required check.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cross-platform-${{ github.event_name == 'pull_request' && github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The typst in typst.version, for each runner. Update with typst.version; the digests are on
+  # typst's release page.
+  TYPST_VERSION: 0.15.1
+  TYPST_SHA256_MACOS_ARM64: 48f62ed034aa3a7978309579ac6ca00045e2ef0da73114e8af27cfd8e74dc05a
+  TYPST_SHA256_WINDOWS_X64: 19ce3551153c2fe7ee9fa2f95208310c8f4d3209fedb699e0333faf8913f6736
+
+jobs:
+  # The test suite, minus the tests of what only the workflows run (bash scripts, `oak release`).
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      # The engine's own files stay LF, as in the npm package.
+      - run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - &install-typst
+        name: Install typst
+        shell: bash
+        run: |
+          [ "$(tr -d '[:space:]' < typst.version)" = "$TYPST_VERSION" ] \
+            || { echo "::error::typst.version changed: update TYPST_* in cross-platform.yml." >&2; exit 1; }
+          case "$RUNNER_OS-$RUNNER_ARCH" in
+            macOS-ARM64) asset=typst-aarch64-apple-darwin.tar.xz; sha="$TYPST_SHA256_MACOS_ARM64" ;;
+            Windows-X64) asset=typst-x86_64-pc-windows-msvc.zip; sha="$TYPST_SHA256_WINDOWS_X64" ;;
+            *) echo "::error::no typst digest for $RUNNER_OS-$RUNNER_ARCH" >&2; exit 1 ;;
+          esac
+          tmp="$RUNNER_TEMP/typst"
+          mkdir -p "$tmp" bin
+          curl -fsSL -o "$tmp/$asset" \
+            "https://github.com/typst/typst/releases/download/v$TYPST_VERSION/$asset"
+          if [ "$RUNNER_OS" = macOS ]; then sum="shasum -a 256"; else sum=sha256sum; fi
+          echo "$sha  $tmp/$asset" | $sum -c
+          case "$asset" in
+            *.zip) 7z x -bd -o"$tmp" "$tmp/$asset" > /dev/null ;;
+            *) tar -xJf "$tmp/$asset" -C "$tmp" ;;
+          esac
+          cp "$tmp"/typst-*/typst* bin/
+          # vitest.config.ts puts bin/ first on PATH for the tests; the smoke steps need it too.
+          if [ "$RUNNER_OS" = Windows ]; then cygpath -w "$PWD/bin"; else echo "$PWD/bin"; fi >> "$GITHUB_PATH"
+          bin/typst --version
+
+      - run: npm test
+
+  # oak as authors get it: the packed package installed globally, run from the shell they use
+  # (PowerShell on Windows), on a paper checked out with CRLF line endings on Windows.
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      OAK_USE_RUNNING: '1'
+      # Without it, oak takes the paper for this repository (GITHUB_REPOSITORY), which the
+      # fixture registry gives the fixture's id to no one.
+      PAPER_REPO: open-scholar-nexus/fixture-sample-paper
+    steps:
+      - run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          # The lowest version package.json allows.
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - *install-typst
+
+      - name: Pack and install oak globally
+        shell: bash
+        run: |
+          npm pack
+          npm install -g ./oaktree-sapling-*.tgz
+
+      - name: Copy the fixture paper and journal
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/smoke"
+          cp -R test/fixture-paper "$RUNNER_TEMP/smoke/paper"
+          cp -R test/fixture-journal "$RUNNER_TEMP/smoke/journal"
+          if [ "$RUNNER_OS" = Windows ]; then
+            # What git's default core.autocrlf=true gives an author on Windows.
+            find "$RUNNER_TEMP/smoke" -type f \( -name '*.md' -o -name '*.yml' -o -name '*.bib' \) \
+              -exec sed -i 's/$/\r/' {} +
+          fi
+
+      - name: oak validate
+        working-directory: ${{ runner.temp }}/smoke/paper
+        run: oak validate --journal ../journal --repo ${{ env.PAPER_REPO }}
+
+      - name: oak build
+        working-directory: ${{ runner.temp }}/smoke/paper
+        run: oak build --journal ../journal
+
+      - name: Check the build output
+        shell: bash
+        working-directory: ${{ runner.temp }}/smoke/paper
+        run: |
+          test -s _build/exports/paper.pdf
+          test -s _build/html/index.html
+
+      - name: oak start serves the preview
+        shell: bash
+        working-directory: ${{ runner.temp }}/smoke/paper
+        run: |
+          oak start --journal ../journal --port 3100 --server-port 3101 > start.log 2>&1 &
+          # The first start downloads and installs the website theme.
+          for _ in $(seq 1 150); do
+            if curl -fsS -o /dev/null http://localhost:3100/ 2> /dev/null; then
+              echo "preview is up"
+              kill %1 || true
+              exit 0
+            fi
+            sleep 2
+          done
+          cat start.log
+          exit 1
+
+      # A paper that pins another version runs that version, fetched into the cache. The
+      # release's typst is linux-only, so this also checks that oak falls back to the one on PATH.
+      - name: oak validate with a pinned version
+        shell: bash
+        working-directory: ${{ runner.temp }}/smoke/paper
+        env:
+          OAK_USE_RUNNING: ''
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(gh release list -R "$GITHUB_REPOSITORY" --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName')"
+          commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)"
+          echo "pinning $tag ($commit)"
+          mkdir -p .github/actions/engine
+          printf 'engine_version: %s\nengine_commit: %s\n' "$tag" "$commit" > .github/actions/engine/pins.yml
+          oak validate --journal ../journal --repo "$PAPER_REPO" 2>&1 | tee validate.log
+          grep -qF "running oak $tag" validate.log
+
+      - name: oak clean --cache
+        shell: bash
+        run: |
+          oak clean --cache --yes
+          test ! -e "$HOME/.cache/oak"
