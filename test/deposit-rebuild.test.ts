@@ -19,6 +19,7 @@ import {
   mkdtempSync,
   readFileSync,
   writeFileSync,
+  realpathSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -133,7 +134,8 @@ describe.skipIf(!runnable)('rebuilding the PDF from a deposit', () => {
     assertPinnedTypst();
   });
   it('renders from the unzipped engine.zip, journal.zip and source.zip alone', async () => {
-    const tmp = mkdtempSync(join(tmpdir(), 'oak-rebuild-'));
+    // Real path, as myst writes it (macOS's temporary folder is under a symlink).
+    const tmp = realpathSync(mkdtempSync(join(tmpdir(), 'oak-rebuild-')));
     const engine = join(tmp, 'engine');
     const journal = join(tmp, 'journal');
     const paper = join(tmp, 'paper');

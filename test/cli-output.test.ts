@@ -15,6 +15,7 @@ import {
   existsSync,
   rmSync,
   utimesSync,
+  realpathSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -497,7 +498,8 @@ describe.skipIf(bundleState() === 'absent')("an install missing oak's typst temp
 
   it('stops the build and names the directory', () => {
     // engineRoot() finds the install by its paper-base.yml; this one has no templates/.
-    const install = mkdtempSync(join(tmpdir(), 'oak-notypst-'));
+    // Real path, as oak finds its install (macOS's temporary folder is under a symlink).
+    const install = realpathSync(mkdtempSync(join(tmpdir(), 'oak-notypst-')));
     mkdirSync(join(install, 'dist'));
     copyFileSync(bundlePath, join(install, 'dist', 'cli.cjs'));
     copyFileSync(join(engineDir, 'paper-base.yml'), join(install, 'paper-base.yml'));

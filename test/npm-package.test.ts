@@ -7,7 +7,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, cpSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bundleState, assertBundleNotStale, bundlePath } from './bundle-state.js';
 
@@ -57,7 +57,7 @@ describe.skipIf(bundleState() === 'absent')('the npm tarball', () => {
     const packed = new Set(
       readdirSync(join(pkgDir, 'templates'), { recursive: true, withFileTypes: true })
         .filter((e) => e.isFile())
-        .map((e) => join(e.parentPath, e.name).slice(pkgDir.length + 1)),
+        .map((e) => relative(pkgDir, join(e.parentPath, e.name)).split(sep).join('/')),
     );
     expect(tracked.filter((rel) => !packed.has(rel))).toEqual([]);
   });

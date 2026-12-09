@@ -250,7 +250,7 @@ describe('compose: which typst template wins: author, then journal, then oak [R7
     it("resolves ./ and ../ against the journal repo's root, where journal.yml is", () => {
       expect(journal('./typst-template')).toBe(join(JOURNAL, 'typst-template'));
       // join() normalises, so `../` leaves the journal repo's root as written
-      expect(journal('../shared/typst')).toBe('shared/typst');
+      expect(journal('../shared/typst')).toBe(join('shared', 'typst'));
     });
 
     it('leaves a myst template name alone', () => {
