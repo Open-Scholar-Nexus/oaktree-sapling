@@ -48,7 +48,6 @@ jobs:
         with:
           path: _build/html
 
-  # Its own job, so it starts once GitHub lists the artifact the build uploaded.
   deploy:
     needs: build
     runs-on: ubuntu-latest
