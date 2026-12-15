@@ -323,7 +323,8 @@ interface FakeState {
   branches?: Set<string>; // "repo/branch"
   defaultBranch?: string;
   rulesets?: Set<string>; // "repo/name"
-  pages?: Set<string>;
+  pages?: Set<string>; // repos whose Pages publishes by a workflow
+  branchPages?: Set<string>; // repos whose Pages publishes from a branch
   homepages?: Map<string, string>; // repo -> its "About" website
   policies?: Set<string>; // "repo/env/name"
   visibility?: 'public' | 'private';
@@ -345,6 +346,7 @@ function fakeProv(state: FakeState = {}) {
     grantTeamWrite: [],
     createRuleset: [],
     enablePages: [],
+    usePagesWorkflow: [],
     setHomepage: [],
     upsertEnvironment: [],
     createBranchPolicy: [],
@@ -372,8 +374,10 @@ function fakeProv(state: FakeState = {}) {
     teamId: () => 4242,
     rulesetExists: (r, n) => state.rulesets?.has(`${r}/${n}`) ?? false,
     createRuleset: (r, b) => rec('createRuleset', { r, b }),
-    pagesEnabled: (r) => state.pages?.has(r) ?? false,
+    pagesBuildType: (r) =>
+      state.pages?.has(r) ? 'workflow' : state.branchPages?.has(r) ? 'legacy' : '',
     enablePages: (r) => rec('enablePages', r),
+    usePagesWorkflow: (r) => rec('usePagesWorkflow', r),
     homepage: (r) => state.homepages?.get(r) ?? '',
     setHomepage: (r, u) => rec('setHomepage', { r, u }),
     actionsCanApprovePrs: () => state.actionsCanApprovePrs ?? false,
@@ -1109,6 +1113,30 @@ describe('cmdBootstrapJournal', () => {
       deps(prov),
     );
     expect(calls.enablePages ?? []).toHaveLength(0);
+  });
+
+  it('switches a Pages site that publishes from a branch to the workflow', async () => {
+    const { prov, calls } = fakeProv({
+      repos: new Set(['me/me.github.io']),
+      branches: new Set(['me/me.github.io/main']),
+      branchPages: new Set(['me/me.github.io']),
+    });
+    const out = await cmdBootstrapJournal(
+      {
+        repo: 'me/me.github.io',
+        tier: 'external',
+        edition: 'ed-2026',
+        engineVersion: 'v1',
+        engineCommit: COMMIT,
+        engineRepo: 'me/engine',
+        authedUser: 'alice',
+        secrets: {},
+      },
+      deps(prov),
+    );
+    expect(calls.enablePages ?? []).toHaveLength(0);
+    expect(calls.usePagesWorkflow).toEqual(['me/me.github.io']);
+    expect((out.result.actions as Record<string, string>).pages).toBe('switched to workflow');
   });
 
   it('an external rerun makes a private repo public again', async () => {

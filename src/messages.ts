@@ -447,6 +447,8 @@ export const bootstrap = {
     `  ✓ created tag rule '${name}': only editors can create the v* tags that publish a version`,
   logPagesExists: '  ✓ GitHub Pages already enabled',
   logPagesEnabled: '  ✓ GitHub Pages enabled (published by a workflow)',
+  logPagesSwitched:
+    '  ✓ GitHub Pages switched from publishing a branch to publishing by a workflow',
   logHomepageExists: (url: string): string => `  ✓ repo website link already set (${url})`,
   logHomepageSet: (url: string): string =>
     `  ✓ repo website link set to ${url} (shown under About on the repo page)`,
