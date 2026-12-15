@@ -391,8 +391,11 @@ export interface Provisioner {
   teamId(team: string): number;
   rulesetExists(repo: string, name: string): boolean;
   createRuleset(repo: string, body: unknown): void;
-  pagesEnabled(repo: string): boolean;
+  /** How Pages publishes `repo`: 'workflow', 'legacy' (from a branch), or '' when off. */
+  pagesBuildType(repo: string): string;
   enablePages(repo: string): void;
+  /** Switches a Pages site that publishes from a branch to publishing from a workflow. */
+  usePagesWorkflow(repo: string): void;
   /** The repo's "About" website; '' when none. */
   homepage(repo: string): string;
   setHomepage(repo: string, url: string): void;
@@ -722,8 +725,9 @@ function partial(
   };
 }
 
-/** Turns on Pages and links the Pages URL from the repo page. The link is set only when empty,
- *  so a rerun keeps one set by hand. */
+/** Turns on Pages, published by a workflow, and links the Pages URL from the repo page. GitHub
+ *  turns Pages on from a branch for a new `<owner>.github.io` repo, so that site is switched over.
+ *  The link is set only when empty, so a rerun keeps one set by hand. */
 function pagesSteps(
   repo: string,
   prov: Provisioner,
@@ -732,9 +736,14 @@ function pagesSteps(
   log: (m: string) => void,
 ): void {
   step('pages', () => {
-    if (prov.pagesEnabled(repo)) {
+    const buildType = prov.pagesBuildType(repo);
+    if (buildType === 'workflow') {
       actions.pages = 'already enabled';
       log(msg.bootstrap.logPagesExists);
+    } else if (buildType) {
+      prov.usePagesWorkflow(repo);
+      actions.pages = 'switched to workflow';
+      log(msg.bootstrap.logPagesSwitched);
     } else {
       prov.enablePages(repo);
       actions.pages = 'enabled';

@@ -928,11 +928,15 @@ export const realProvisioner: Provisioner = {
       input: JSON.stringify(body),
     });
   },
-  pagesEnabled(repo) {
-    return ghOk(['api', `repos/${repo}/pages`]);
+  pagesBuildType(repo) {
+    if (!ghOk(['api', `repos/${repo}/pages`])) return '';
+    return gh(['api', `repos/${repo}/pages`, '--jq', '.build_type']);
   },
   enablePages(repo) {
     gh(['api', '-X', 'POST', `repos/${repo}/pages`, '-f', 'build_type=workflow']);
+  },
+  usePagesWorkflow(repo) {
+    gh(['api', '-X', 'PUT', `repos/${repo}/pages`, '-f', 'build_type=workflow']);
   },
   homepage(repo) {
     return gh(['api', `repos/${repo}`, '--jq', '.homepage // empty']);
