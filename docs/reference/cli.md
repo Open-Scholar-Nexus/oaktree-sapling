@@ -167,7 +167,7 @@ Bootstrap also sets up the repository on GitHub: [what it sets up](../guide/add-
 `--cf-token <token>`, `--cf-account <id>`
 : Set as the secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` on the `preview` environment.
 
-Without a token flag, bootstrap uses the environment variable with the secret's name, if set. Only `oak bootstrap paper` takes the token flags: `oak bootstrap journal` refuses them, since the journal repository publishes nothing. Once an environment holds a secret, bootstrap deletes a repository-level copy of it, which every branch could read. At the end, it lists the secrets still missing. What each token allows: [Secrets](secrets.md).
+Without a token flag, bootstrap uses the environment variable with the secret's name, if set. `oak bootstrap journal` takes only the Cloudflare flags, for the website's [previews](../guide/journal-site.md#site-previews), and refuses them with `--no-site`; the journal repository publishes nothing, so it refuses the Zenodo flags. Once an environment holds a secret, bootstrap deletes a repository-level copy of it, which every branch could read. At the end, it lists the secrets still missing. What each token allows: [Secrets](secrets.md).
 
 (upgrade)=
 ### upgrade
@@ -202,7 +202,7 @@ Its flags are all required, except `--repo` when `GITHUB_REPOSITORY` is set. Pos
 (deploy-preview)=
 ### deploy-preview
 
-`oak deploy-preview [<site>]` posts a preview of a pull request's website. The **Deploy preview** workflow runs it, after each **Build paper** run, with the built site in the folder `<site>` (default `site`).
+`oak deploy-preview [<site>]` posts a preview of a pull request's website. The **Deploy preview** workflow runs it, after each **Build paper** run (a paper) or **Journal site** run (the [journal website](../guide/journal-site.md#site-previews)), with the built site in the folder `<site>` (default `site`).
 
 It reads the pull request's number from a file the build left in the site, and removes that file. A site with no number gets no preview. Before posting, it checks that the pull request's head is still the commit that was built. It also removes the files Cloudflare Pages would run as code or use to rewrite pages, such as `_worker.js` and `_headers`, with a warning.
 

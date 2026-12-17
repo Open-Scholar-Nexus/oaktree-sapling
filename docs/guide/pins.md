@@ -58,6 +58,9 @@ These versions in the journal repository are written at bootstrap and change onl
 `site.template` in `myst.yml`
 : The website theme, as the URL of a release zip. A release of oaktree-sapling builds papers with the theme named by `THEME_VERSION` in [`src/assets.ts`](src:src/assets.ts); use the same, so the journal website matches its papers.
 
+`ref` in `.github/workflows/deploy-preview.yml`
+: The commit of the oaktree-sapling release whose `oak deploy-preview` posts the website's [previews](journal-site.md#site-previews). To update it, put in the commit of a newer release[^tag-commit].
+
 `mystmd` in `package.json`
 : The range of MyST versions the website builds with. Each build installs the newest version in the range. When a `package-lock.json` is committed, each build installs the version it names.
 

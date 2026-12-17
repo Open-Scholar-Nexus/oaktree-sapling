@@ -1,38 +1,40 @@
 name: Journal site
 
-# Builds and deploys the journal site to GitHub Pages, on every push to main.
+# Builds the journal site. A push to main deploys it to GitHub Pages; a pull request's build is
+# deployed as a preview by deploy-preview.yml, with no secrets here.
 # https://scholar.nexus/oaktree-sapling/reference/files#file-site-workflow
 
 on:
+  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  # Head repo in the key, and pull request groups apart from the Pages group.
+  group: ${{ github.event_name == 'pull_request' && format('site-pr-{0}-{1}', github.event.pull_request.head.repo.full_name, github.head_ref) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build-deploy:
+  build:
+    permissions:
+      contents: read
+      pages: read # configure-pages reads the site's base path
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.d.outputs.page_url }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '22'
       - id: pages
+        if: ${{ github.event_name != 'pull_request' }}
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - run: npm install --no-audit --no-fund
       # myst exits 0 on a plugin that never loaded or a file it cannot find, so the exit code is
-      # not enough.
+      # not enough. A preview is served from the domain root, GitHub Pages from /<repo>.
       - name: Build (and prove the gallery plugin and brand files loaded)
         env:
           BASE_URL: ${{ steps.pages.outputs.base_path }}
@@ -47,8 +49,34 @@ jobs:
             echo "::error::a file in the config did not resolve: paths in brand/brand.yml start at the repo root, as in brand/logo.svg"
             exit 1
           fi
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      # deploy-preview.yml reads the pull request number from the site, and removes it.
+      - name: Mark the pull request
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: printf '%s\n' "$PR_NUMBER" > _build/html/.pr-number
+      - if: ${{ github.event_name == 'pull_request' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: site-build
+          path: _build/html
+          if-no-files-found: error
+          include-hidden-files: true
+      - if: ${{ github.event_name != 'pull_request' }}
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _build/html
+
+  deploy:
+    if: ${{ github.event_name != 'pull_request' }}
+    needs: build
+    permissions: # set on this job only, so the build job does not get them
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.d.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - id: d
         uses: actions/deploy-pages@cd2ce8fcbc39b97be8ca5fce6e763baed58fa128 # v5.0.0

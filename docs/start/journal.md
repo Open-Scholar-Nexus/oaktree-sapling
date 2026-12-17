@@ -1,7 +1,7 @@
 (start-journal)=
 # You just created a journal
 
-`oak bootstrap journal` created a public repository on GitHub with one commit in it, turned on GitHub Pages for the journal website, and linked the website from the repository page. Nothing was written to your machine, so the next steps are to clone the repository and edit its settings.
+`oak bootstrap journal` created a public repository on GitHub with one commit in it, turned on GitHub Pages for the journal website, linked the website from the repository page, and created the `preview` environment for [previews of pull requests](../guide/journal-site.md#site-previews). Nothing was written to your machine, so the next steps are to clone the repository and edit its settings.
 
 ## 1. Clone it
 

@@ -416,6 +416,8 @@ export const bootstrap = {
   planPages: (siteUrl: string): string =>
     `  ○ turn on GitHub Pages for the journal website (${siteUrl}) and link it from the repo page`,
   planNoSite: '  ○ no journal website (--no-site)',
+  planSitePreviews:
+    "  ○ pull request previews of the website: the 'preview' environment, open to main only",
 
   // the issue labels that oak creates, shown in the repo's labels list
   labelZenodoFailed: 'A Zenodo publish run failed and needs editor attention',
@@ -490,6 +492,12 @@ export const bootstrap = {
     'falls back to a downloadable copy of the built site. The Zenodo tokens are optional: ' +
     'Zenodo ignores token scopes, so a journal can keep them off GitHub and deposit from an ' +
     `editor's computer. ${docsUrl(DOCS.publishFromTerminal)}`,
+
+  runbookPreviewSecrets: (repo: string, missing: string): string =>
+    `Set the remaining secrets on their environments at https://github.com/${repo}/settings/environments : ` +
+    missing +
+    '. Until they are set, a pull request to the website gets a downloadable copy of the built ' +
+    `site instead of a preview link. ${docsUrl(DOCS.prPreviews)}`,
 
   runbookRepoSecrets: (repo: string, names: string): string =>
     `${names} is still a repository secret on ${repo}, which a workflow on any branch can read. ` +
@@ -1083,8 +1091,8 @@ export const pr = {
     [
       '**Preview build ready** 📦',
       '',
-      'No Cloudflare preview is configured, so the built site is attached to its "Build paper" run as',
-      `the **paper-build** artifact; open the run and scroll to **Artifacts**: ${runUrl}`,
+      'No Cloudflare preview is configured, so the built site is attached to the run that built it;',
+      `open the run and scroll to **Artifacts**: ${runUrl}`,
       '',
       `_(${reason}.)_`,
     ].join('\n'),
@@ -1668,11 +1676,14 @@ export const workflow = {
     'v1.2.0-dev.4); the files still come from the running oak.',
   bootstrapUsage: 'oak bootstrap: usage: oak bootstrap <paper|journal> --repo <owner/name> [...]',
   bootstrapSecretsNeedPaper:
-    'oak bootstrap journal: the secret flags (--zenodo-token, ' +
-    '--zenodo-token-sandbox, --cf-token, --cf-account) set nothing here; this repo has ' +
-    "the journal's settings and runs no publishing, so it takes no secrets. The tokens are " +
+    'oak bootstrap journal: the Zenodo flags (--zenodo-token, --zenodo-token-sandbox) set ' +
+    "nothing here; this repo has the journal's settings and runs no publishing. The tokens are " +
     'set per paper repo: `oak bootstrap paper` accepts the same flags, or set them in the ' +
-    "paper repo's environment settings.",
+    "paper repo's environment settings. --cf-token and --cf-account set the website's " +
+    'preview secrets.',
+  bootstrapCfNeedsSite:
+    "oak bootstrap journal: --cf-token and --cf-account set the secrets of the website's pull " +
+    'request previews, and --no-site leaves out the website.',
   conformanceResetArgs: 'oak conformance reset: --repo <owner/name> is required',
   conformanceNoFork:
     'oak conformance run: the fork preview is one of the paths a release must pass, so it needs ' +

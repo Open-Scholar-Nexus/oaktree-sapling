@@ -101,4 +101,13 @@ The **Journal site** workflow builds the journal website and deploys it to GitHu
 
 It installs the dependencies in `package.json`, then runs `myst build --html --strict`. The build fails when the `paper-cards` plugin did not load, or when a file named in the settings was not found. MyST only warns about both, so the workflow looks for them in the build log.
 
+On a pull request it builds the website without deploying it, for **Deploy preview** below.
+
 When a build fails, the website keeps serving the last version deployed. `oak upgrade` leaves this file alone, so the versions of its actions change only when you edit it.
+
+(file-site-preview-workflow)=
+## .github/workflows/deploy-preview.yml (journal repository)
+
+The **Deploy preview** workflow of the journal repository runs after each **Journal site** run on a pull request, and runs [`oak deploy-preview`](cli.md#deploy-preview) on the website that run built. It reads the Cloudflare secrets from the `preview` environment.
+
+It runs `oak` at the commit of the release the journal was bootstrapped with, written into the file. `oak upgrade` leaves this file alone too ([the website's versions](../guide/pins.md#site-pins)).

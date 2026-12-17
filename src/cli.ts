@@ -1407,7 +1407,8 @@ function secretsFrom(a: Args<'bootstrap paper' | 'bootstrap journal'>) {
 }
 
 /** The secret flags, to tell a typed one from an environment value in a refusal. */
-const SECRET_FLAGS = ['zenodo-token', 'zenodo-token-sandbox', 'cf-token', 'cf-account'] as const;
+const ZENODO_FLAGS = ['zenodo-token', 'zenodo-token-sandbox'] as const;
+const CF_FLAGS = ['cf-token', 'cf-account'] as const;
 
 /** `oak bootstrap <paper|journal>`. Documented at DOCS.bootstrap. */
 async function cmdBootstrap(argv: string[]): Promise<number> {
@@ -1440,9 +1441,14 @@ async function cmdBootstrap(argv: string[]): Promise<number> {
   // Malformed arguments are refused before any gh call.
   const external = ja !== null && !ja['co-located'];
   if (sub === 'journal') {
-    // A typed secret flag is refused with an external journal; environment values are allowed.
-    if (external && SECRET_FLAGS.some((f) => a[f])) {
+    // An external journal takes only the website's preview secrets, so a typed Zenodo flag is
+    // refused there, and a Cloudflare one without the website; environment values are allowed.
+    if (external && ZENODO_FLAGS.some((f) => a[f])) {
       process.stderr.write(msg.workflow.bootstrapSecretsNeedPaper + '\n');
+      return 2;
+    }
+    if (external && ja['no-site'] && CF_FLAGS.some((f) => a[f])) {
+      process.stderr.write(msg.workflow.bootstrapCfNeedsSite + '\n');
       return 2;
     }
   }

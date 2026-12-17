@@ -75,10 +75,10 @@ has the line **Seminar recording: Watch on YouTube** in its Zenodo description. 
 (pr-previews)=
 ## Pull request previews
 
-Each pull request to a paper gets a preview of its website, by default as a downloadable copy of the built site. To give it a link on Cloudflare Pages instead:
+Each pull request to a paper, or to the [journal website](journal-site.md#site-previews), gets a preview of its website, by default as a downloadable copy of the built site. To give it a link on Cloudflare Pages instead:
 
 1. In Cloudflare, create a Pages project to hold the previews, and an API token allowed to edit Cloudflare Pages.
-2. Set the token and the account id on each paper repository (see [Secrets](../reference/secrets.md)).
+2. Set the token and the account id on each paper repository, and on the journal repository for the website's previews (see [Secrets](../reference/secrets.md)).
 3. In `journal.yml`, set:
 
    ```yaml

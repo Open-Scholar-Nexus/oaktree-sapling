@@ -25,6 +25,8 @@ export const DOCS = {
 
   /** `journal.yml` field by field. */
   journalYml: 'guide/journal-yml',
+  /** Turning on preview links on Cloudflare Pages. */
+  prPreviews: 'guide/journal-yml#pr-previews',
   /** The paper-id rule: what it gates, how to change it, how a failure reads. */
   idPattern: 'reference/files#id-pattern',
   /** Pointing the journal at its own typst PDF template. */
