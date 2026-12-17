@@ -31,6 +31,12 @@ A parsing error[^journal-error] in `journal.yml` stops every oak command and nam
 (id-pattern)=
 ### Paper ids
 
+:::{dropdown} Just created your paper?
+Your paper's `myst.yml` starts with `id: CHANGE-ME-template-placeholder`. Replace it with an id that no other paper in the journal uses, such as `lovelace-2026-tidal-flats`: the first author's surname, the year and a few words of the title.
+
+Your journal may ask for another shape. The README of the journal's paper template names it when the journal has a template. Otherwise, the shape is the `id_pattern` line of `journal.yml` in the journal's repository, the one named as `journal_repo` in your paper's `.github/actions/engine/pins.yml`.
+:::
+
 A `project.id` is not valid if it:
 
 - does not match `id_pattern`, or uses anything but letters, digits, `.`, `_` and `-` starting with a letter or digit.

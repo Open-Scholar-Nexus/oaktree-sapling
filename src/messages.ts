@@ -982,8 +982,8 @@ export const validate = {
     "template placeholder; set one to enforce the journal's own id convention: " +
     docsUrl(DOCS.idPattern),
   idPlaceholder: (id: string): string =>
-    `paper id "${id}" is the template placeholder; every paper needs a fresh unique id: ` +
-    `${docsUrl(DOCS.idPattern)}`,
+    `paper id "${id}" is the template placeholder; make up a short name for the paper and set ` +
+    `it as project.id in myst.yml: ${docsUrl(DOCS.idPattern)}`,
   idNotFileName: (id: string): string =>
     `paper id ${JSON.stringify(id.slice(0, 60))} names the paper's PDF, so it may use only ` +
     `letters, digits, ".", "_" and "-", starting with a letter or digit: ${docsUrl(DOCS.idPattern)}`,
