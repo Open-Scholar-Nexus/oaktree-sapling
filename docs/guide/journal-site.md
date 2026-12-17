@@ -3,7 +3,7 @@
 
 `oak bootstrap journal` puts the journal website in the journal repository, beside the settings: `myst.yml`, the pages under `pages/`, and `package.json` with the website's build dependencies.
 
-The **Journal site** workflow builds it and deploys it to GitHub Pages on every push to `main`.
+The **Journal site** workflow builds it and deploys it to GitHub Pages on every push to `main`. A pull request gets a [preview](#site-previews) of the website instead.
 
 ## Pages
 
@@ -49,6 +49,13 @@ oak start
 ```
 
 `npm install` fetches `js-yaml`, which the `paper-cards` plugin needs to read the registry, once per clone. `oak start` reads each paper once, when it starts; restart it to show a change to a paper.
+
+(site-previews)=
+## Pull request previews
+
+Each pull request to the journal repository, such as one that adds a paper to `registry/papers.yml`, gets a comment with a preview of the website, as for a paper. By default the preview is a downloadable copy of the built site. With Cloudflare [turned on](journal-yml.md#pr-previews), it is a link, and the website's previews share the Pages project with the papers' previews.
+
+`oak bootstrap journal` creates the `preview` environment that holds the Cloudflare secrets, and sets them when given `--cf-token` and `--cf-account` ([Secrets](../reference/secrets.md)).
 
 ## A journal without a website
 

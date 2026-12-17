@@ -31,6 +31,14 @@ import {
 } from '../src/schema.js';
 
 const SHIM = 'templates/paper';
+const SITE = 'templates/site';
+
+/** Every template workflow and the engine action, as paths from the repo root. */
+const TEMPLATE_FILES = [
+  ...readdirSync(join(SHIM, '.github/workflows')).map((f) => join(SHIM, '.github/workflows', f)),
+  join(SHIM, '.github/actions/engine/action.yml'),
+  ...readdirSync(join(SITE, '.github/workflows')).map((f) => join(SITE, '.github/workflows', f)),
+];
 
 /** The `run:` script of the step with this `id` (or `name`), from a template workflow or action. */
 function stepScript(file: string, id: string | undefined, name?: string): string {
@@ -265,13 +273,9 @@ describe('the dispatch step takes args as data, not as script ([R153])', () => {
 describe('no template run: script puts an expression in the script [R153]', () => {
   /** Every `run:` in the template workflows, with its file and step. */
   function runScripts(): Array<{ where: string; script: string }> {
-    const files = [
-      ...readdirSync(join(SHIM, '.github/workflows')).map((f) => `.github/workflows/${f}`),
-      '.github/actions/engine/action.yml',
-    ];
     const out: Array<{ where: string; script: string }> = [];
-    for (const file of files) {
-      const doc = parseDocument(readFileSync(join(SHIM, file), 'utf8')).toJS() as {
+    for (const file of TEMPLATE_FILES) {
+      const doc = parseDocument(readFileSync(file, 'utf8')).toJS() as {
         runs?: { steps: Array<Record<string, string>> };
         jobs?: Record<string, { steps: Array<Record<string, string>> }>;
       };
@@ -297,13 +301,9 @@ describe('no template run: script puts an expression in the script [R153]', () =
 describe('workflow expressions', () => {
   /** Every `if:` in the template workflows, with its step. */
   function conditions(): Array<{ where: string; expr: string }> {
-    const files = [
-      ...readdirSync(join(SHIM, '.github/workflows')).map((f) => `.github/workflows/${f}`),
-      '.github/actions/engine/action.yml',
-    ];
     const out: Array<{ where: string; expr: string }> = [];
-    for (const file of files) {
-      const doc = parseDocument(readFileSync(join(SHIM, file), 'utf8')).toJS() as {
+    for (const file of TEMPLATE_FILES) {
+      const doc = parseDocument(readFileSync(file, 'utf8')).toJS() as {
         runs?: { steps: Array<Record<string, string>> };
         jobs?: Record<string, { if?: string; steps: Array<Record<string, string>> }>;
       };
@@ -350,10 +350,8 @@ describe('every secret a job reads comes from an environment', () => {
   /** Every job in the template workflows, with the secrets it reads and its environment. */
   function jobs(): Array<{ where: string; secrets: string[]; env: string | null; job: Job }> {
     const out = [];
-    for (const f of readdirSync(join(SHIM, '.github/workflows'))) {
-      const doc = parseDocument(
-        readFileSync(join(SHIM, '.github/workflows', f), 'utf8'),
-      ).toJS() as {
+    for (const f of TEMPLATE_FILES.filter((f) => f.includes('/workflows/'))) {
+      const doc = parseDocument(readFileSync(f, 'utf8')).toJS() as {
         jobs: Record<string, Job>;
       };
       for (const [name, job] of Object.entries(doc.jobs)) {
@@ -391,7 +389,7 @@ describe('every secret a job reads comes from an environment', () => {
   });
 
   it('finds the jobs it claims to check', () => {
-    expect(jobs().filter((j) => j.secrets.length).length).toBeGreaterThanOrEqual(3);
+    expect(jobs().filter((j) => j.secrets.length).length).toBeGreaterThanOrEqual(4);
   });
 });
 

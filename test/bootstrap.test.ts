@@ -187,6 +187,12 @@ describe('renderSiteTemplate', () => {
     expect(pkg.dependencies['mystmd']).toBe(MYST_RANGE);
     expect(pkg.dependencies['js-yaml']).toBeTruthy(); // resolved from this repo's node_modules
 
+    // The preview deploy runs oak at the bootstrapped release's commit.
+    const preview = readFileSync(join(dest, '.github/workflows/deploy-preview.yml'), 'utf8');
+    expect(preview).toContain('repository: "me/engine"');
+    expect(preview).toContain(`ref: "${COMMIT}"`);
+    expect(preview).not.toMatch(/\{\{engine_\w+\}\}/);
+
     // Copied as is, so none of our `{{token}}`s are left. Its `${{ … }}` are GitHub Actions
     // expressions.
     const wf = readFileSync(join(dest, '.github/workflows/site.yml'), 'utf8');
@@ -995,7 +1001,7 @@ describe('cmdBootstrapJournal', () => {
     return d;
   };
 
-  it("external: a public repo with the journal's settings and website, Pages, no rulesets or environments", async () => {
+  it("external: a public repo with the journal's settings and website, Pages and previews, no rulesets", async () => {
     const { prov, calls } = fakeProv();
     const seedDirs: string[] = [];
     const out = await cmdBootstrapJournal(
@@ -1016,6 +1022,12 @@ describe('cmdBootstrapJournal', () => {
     expect(calls.seedBranch).toHaveLength(1);
     expect(calls.createRuleset).toHaveLength(0); // no rulesets: a journal repo has no branch rules
     expect(calls.enablePages).toHaveLength(1); // but the website needs Pages
+    // and the preview environment, open to main only, for pull request previews
+    expect(calls.createBranchPolicy).toEqual([
+      { r: 'me/config', e: 'preview', n: 'main', t: 'branch' },
+    ]);
+    expect(calls.setSecret).toHaveLength(0);
+    expect((out.result.runbook as string[]).join('\n')).toContain('CLOUDFLARE_API_TOKEN (preview)');
     expect(calls.setHomepage).toEqual([{ r: 'me/config', u: 'https://me.github.io/config/' }]);
     expect(out.result.tier).toBe('external');
     expect(out.result.site_url).toBe('https://me.github.io/config/');
@@ -1027,6 +1039,9 @@ describe('cmdBootstrapJournal', () => {
     expect(existsSync(join(seed, 'myst.yml'))).toBe(true);
     expect(existsSync(join(seed, 'pages/index.md'))).toBe(true);
     expect(existsSync(join(seed, '.github/workflows/site.yml'))).toBe(true);
+    const preview = readFileSync(join(seed, '.github/workflows/deploy-preview.yml'), 'utf8');
+    expect(preview).toContain('repository: "me/engine"');
+    expect(preview).toContain(`ref: "${COMMIT}"`);
     const myst = parseDocument(readFileSync(join(seed, 'myst.yml'), 'utf8'));
     expect(myst.getIn(['site', 'template'])).toBe(themeZipUrl());
     expect(myst.getIn(['project', 'plugins', 0])).toBe(galleryPluginUrl('me/engine', COMMIT));
@@ -1035,6 +1050,28 @@ describe('cmdBootstrapJournal', () => {
     // Each paper's header links back to the website.
     const brand = parseDocument(readFileSync(join(seed, 'brand/brand.yml'), 'utf8'));
     expect(brand.getIn(['site', 'options', 'logo_url'])).toBe('https://me.github.io/config/');
+  });
+
+  it('external: sets the Cloudflare secrets on the preview environment, and no Zenodo token', async () => {
+    const { prov, calls } = fakeProv();
+    const out = await cmdBootstrapJournal(
+      {
+        repo: 'me/config',
+        tier: 'external',
+        engineVersion: 'v1',
+        engineCommit: COMMIT,
+        engineRepo: 'me/engine',
+        authedUser: 'alice',
+        secrets: { cfToken: 't', cfAccount: 'a', zenodoToken: 'z' },
+      },
+      deps(prov),
+    );
+    expect(
+      (calls.setSecret as Array<{ e: string; n: string }>).map((c) => `${c.e}/${c.n}`),
+    ).toEqual(['preview/CLOUDFLARE_API_TOKEN', 'preview/CLOUDFLARE_ACCOUNT_ID']);
+    expect(out.result.secrets_set).toEqual(['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID']);
+    expect((out.result.runbook as string[]).join('\n')).not.toContain('CLOUDFLARE');
+    expect((out.result.runbook as string[]).join('\n')).not.toContain('ZENODO');
   });
 
   it('external <owner>.github.io: the brand links to the root site', async () => {
@@ -1080,6 +1117,7 @@ describe('cmdBootstrapJournal', () => {
     expect(logged.join('\n')).toContain('Next: clone the repo and edit journal.yml');
     expect(calls.enablePages ?? []).toHaveLength(0);
     expect(calls.setHomepage).toHaveLength(0);
+    expect(calls.upsertEnvironment).toHaveLength(0); // no website, no previews
     expect(out.result.site_url).toBeUndefined();
     const seed = seedDirs[0]!;
     const brand = parseDocument(readFileSync(join(seed, 'brand/brand.yml'), 'utf8'));

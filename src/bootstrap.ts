@@ -67,6 +67,7 @@ const RENDER_CODEOWNERS = 'CODEOWNERS';
 const RENDER_MYST = 'myst.yml';
 const RENDER_SITE_INDEX = posix.join('pages', 'index.md');
 const RENDER_SITE_PKG = 'package.json';
+const RENDER_SITE_PREVIEW = posix.join('.github', 'workflows', 'deploy-preview.yml');
 /** Template files that document the template and are never copied: each template's README. The
  *  `template disjointness invariant` tests (test/template.test.ts) check the templates write
  *  disjoint paths. */
@@ -309,8 +310,9 @@ export function galleryPluginUrl(engineRepo: string, engineCommit: string): stri
  *
  * Written once: the journal owns every byte, `oak upgrade` never touches it and oak never reads
  * it back. Rendered: the gallery plugin URL, `site.template` (from {@link themeZipUrl}), the
- * journal name (myst.yml `project.title` and the `pages/index.md` heading), and the `myst-cli`
- * range in `package.json`, beside `js-yaml`. The rest is copied.
+ * journal name (myst.yml `project.title` and the `pages/index.md` heading), the `myst-cli`
+ * range in `package.json`, beside `js-yaml`, and the oak commit `deploy-preview.yml` runs. The
+ * rest is copied.
  */
 export function renderSiteTemplate(
   siteRoot: string,
@@ -335,6 +337,16 @@ export function renderSiteTemplate(
         destRoot,
         rel,
         src.replaceAll('{{journal_name}}', journalName).replaceAll('{{myst_version}}', mystRange),
+      );
+    } else if (rel === RENDER_SITE_PREVIEW) {
+      const src = readFileSync(join(siteRoot, rel), 'utf8');
+      writeRel(
+        destRoot,
+        rel,
+        src
+          .replaceAll('{{engine_repo}}', answers.engineRepo)
+          .replaceAll('{{engine_commit}}', answers.commit)
+          .replaceAll('{{engine_version}}', answers.version),
       );
     } else {
       copyRel(siteRoot, destRoot, rel);
@@ -524,6 +536,9 @@ export const SECRET_MAP: Array<{ key: keyof SecretInputs; name: string; envs: st
 
 /** The environments admitting only `main`, beside the `v*`-only {@link ZENODO_ENV}. */
 const MAIN_ONLY_ENVS = [ZENODO_PREPARE_ENV, PREVIEW_ENV];
+
+/** The secrets a journal website's preview deploy reads. */
+const SITE_SECRET_MAP = SECRET_MAP.filter((s) => s.envs.includes(PREVIEW_ENV));
 
 /* --------------------------------------------------------------------------
  * Orchestration
@@ -756,6 +771,36 @@ function pagesSteps(
   });
 }
 
+/** Limits `env` to its branch policies: GitHub creates an environment open to every branch, and
+ *  the update sends back its current reviewers so none is lost. */
+function restrictEnv(prov: Provisioner, repo: string, env: string): void {
+  if (!prov.environmentExists(repo, env)) prov.upsertEnvironment(repo, env, []);
+  else if (!prov.customBranchPolicies(repo, env))
+    prov.upsertEnvironment(repo, env, prov.environmentReviewers(repo, env));
+}
+
+/** Creates `env`, open to `main` only, or confirms it is. */
+function mainOnlyEnvStep(
+  repo: string,
+  env: string,
+  prov: Provisioner,
+  step: (step: string, body: () => void) => boolean,
+  actions: Record<string, string>,
+  log: (m: string) => void,
+): void {
+  step(`env_${env}`, () => {
+    restrictEnv(prov, repo, env);
+    if (prov.branchPolicyExists(repo, env, 'main')) {
+      actions[`env_${env}`] = 'main policy already exists';
+      log(msg.bootstrap.logMainEnvExists(env));
+    } else {
+      prov.createBranchPolicy(repo, env, 'main', 'branch');
+      actions[`env_${env}`] = 'created with main policy';
+      log(msg.bootstrap.logMainEnvCreated(env));
+    }
+  });
+}
+
 /** Sets up the repo's settings. Returns the runbook lines and the steps that failed. */
 function applyProvisioning(
   repo: string,
@@ -839,18 +884,10 @@ function applyProvisioning(
     }
   });
 
-  // Limits `env` to its branch policies: GitHub creates an environment open to every branch, and
-  // the update sends back its current reviewers so none is lost.
-  const restrict = (env: string) => {
-    if (!prov.environmentExists(repo, env)) prov.upsertEnvironment(repo, env, []);
-    else if (!prov.customBranchPolicies(repo, env))
-      prov.upsertEnvironment(repo, env, prov.environmentReviewers(repo, env));
-  };
-
   // No required reviewer: only editors push `v*` tags, the environment admits only them,
   // and the Zenodo draft waits for an editor's Publish click.
   step('zenodo_env', () => {
-    restrict(ZENODO_ENV);
+    restrictEnv(prov, repo, ZENODO_ENV);
     if (prov.branchPolicyExists(repo, ZENODO_ENV, 'v*')) {
       actions.zenodo_env = 'v* policy already exists';
       log(msg.bootstrap.logZenodoEnvExists);
@@ -861,19 +898,7 @@ function applyProvisioning(
     }
   });
 
-  for (const env of MAIN_ONLY_ENVS) {
-    step(`env_${env}`, () => {
-      restrict(env);
-      if (prov.branchPolicyExists(repo, env, 'main')) {
-        actions[`env_${env}`] = 'main policy already exists';
-        log(msg.bootstrap.logMainEnvExists(env));
-      } else {
-        prov.createBranchPolicy(repo, env, 'main', 'branch');
-        actions[`env_${env}`] = 'created with main policy';
-        log(msg.bootstrap.logMainEnvCreated(env));
-      }
-    });
-  }
+  for (const env of MAIN_ONLY_ENVS) mainOnlyEnvStep(repo, env, prov, step, actions, log);
 
   step('labels', () => {
     for (const l of LABELS)
@@ -885,13 +910,16 @@ function applyProvisioning(
 }
 
 /** Sets secrets on their environments, then deletes the repo-level copies those
- *  environments now hold; any other copy is kept, since its value cannot be read back. */
+ *  environments now hold; any other copy is kept, since its value cannot be read back. A paper
+ *  repo takes every secret, a journal website only the preview's. */
 function applySecrets(
   repo: string,
   secrets: SecretInputs,
   deps: BootstrapDeps,
   actions: Record<string, string>,
+  kind: 'paper' | 'site' = 'paper',
 ): { set: string[]; runbook: string[]; failed: StepFailure[] } {
+  const map = kind === 'paper' ? SECRET_MAP : SITE_SECRET_MAP;
   const { prov } = deps;
   const set: string[] = [];
   const runbook: string[] = [];
@@ -902,7 +930,7 @@ function applySecrets(
     if (!held.has(env)) held.set(env, new Set(prov.secretNames(repo, env)));
     return held.get(env)!;
   };
-  for (const { key, name, envs } of SECRET_MAP) {
+  for (const { key, name, envs } of map) {
     const value = secrets[key];
     if (!value) continue;
     let all = true;
@@ -918,17 +946,22 @@ function applySecrets(
     if (all) set.push(name);
   }
 
-  const missing = SECRET_MAP.flatMap(({ name, envs }) => {
+  const missing = map.flatMap(({ name, envs }) => {
     const lacking = envs.filter((env) => !heldOn(env).has(name));
     return lacking.length ? [`${name} (${lacking.join(', ')})`] : [];
   });
-  if (missing.length) runbook.push(msg.bootstrap.runbookSecrets(repo, missing.join('; ')));
+  if (missing.length)
+    runbook.push(
+      kind === 'paper'
+        ? msg.bootstrap.runbookSecrets(repo, missing.join('; '))
+        : msg.bootstrap.runbookPreviewSecrets(repo, missing.join('; ')),
+    );
 
   step('repo_secrets', () => {
     const repoLevel = new Set(prov.secretNames(repo));
     const removed: string[] = [];
     const kept: string[] = [];
-    for (const { name, envs } of SECRET_MAP) {
+    for (const { name, envs } of map) {
       if (!repoLevel.has(name)) continue;
       if (envs.every((env) => heldOn(env).has(name))) {
         prov.deleteRepoSecret(repo, name);
@@ -940,8 +973,10 @@ function applySecrets(
     actions.repo_secrets = removed.length ? `deleted ${removed.join(', ')}` : 'none deleted';
   });
 
-  runbook.push(msg.bootstrap.runbookForkApproval);
-  runbook.push(msg.bootstrap.runbookAuthorAccess(repo));
+  if (kind === 'paper') {
+    runbook.push(msg.bootstrap.runbookForkApproval);
+    runbook.push(msg.bootstrap.runbookAuthorAccess(repo));
+  }
   return { set, runbook, failed };
 }
 
@@ -1218,11 +1253,19 @@ export async function cmdBootstrapJournal(
       : external
         ? msg.bootstrap.planSeedJournal(withSite)
         : msg.bootstrap.planSeedCoLocated,
-    external
+    ...(external
       ? withSite
-        ? msg.bootstrap.planPages(pagesUrl(repo))
-        : msg.bootstrap.planNoSite
-      : msg.bootstrap.planProvisioning,
+        ? [
+            msg.bootstrap.planPages(pagesUrl(repo)),
+            msg.bootstrap.planSitePreviews,
+            msg.bootstrap.planSecrets(
+              SITE_SECRET_MAP.filter((s) => input.secrets[s.key])
+                .map((s) => s.name)
+                .join(', '),
+            ),
+          ]
+        : [msg.bootstrap.planNoSite]
+      : [msg.bootstrap.planProvisioning]),
     // As for papers, a rerun does not seed again, so a changed `--name`, `--edition` or
     // `--engine-version` does not reach a seeded main.
     ...(mainThere ? [msg.bootstrap.planAlreadySeededJournal] : []),
@@ -1313,7 +1356,8 @@ export async function cmdBootstrapJournal(
 
   // --- external -------------------------------------------------------------------
   // The journal repo gets no rulesets or branch protection: only editors can write to it, and
-  // protecting it is the journal's call (DOCS.journalStart).
+  // protecting it is the journal's call (DOCS.journalStart). With a website, it gets the
+  // `preview` environment and its secrets.
   const runbook: string[] = [msg.bootstrap.runbookStartHere];
   if (!withSite) {
     const allRunbook = [...contentRunbook, ...runbook];
@@ -1336,26 +1380,30 @@ export async function cmdBootstrapJournal(
   }
 
   pagesSteps(repo, prov, step, actions, log);
+  // Pull request previews of the website, as on a paper repo.
+  mainOnlyEnvStep(repo, PREVIEW_ENV, prov, step, actions, log);
+  const secrets = applySecrets(repo, input.secrets, deps, actions, 'site');
 
   const siteUrl = pagesUrl(repo);
   actions.site = 'stamped';
   log(msg.bootstrap.logSiteAdded(siteUrl));
   runbook.push(msg.bootstrap.runbookSite(siteUrl));
-  const allRunbook = [...contentRunbook, ...runbook];
+  const allRunbook = [...contentRunbook, ...runbook, ...secrets.runbook];
+  const failed = [...contentFailed, ...secrets.failed];
   for (const line of allRunbook) log(msg.bootstrap.logRunbookLine(line));
-  if (contentFailed.length)
-    log(msg.bootstrap.logPartial(contentFailed.map((f) => f.step).join(', ')));
+  if (failed.length) log(msg.bootstrap.logPartial(failed.map((f) => f.step).join(', ')));
 
   return {
-    exitCode: contentFailed.length ? 1 : 0,
+    exitCode: failed.length ? 1 : 0,
     result: {
-      status: contentFailed.length ? 'incomplete' : 'ok',
+      status: failed.length ? 'incomplete' : 'ok',
       repo,
       tier: input.tier,
       actions,
       site_url: siteUrl,
+      secrets_set: secrets.set,
       runbook: allRunbook,
-      ...(contentFailed.length ? { failed: contentFailed.map((f) => `${f.step}: ${f.why}`) } : {}),
+      ...(failed.length ? { failed: failed.map((f) => `${f.step}: ${f.why}`) } : {}),
     },
   };
 }
