@@ -9,7 +9,7 @@ experimental:
   rich_diff: true
 ```
 
-Each key names one feature. Its value is `true` or `false`, or a map of the feature's settings when it has some:
+Each key names one feature. Its value is usually `true` or `false`, or a map of the feature's settings when it has some:
 
 ```yaml
 experimental:

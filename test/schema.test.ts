@@ -161,12 +161,9 @@ describe('experimental features in journal.yml', () => {
     expect(JournalConfig.parse({ name: 'J', experimental }).experimental).toEqual(experimental);
   });
 
-  it.each([
-    ['a string', 'yes'],
-    ['a list', ['a']],
-  ])('refuses a feature set to %s', (_, value) => {
-    const r = JournalConfig.safeParse({ name: 'J', experimental: { rich_diff: value } });
-    expect(r.success).toBe(false);
+  it('accepts any value, which the feature itself checks', () => {
+    const experimental = { a: 'side-by-side', b: ['x'], c: 3 };
+    expect(JournalConfig.parse({ name: 'J', experimental }).experimental).toEqual(experimental);
   });
 });
 
