@@ -30,7 +30,7 @@ A pull request from a fork, the default for an outside contributor, adds a step 
 - [`build-paper.yml`](src:templates/paper/.github/workflows/build-paper.yml) and [`deploy-preview.yml`](src:templates/paper/.github/workflows/deploy-preview.yml) are the two stages of the site preview. On a push to `main`, `build-paper.yml` also deploys to GitHub Pages.
 - [`check-paper.yml`](src:templates/paper/.github/workflows/check-paper.yml) and [`post-checks.yml`](src:templates/paper/.github/workflows/post-checks.yml) are the two stages of the editorial checks.
 - [`deposit-version.yml`](src:templates/paper/.github/workflows/deposit-version.yml) and [`reserve-doi.yml`](src:templates/paper/.github/workflows/reserve-doi.yml) handle publishing actions, and are started by a `v*` tag and an editor's manual dispatch. Author content reaches them only after it has merged.
-- [`.github/actions/engine/action.yml`](src:templates/paper/.github/actions/engine/action.yml) is the composite action every workflow calls. Beside it, [`pins.yml`](src:templates/paper/.github/actions/engine/pins.yml) names the engine and journal repositories for the action and for local `oak`, and [`launchers-metadata.yml`](src:templates/paper/.github/actions/engine/launchers-metadata.yml) describes the launchers themselves ([which engines they run with](#design-paper-ci-min-engine)).
+- [`.github/actions/engine/action.yml`](src:templates/paper/.github/actions/engine/action.yml) is the composite action every workflow calls. Beside it, [`pins.yml`](src:templates/paper/.github/actions/engine/pins.yml) names the engine and journal repositories, and the commits of each that the paper uses, for the action and for local `oak`, and [`launchers-metadata.yml`](src:templates/paper/.github/actions/engine/launchers-metadata.yml) describes the launchers themselves ([which engines they run with](#design-paper-ci-min-engine)).
 - [`CODEOWNERS`](src:templates/paper/CODEOWNERS), and the optional `paper-environment.yml`, a conda environment the action installs before the engine runs, in the jobs that build.
 
 (design-paper-ci-codeowners)=
@@ -44,19 +44,19 @@ A pull request from a fork, the default for an outside contributor, adds a step 
 The gate covers the launchers, the engine pin and the environment. `myst.yml`, with its plugins, stays with the author.
 :::
 
-The author changes the content and `myst.yml` without an editor's review. A different engine version reaches `main` only with an editor's review, since it is set in `pins.yml`. Tags, secrets and repository settings stay with the editors through GitHub's own permissions.
+The author changes the content and `myst.yml` without an editor's review. A different engine version or journal commit reaches `main` only with an editor's review, since both are set in `pins.yml`. Tags, secrets and repository settings stay with the editors through GitHub's own permissions.
 
 (r92)=
 
 [`CODEOWNERS`](src:templates/paper/CODEOWNERS#L3-L7) tells GitHub who must review a change to the files it names. It only blocks a merge behind a branch rule that requires a code owner's review, and the pull request's workflows still run before anyone reviews it. `oak bootstrap` creates that rule as `protect-main` ([code](src:src/bootstrap.ts@protectMainBody)). Our CODEOWNERS names:
 
-- `.github/`, so an editor approves any change to the launchers or to `pins.yml`. `pins.yml` names the engine repository, version and commit, and the journal repository, whose MyST plugins run at build time.
+- `.github/`, so an editor approves any change to the launchers or to `pins.yml`. `pins.yml` names the engine repository, version and commit, and the journal repository and commit, whose MyST plugins run at build time.
 - `CODEOWNERS` itself, so a pull request cannot remove the gate in the same change.
 - `paper-environment.yml`. Installing a conda package runs its install scripts, so the file decides code that runs in every build. The action installs it only in jobs that hold no secret, as [below](#r207).
 - `node_modules/` and `.engine/`. The engine runs from `.engine/` in the paper checkout, so Node looks up any package the bundle does not contain in those two folders, including in the jobs that hold a token.
 
 (design-paper-ci-upgrade)=
-A paper moves to a new release when an editor runs `oak upgrade` with their own login. It opens one pull request that sets the version and its commit in `pins.yml` and replaces the launchers with the ones from the new release, and that pull request goes through the code-owner review like any other change under `.github/`.[^why-no-scheduled-upgrade]
+A paper moves to a new release when an editor runs `oak upgrade` with their own login. It opens one pull request that sets the version and its commit in `pins.yml`, moves `journal_commit` to the newest commit of the journal ([why](#design-paper-ci-journal-ref)), and replaces the launchers with the ones from the new release, and that pull request goes through the code-owner review like any other change under `.github/`.[^why-no-scheduled-upgrade]
 
 [^why-no-scheduled-upgrade]: A scheduled workflow could change only the version: it runs with its own `GITHUB_TOKEN`, and GitHub only accepts a change under `.github/workflows/` from a token with the `workflows` permission, which is not among the [permissions a `GITHUB_TOKEN` can have](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#permissions). That version works only while the new engine still runs with the paper's launchers. `launchers-metadata.yml` names the release that the launchers come from and the oldest engine that they run with, and no file names the newest, so nothing can check it; when it fails, the author is left with a red pull request that only an editor can fix. A paper needs the engine for the few weeks of its review, and a fix that matters in that time may change both the engine and the launchers.
 
@@ -163,6 +163,18 @@ The action checks out the tag and never `engine_commit` directly, because GitHub
 The `pin` step also refuses a version below `min_engine_version` in `launchers-metadata.yml`, the oldest engine that the workflows beside it work with. The workflows leave some checks to the engine, such as [checking the pull request number](#design-paper-ci-stage2-inputs) that a fork's artifact names, and read outputs an older engine lacks. A missing output reads as empty, so an older engine skips those checks without an error. [`oak upgrade`](src:src/upgrade.ts) keeps the version at or above it too, ordering versions the same way (a dev release before its release), but `pins.yml` can also be edited by hand. `oak build`, `oak validate`, `oak start` and `oak upgrade` accept the same versions as this step, from `ENGINE_VERSION` in [`schema.ts`](src:src/schema.ts).
 
 The check runs in the workflow because it decides which engine to fetch, so there is no engine yet to run it.
+
+(design-paper-ci-journal-ref)=
+
+### Which journal commit runs
+
+A paper reads the journal repository at `journal_commit` in `pins.yml`, so the engine release and the journal settings that a paper builds with change together, in one pull request that an editor reviews. Each paper pins its own engine release, and the journal's settings can depend on it: a check enabled in `journal.yml` that an older release does not have fails as an unknown check id, a typst template needs the typst version of the release, edition and brand files need keys that its myst-cli reads, and a [custom check](#r208) reads the data that its oak gives. With one journal commit read by every paper, a journal change would have to work under every release that its papers pin. `oak upgrade` writes `journal_commit` as the newest commit of the journal's default branch, together with the engine pin, so each paper's checks run the new journal with the engine it will use.
+
+The pin is a full commit hash, since a branch or a tag can move after the pin is written. GitHub serves a commit pushed to any fork of a repository under that repository's name, so a commit fetched by its hash alone could be one that the journal's editors never merged. `cachedJournal` ([code](src:src/gh.ts@cachedJournal)) never fetches the commit by its hash: it clones the history of the journal's default branch, without file contents, checks that `journal_commit` is in it, and only then checks it out. A commit that is not on that branch, such as one from a fork or one dropped by a force push, is refused with the same message in CI and locally, since both run this code. A local copy already at the pinned commit is reused as it is.
+
+`journal_commit` is a key of its own beside `journal_repo`, as `engine_commit` sits beside `engine_version`. v1.0.1 and earlier releases check that `journal_repo` is `owner/name` and ignore keys they do not know, so a paper pinned to one of them keeps working when `pins.yml` has the new key. A paper without `journal_commit` reads the tip of the journal's default branch on every run, as those releases do. With `journal_repo: .` the paper repository is its own journal, so the paper's own commit already sets the journal's: nothing would read a `journal_commit` there, and oak refuses one.
+
+A Zenodo deposit archives the journal at the commit that its build used ([what a deposit contains](#design-releases-deposit)), which for a pinned paper is `journal_commit`.
 
 (design-paper-ci-local-ref)=
 

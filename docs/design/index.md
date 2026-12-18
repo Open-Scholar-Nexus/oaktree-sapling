@@ -23,7 +23,7 @@ So adding a paper means adding a repository. There is no server: each paper's ow
 [MyST](https://mystmd.org) does the rendering: it converts markdown into an AST, and renders that to a website or a PDF. See [their docs](https://mystmd.org/guide) to learn more. Oaktree-sapling adds everything around a build that a single paper cannot know by itself[^around], calling MyST as a library.
 
 (design-6)=
-Most of what it adds is configuration, assembled at build time. A paper's `myst.yml` is an ordinary MyST project file. oaktree-sapling adds the journal edition to it, under `project.options.oaktree-sapling.edition`. The engine version is pinned beside the workflows, in `.github/actions/engine/pins.yml`.
+Most of what it adds is configuration, assembled at build time. A paper's `myst.yml` is an ordinary MyST project file. oaktree-sapling adds the journal edition to it, under `project.options.oaktree-sapling.edition`. The engine version and the journal commit are pinned beside the workflows, in `.github/actions/engine/pins.yml`.
 
 Everything else is worked out when the paper builds. `oak build` assembles this chain:
 
@@ -34,9 +34,9 @@ Everything else is worked out when the paper builds. `oak build` assembles this 
 | `brand/brand.yml` | the journal repository | logo, colours, the mark on the PDF |
 | `myst.yml` | the paper | the manuscript's own frontmatter |
 
-`paper-base.yml`, the edition file and `brand/brand.yml` are outside the paper repository. In CI, before oak runs, the engine action clones oaktree-sapling, which has `paper-base.yml`, at the version the paper pinned. oak then clones the journal repository, which has the edition file and `brand/brand.yml`, at its default branch[^pinning] into the paper's `_build/journal/`. When MyST runs (resolving the generated `extends:` chain) every entry is a local path.
+`paper-base.yml`, the edition file and `brand/brand.yml` are outside the paper repository. In CI, before oak runs, the engine action clones oaktree-sapling, which has `paper-base.yml`, at the version the paper pinned. oak then clones the journal repository, which has the edition file and `brand/brand.yml`, at the commit the paper pinned[^pinning] into the paper's `_build/journal/`. When MyST runs (resolving the generated `extends:` chain) every entry is a local path.
 
-[^pinning]: The journal repository is deliberately not pinned. A new logo or an extra editorial check reaches every paper on its next build, with nobody re-pinning anything. When a version is deposited to Zenodo, the journal repository at the commit its build used is archived with it, so the PDF can be rendered again with the settings it was published with ([what a deposit contains](#design-releases-deposit)).
+[^pinning]: Each paper pins its journal commit, so the journal settings move with the engine release that reads them, in one reviewed pull request ([why a commit, and how it is checked](#design-paper-ci-journal-ref)). When a version is deposited to Zenodo, the journal repository at the commit its build used is archived with it, so the PDF can be rendered again with the settings it was published with ([what a deposit contains](#design-releases-deposit)).
 
 (r71)=
 The assembled result is written to **`myst.oak.yml`**[^public], next to the paper's `myst.yml`, and MyST is pointed at that file instead. It opens with a banner saying it is generated, the paper template gitignores it, and it is rewritten on every build.[^cleanup]

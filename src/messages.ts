@@ -150,7 +150,8 @@ export const usage = (): string =>
   `  Both bootstrap subcommands: --engine-version naming another oak version runs that version's\n` +
   `  bootstrap, fetched once into ~/.cache/oak.\n` +
   `  oak upgrade (--repo <owner/name> | --paper <dir>) [--to <tag>] [--files-only] [--yes]\n` +
-  `                    move a paper repo to a newer engine version, as a pull request\n` +
+  `                    move a paper repo to a newer engine version and the newest journal\n` +
+  `                    commit, as a pull request\n` +
   `\n` +
   `Working on a paper\n` +
   `  oak validate [--paper <dir>] [--journal <dir> | --no-journal] [--typst-template <dir>] [--strict] [--report <path>]\n` +
@@ -288,7 +289,11 @@ export const prompt = {
  */
 export const declared = {
   journalRepoCoLocated: '. (this repo itself)',
-  journalRepo: (repo: string): string => `${repo}: the journal this paper belongs to`,
+  journalRepo: (repo: string, commit?: string): string =>
+    `${repo}: the journal this paper belongs to` +
+    (commit
+      ? `, pinned at ${commit.slice(0, 12)}, the newest commit of its default branch right now`
+      : ''),
 
   journalNameGiven: (name: string): string => name,
   journalNameDefault: (name: string): string =>
@@ -333,6 +338,11 @@ export const bootstrap = {
   noEngineTag: (engineRepo: string, tag: string): string =>
     `oak bootstrap: ${engineRepo} has no tag ${tag}, so there is no commit to pin. Name a ` +
     `release with --engine-version.`,
+
+  /** `git ls-remote` could not read the journal's default branch. */
+  journalTipFailed: (journal: string, why: string): string =>
+    `oak bootstrap paper: could not read the newest commit of --journal ${journal} (${why}), ` +
+    `which pins.yml pins as journal_commit. Check that the repo exists and is public.`,
 
   // refusals, before anything is created
   journalRequired:
@@ -533,6 +543,14 @@ export const bootstrap = {
 export const upgrade = {
   missingTarget: 'oak upgrade: pass --paper <dir> or --repo <owner/name>',
 
+  badJournalRepo: (got: string): string =>
+    `oak upgrade: journal_repo in pins.yml is ${JSON.stringify(got.slice(0, 60))}, not owner/name ` +
+    `or "."; nothing was changed. Fix it in .github/actions/engine/pins.yml.`,
+
+  journalLookupFailed: (journalRepo: string, why: string): string =>
+    `oak upgrade: could not read the newest commit of ${journalRepo}, the journal in pins.yml ` +
+    `(${why}); nothing was changed. Check the network and that the repo exists.`,
+
   notAPaperRepo: (pinsRel: string): string => `no engine_repo in ${pinsRel}. Is this a paper repo?`,
 
   upToDate: (target: string, engineRepo: string, targetGiven: boolean): string =>
@@ -591,6 +609,9 @@ export const upgrade = {
         ? ' (--to)'
         : `: the newest release of ${engineRepo} right now, no --to given (pass --to <tag> to pick one)`
     }`,
+  planJournalCommit: (journalRepo: string, from: string, to: string): string =>
+    `  ○ pin the journal ${journalRepo} at its newest commit, ${to.slice(0, 12)}, as ` +
+    `journal_commit in pins.yml${from ? ` (now ${from.slice(0, 12)})` : ' (now unpinned: it reads the newest commit on every run)'}`,
   planBumpVersion: (from: string, target: string): string =>
     `  ○ set the engine version and its commit in pins.yml: ${from || '(unset)'} → ${target}`,
   planCommitMoved: (target: string, from: string, to: string): string =>
@@ -608,10 +629,15 @@ export const upgrade = {
   logPrCurrent: (url: string): string => `upgrade PR ${url} already has these changes`,
 
   prTitle: (target: string): string => `Upgrade engine to ${target}`,
+  prTitleJournal: (journalRepo: string, commit: string): string =>
+    `Pin journal ${journalRepo} at ${commit.slice(0, 12)}`,
   prBodyHeader: (target: string): string => `Moves this repo to engine \`${target}\`.`,
   prBodyVersion: (target: string, commit: string): string =>
     `- sets \`engine_version\` → \`${target}\` and \`engine_commit\` → \`${commit}\` in ` +
     `\`.github/actions/engine/pins.yml\``,
+  prBodyJournal: (journalRepo: string, commit: string): string =>
+    `- sets \`journal_commit\` → \`${commit}\`, the newest commit of ${journalRepo}'s default ` +
+    `branch, in \`.github/actions/engine/pins.yml\``,
   prBodyFiles: (target: string): string =>
     `- restores these engine-managed files to their ${target} version (a code owner must approve changes under \`.github/\`):`,
   planExtraFiles: (extra: string[]): string =>
@@ -782,8 +808,27 @@ export const build = {
           `${head}could not update the journal settings from ${journalRepo} (${cache.why}); using ` +
           `the copy fetched ${age(cache.ageMs)} ago in ${cache.root}.`
         );
+      case 'pinned':
+        return (
+          `${head}${cache.fetched ? 'using' : 'reusing'} the journal settings from ${journalRepo} ` +
+          `at commit ${cache.commit.slice(0, 12)} (journal_commit in pins.yml), in ${cache.root}.`
+        );
     }
   },
+
+  badJournalCommit: (verb: JournalVerb, got: string, pinsPath: string): string =>
+    `oak ${verb}: journal_commit in ${pinsPath} is ${JSON.stringify(got.slice(0, 60))}, not a ` +
+    `full commit hash. Run oak upgrade, which writes it.`,
+
+  journalCommitOwnJournal: (verb: JournalVerb, pinsPath: string): string =>
+    `oak ${verb}: ${pinsPath} sets journal_commit, and journal_repo is "." (this repo is the ` +
+    `journal). Delete the journal_commit line.`,
+
+  /** pins.yml's `journal_commit` is not on the journal's default branch. */
+  journalCommitUnreachable: (verb: JournalVerb, journalRepo: string, commit: string): string =>
+    `oak ${verb}: journal_commit ${commit.slice(0, 12)} in .github/actions/engine/pins.yml is ` +
+    `not on the default branch of ${journalRepo}. Run oak upgrade, which pins the newest commit ` +
+    `of that branch.`,
 
   journalNotFound: (verb: JournalVerb, path: string): string =>
     `oak ${verb}: --journal ${path} has no journal.yml. Pass the folder of a clone of the journal.`,

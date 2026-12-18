@@ -116,11 +116,19 @@ describe('renderPaperTemplate', () => {
     expect(Object.keys(keys).slice(0, 3)).toEqual(['id', 'title', 'github']);
   });
 
-  it('co-located writes journal_repo: .', () => {
+  it('co-located writes journal_repo: . and no journal_commit', () => {
     const dest = tmp();
-    renderPaperTemplate(PAPER_ROOT, dest, answers({ journalRepo: '.' }));
+    renderPaperTemplate(PAPER_ROOT, dest, answers({ journalRepo: '.', journalCommit: COMMIT }));
     const pins = parseDocument(readFileSync(join(dest, '.github/actions/engine/pins.yml'), 'utf8'));
     expect(pins.get('journal_repo')).toBe('.');
+    expect(pins.has('journal_commit')).toBe(false);
+  });
+
+  it('writes journal_commit for a journal repo of its own', () => {
+    const dest = tmp();
+    renderPaperTemplate(PAPER_ROOT, dest, answers({ journalCommit: 'cd'.repeat(20) }));
+    const pins = parseDocument(readFileSync(join(dest, '.github/actions/engine/pins.yml'), 'utf8'));
+    expect(pins.get('journal_commit')).toBe('cd'.repeat(20));
   });
 });
 
@@ -649,12 +657,19 @@ describe('cmdBootstrapPaper', () => {
       seedDirs.push(dir);
       return dir;
     };
-    await cmdBootstrapPaper(paperInput({ journal: 'me/journal' }), d);
+    const plans: string[] = [];
+    d.confirm = async (plan) => (plans.push(...plan), true);
+    const tip = 'cd'.repeat(20);
+    await cmdBootstrapPaper(paperInput({ journal: 'me/journal', journalCommit: tip }), d);
     expect(calls.seedBranch).toHaveLength(1);
     const pins = parseDocument(
       readFileSync(join(seedDirs[0]!, '.github/actions/engine/pins.yml'), 'utf8'),
     );
     expect(pins.get('journal_repo')).toBe('me/journal');
+    expect(pins.get('journal_commit')).toBe(tip);
+    expect(plans.join('\n')).toMatch(
+      /--journal +me\/journal: the journal this paper belongs to, pinned at cdcdcdcdcdcd, the newest commit of its default branch right now/,
+    );
   });
 
   it('an aborted run says why, and a rerun warns that main will not be rewritten', async () => {

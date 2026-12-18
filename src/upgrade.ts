@@ -1,8 +1,9 @@
 /**
  * `oak upgrade`: renders a paper's engine-managed files at a target version from the repo's own
  * settings (`pins.yml`, `CODEOWNERS`) and opens a pull request that sets the target and its commit
- * in `pins.yml` and overwrites each file that differs (CODEOWNERS review applies). `--files-only`
- * leaves the pin as it is. A hand edit to these files is reset, and shows in the pull request.
+ * in `pins.yml`, pins the journal at the newest commit of its default branch, and overwrites each
+ * file that differs (CODEOWNERS review applies). `--files-only` leaves both pins as they are. A
+ * hand edit to these files is reset, and shows in the pull request.
  *
  * An up-to-date repo gets no pull request. Without `--to`, the target is the newest stable
  * release, and a pin already past it stays. Each target has its own branch, and running again
@@ -29,6 +30,7 @@ import {
   ENGINE_COMMIT,
   ENGINE_MANAGED_PATHS,
   ENGINE_VERSION,
+  GITHUB_REPO,
   underPaths,
 } from './schema.js';
 import type { cmdConformanceReset } from './conformance.js';
@@ -79,6 +81,7 @@ export function readAnswers(repoRoot: string): TemplateAnswers {
   const journalRepo = String(pins?.get('journal_repo') ?? '.');
   const version = String(pins?.get('engine_version') ?? '');
   const commit = String(pins?.get('engine_commit') ?? '');
+  const journalCommit = String(pins?.get('journal_commit') ?? '');
   const coPath = join(repoRoot, CODEOWNERS_REL);
   const owner = existsSync(coPath) ? ownerFromCodeowners(readFileSync(coPath, 'utf8')) : '@ghost';
   const myst = join(repoRoot, 'myst.yml');
@@ -87,7 +90,7 @@ export function readAnswers(repoRoot: string): TemplateAnswers {
     const doc = readDoc(myst);
     edition = String(doc.getIn(['project', 'options', 'oaktree-sapling', 'edition']) ?? '');
   }
-  return { engineRepo, journalRepo, owner, version, commit, edition };
+  return { engineRepo, journalRepo, journalCommit, owner, version, commit, edition };
 }
 
 /* --------------------------------------------------------------------------
@@ -192,6 +195,8 @@ export interface UpgradeDeps {
   resolveTarget(engineRepo: string): string | null;
   /** Gets `templates/paper/` of `engineRepo` at `tag`; returns its path and the tag's commit. */
   materializeTemplate(engineRepo: string, tag: string): { root: string; commit: string };
+  /** The commit at the tip of `journalRepo`'s default branch. Throws when the lookup fails. */
+  journalTip(journalRepo: string): string;
   pr: UpgradePr;
   log(msg: string): void;
   confirm(plan: string[]): Promise<boolean>;
@@ -203,12 +208,14 @@ export interface UpgradeInput {
   filesOnly?: boolean; // leave the pin in pins.yml as it is
 }
 
-/** Writes the target version and its commit into `pins.yml`. */
-function bumpVersion(repoRoot: string, target: string, commit: string): void {
+/** Sets each key of `values` in `pins.yml`, and deletes the ones set to null. */
+function writePins(repoRoot: string, values: Record<string, string | null>): void {
   const pins = join(repoRoot, PINS_REL);
   const doc = readDoc(pins);
-  doc.set('engine_version', target);
-  doc.set('engine_commit', commit);
+  for (const [key, value] of Object.entries(values)) {
+    if (value === null) doc.delete(key);
+    else doc.set(key, value);
+  }
   writeDoc(pins, doc);
 }
 
@@ -299,7 +306,23 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
     if (why) return err(2, why, { target, pin: pinAfter, min_engine_version: minEngine });
   }
 
-  if (!versionChanged && !filesChanged) {
+  // The journal moves with the engine, to the tip of its default branch. With `.`, the resync
+  // drops journal_commit.
+  const journalFrom = answers.journalCommit ?? '';
+  let journalTo = journalFrom;
+  if (!filesOnly && answers.journalRepo !== '.') {
+    if (!GITHUB_REPO.test(answers.journalRepo)) {
+      return err(2, msg.upgrade.badJournalRepo(answers.journalRepo));
+    }
+    try {
+      journalTo = deps.journalTip(answers.journalRepo);
+    } catch (e) {
+      return err(2, msg.upgrade.journalLookupFailed(answers.journalRepo, firstLine(e)));
+    }
+  }
+  const journalChanged = journalTo !== journalFrom;
+
+  if (!versionChanged && !filesChanged && !journalChanged) {
     deps.log(msg.upgrade.upToDate(target, answers.engineRepo, targetGiven));
     // Report files the target no longer ships even when up to date: a retired workflow may
     // still be running.
@@ -318,6 +341,9 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
       : versionChanged
         ? [msg.upgrade.planBumpVersion(answers.version, target)]
         : []),
+    ...(journalChanged && journalTo
+      ? [msg.upgrade.planJournalCommit(answers.journalRepo, journalFrom, journalTo)]
+      : []),
     filesChanged
       ? msg.upgrade.planResync(drift.length, target, drift.join(', '))
       : msg.upgrade.planFilesMatch(target),
@@ -339,15 +365,27 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
     resyncFiles(repoRoot, templateAtTarget, answers, target, drift);
     paths.push(...drift);
   }
-  if (versionChanged) {
-    bumpVersion(repoRoot, target, targetCommit);
+  if (versionChanged || journalChanged) {
+    writePins(repoRoot, {
+      ...(versionChanged ? { engine_version: target, engine_commit: targetCommit } : {}),
+      ...(journalChanged ? { journal_commit: journalTo || null } : {}),
+    });
     if (!paths.includes(PINS_REL)) paths.push(PINS_REL);
   }
 
+  const journalOnly = journalChanged && journalTo && !versionChanged && !filesChanged;
   const { url, action } = deps.pr.open(repoRoot, {
     branch: `${UPGRADE_BRANCH_PREFIX}${target}`,
-    title: msg.upgrade.prTitle(target),
-    body: upgradeBody(target, versionChanged ? targetCommit : null, drift, extra),
+    title: journalOnly
+      ? msg.upgrade.prTitleJournal(answers.journalRepo, journalTo)
+      : msg.upgrade.prTitle(target),
+    body: upgradeBody(
+      target,
+      versionChanged ? targetCommit : null,
+      journalChanged ? { repo: answers.journalRepo, commit: journalTo } : null,
+      drift,
+      extra,
+    ),
     paths,
   });
   const logs = {
@@ -364,6 +402,7 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
       drift,
       extra,
       version_bumped: versionChanged,
+      journal_commit: journalTo || null,
       pr: url,
       pr_action: action,
       paths,
@@ -374,11 +413,13 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
 function upgradeBody(
   target: string,
   newCommit: string | null,
+  journal: { repo: string; commit: string } | null,
   drift: string[],
   extra: string[],
 ): string {
   const lines = [msg.upgrade.prBodyHeader(target), ''];
   if (newCommit) lines.push(msg.upgrade.prBodyVersion(target, newCommit));
+  if (journal?.commit) lines.push(msg.upgrade.prBodyJournal(journal.repo, journal.commit));
   if (drift.length) {
     lines.push(msg.upgrade.prBodyFiles(target));
     for (const d of drift) lines.push(`  - \`${d}\``);

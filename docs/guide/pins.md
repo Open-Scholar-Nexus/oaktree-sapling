@@ -1,25 +1,26 @@
 (guide-pins)=
 # Keeping versions current
 
-Each paper runs one fixed release of oaktree-sapling, and the journal website builds with fixed versions of its theme, its plugin and MyST. They change only when an editor updates them. This guide shows how, for when a new oaktree-sapling release comes out or a paper needs a fix from one.
+Each paper runs one fixed release of oaktree-sapling with one fixed version of the journal's settings, and the journal website builds with fixed versions of its theme, its plugin and MyST. They change only when an editor updates them. This guide shows how, for when a new oaktree-sapling release comes out or a paper needs a fix from one.
 
 ## Upgrade a paper
 
-A paper names its release in `.github/actions/engine/pins.yml`, with `engine_version`, such as `v1.0.0`, and `engine_commit`, the commit that the tag points at[^both]. Changes to `pins.yml` need an editor's review, so a paper moves to another release only when an editor approves it[^metadata]. To move a paper to the newest release, run:
+A paper names its release in `.github/actions/engine/pins.yml`, with `engine_version`, such as `v1.0.0`, and `engine_commit`, the commit that the tag points at[^both]. Beside them, `journal_commit` names the version of the journal repository that the paper reads: its editions, branding, `journal.yml` and check files as they were at that commit. Changes to `pins.yml` need an editor's review, so a paper moves to another release or to newer journal settings only when an editor approves it[^metadata]. To move a paper to the newest release and the newest journal settings, run:
 
 ```bash
 oak upgrade --repo <owner>/<paper-repo>
 ```
 
-`oak` prints a plan, then opens a pull request that sets the version and its commit and replaces the workflows under `.github/` and `CODEOWNERS` with the ones from the new release, keeping any code owners you added to `CODEOWNERS`. Any edit made to those files by hand shows in the diff. It goes through the Journal checks and review like any other pull request, and merging it is all there is to do. Running `oak upgrade` again for the same release updates that pull request.
+`oak` prints a plan, then opens a pull request that sets the version and its commit, sets `journal_commit` to the newest commit of the journal repository[^unpinned], and replaces the workflows under `.github/` and `CODEOWNERS` with the ones from the new release, keeping any code owners you added to `CODEOWNERS`. Any edit made to those files by hand shows in the diff. It goes through the Journal checks and review like any other pull request, and merging it is all there is to do. Running `oak upgrade` again for the same release updates that pull request.
 
 [^both]: CI refuses a checkout that is not `engine_commit` ([why](#design-paper-ci-engine-commit)).
 [^metadata]: Beside it, `oak` writes `launchers-metadata.yml`, which you leave as it is ([what it holds](#design-paper-ci-min-engine)).
+[^unpinned]: A paper whose `pins.yml` has no `journal_commit` reads the newest commit of the journal repository on every run, until `oak upgrade` adds it.
 
 By default `oak` picks the newest stable release that passed oaktree-sapling's own tests on GitHub. To pick another, such as a dev release to test it, add `--to vX.Y.Z`. The other options are in [`oak upgrade`](#upgrade).
 
 (pins-local)=
-`oak start`, `oak build`, `oak validate` and the `oak release` subcommands run the version named in `pins.yml`, as CI does. They refuse a version that is not a release tag, and stop when the downloaded copy is not at `engine_commit`.
+`oak start`, `oak build`, `oak validate` and the `oak release` subcommands run the version named in `pins.yml`, and read the journal at `journal_commit`, as CI does. They refuse a version that is not a release tag, and stop when the downloaded copy is not at `engine_commit`.
 
 When the `oak` installed on your computer is a different version, it downloads the version named in `pins.yml` and runs that[^cached]. The `oak release` subcommands also download it when the installed `oak` is the same version but not a git checkout, such as an npm install, because the deposit archives the engine with `git archive`, which needs a checkout.
 

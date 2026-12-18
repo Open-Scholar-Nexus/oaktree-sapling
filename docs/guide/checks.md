@@ -74,7 +74,7 @@ checks:
 
 The path must start with `./`, be relative to the root of the journal repository, stay inside it and end in `.mjs`. `checks/` is the usual folder. The path names the check's row in the report, so renaming the file renames the row. The entry's fields, except `optional`, reach the check as its options, `id` included.
 
-oak runs check files from v0.3.0. A paper pinned to an older version reports the path as an unknown check id, which blocks its merge, so you may want to list a new check file as `optional: true` until the journal's papers have [moved to that version](pins.md).
+oak runs check files from v0.3.0. A paper pinned to an older version reports the path as an unknown check id, which blocks its merge. A paper sees a new check file once its `journal_commit` includes it, which `oak upgrade` sets together with the engine version ([how](pins.md)). A paper without `journal_commit` reads the newest journal commit with the version it pins, so for such papers you may want to list a new check file as `optional: true` until they have moved to v0.3.0 or later.
 
 ### Writing a check file
 
@@ -156,7 +156,7 @@ It runs the journal's checks, check files included, as they are on disk, uncommi
 
 ### When a check file breaks
 
-A check file that is missing, does not load, has no `validate`, throws, [times out](../reference/check-files.md#check-time-limit), or returns a result oak cannot read shows one `error` row under its path, with the reason and a link to this section. It blocks the merge unless the entry is `optional: true`, and the other checks still run. A check file pushed to the journal repository runs on every open paper pull request's next run, so try it with `oak validate` first.
+A check file that is missing, does not load, has no `validate`, throws, [times out](../reference/check-files.md#check-time-limit), or returns a result oak cannot read shows one `error` row under its path, with the reason and a link to this section. It blocks the merge unless the entry is `optional: true`, and the other checks still run. A check file pushed to the journal repository runs on each paper once its upgrade pull request moves `journal_commit` ([how](pins.md)), and that pull request's checks run it first. To try it before pushing, use `oak validate --journal`.
 
 (validate-runs-paper-code)=
 ## `oak validate` runs the paper's code

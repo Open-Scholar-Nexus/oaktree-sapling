@@ -965,6 +965,56 @@ describe.skipIf(bundleState() === 'absent')("pins.yml's journal comes before a j
   });
 });
 
+describe.skipIf(bundleState() === 'absent')('journal_commit in pins.yml', () => {
+  beforeAll(assertBundleNotStale);
+
+  /** A paper whose pins.yml has `pins`, and a mirror of acme/journal with one commit on main
+   *  and one on a side branch, standing in for github.com. */
+  function setup(pins: (side: string) => string) {
+    const paper = mkdtempSync(join(tmpdir(), 'oak-pinned-journal-'));
+    writeFileSync(join(paper, 'myst.yml'), 'version: 1\nproject:\n  title: x\n');
+    const mirrors = mkdtempSync(join(tmpdir(), 'oak-mirrors-'));
+    const journal = join(mirrors, 'acme', 'journal.git');
+    mkdirSync(journal, { recursive: true });
+    const git = (...args: string[]) =>
+      spawnSync('git', ['-C', journal, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+        encoding: 'utf8',
+      }).stdout.trim();
+    git('init', '-q', '-b', 'main');
+    writeFileSync(join(journal, 'journal.yml'), 'name: J\n');
+    git('add', '-A');
+    git('commit', '-qm', 'main');
+    git('checkout', '-qb', 'side');
+    git('commit', '-q', '--allow-empty', '-m', 'side');
+    const side = git('rev-parse', 'HEAD');
+    git('checkout', '-q', 'main');
+    mkdirSync(join(paper, '.github', 'actions', 'engine'), { recursive: true });
+    writeFileSync(join(paper, '.github', 'actions', 'engine', 'pins.yml'), pins(side));
+    const env = {
+      GIT_CONFIG_COUNT: '1',
+      GIT_CONFIG_KEY_0: `url.file://${mirrors}/.insteadOf`,
+      GIT_CONFIG_VALUE_0: 'https://github.com/',
+    };
+    return oak(['release', 'status', '--sandbox', '--token', 'x', '--paper', paper], env);
+  }
+
+  it('refuses a commit that is not on the default branch of the journal', () => {
+    const r = setup((side) => `journal_repo: acme/journal\njournal_commit: ${side}\n`);
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain('is not on the default branch of acme/journal. Run oak upgrade');
+  });
+
+  it('refuses a value that is not a full commit hash, and one beside journal_repo: .', () => {
+    const short = setup(() => 'journal_repo: acme/journal\njournal_commit: main\n');
+    expect(short.code).toBe(2);
+    expect(short.stderr).toContain('oak release status: journal_commit in ');
+    expect(short.stderr).toContain('"main", not a full commit hash');
+    const own = setup(() => `journal_repo: .\njournal_commit: ${'a'.repeat(40)}\n`);
+    expect(own.code).toBe(2);
+    expect(own.stderr).toContain('sets journal_commit, and journal_repo is "."');
+  });
+});
+
 describe.skipIf(bundleState() === 'absent')(
   'oak release deposit reads the DOI before any token',
   () => {
