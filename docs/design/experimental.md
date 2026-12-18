@@ -9,7 +9,15 @@ experimental:
   rich_diff: true
 ```
 
-Each key names one feature. Anything under `experimental` can change or be removed in any release, including a patch release. The rest of `journal.yml`, like every other format oak reads, only gains fields between releases.
+Each key names one feature. Its value is `true`, or a map of the feature's settings when it has some:
+
+```yaml
+experimental:
+  rich_diff:
+    <setting>: <value>
+```
+
+Anything under `experimental` can change or be removed in any release, including a patch release. The rest of `journal.yml`, like every other format oak reads, only gains fields between releases.
 
 This page describes the design. oak does not read `experimental` yet, and no feature uses it.
 
@@ -18,7 +26,7 @@ This page describes the design. oak does not read `experimental` yet, and no fea
 
 A flag in `journal.yml` is set by the journal's editors, because authors cannot change that file. Experimental features may use tokens or post on pull requests, so turning one on is an editor's decision. A flag in a paper's `myst.yml` could be turned on by a pull request from a fork.
 
-The journal repository is not pinned ([why](#processing-myst)), so every oak version that the journal's papers pin reads the same `experimental` map. oak ignores keys it does not know, so a paper pinned to a release from before the feature existed builds as before. A paper gets the feature once it pins a release that has it and the journal has turned it on.
+The journal repository is not pinned ([why](#processing-myst)), so every oak version that the journal's papers pin reads the same `experimental` map. oak ignores keys it does not know, so a paper pinned to a release from before the feature existed builds as before. A paper gets the feature once its `pins.yml` pins an engine version that has it, and the journal has turned it on.
 
 (design-experimental-modules)=
 ## Where the code lives
