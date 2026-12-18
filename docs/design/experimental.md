@@ -9,7 +9,7 @@ experimental:
   rich_diff: true
 ```
 
-Each key names one feature. Its value is `true`, or a map of the feature's settings when it has some:
+Each key names one feature. Its value is `true` or `false`, or a map of the feature's settings when it has some:
 
 ```yaml
 experimental:
@@ -19,7 +19,7 @@ experimental:
 
 Anything under `experimental` can change or be removed in any release, including a patch release. The rest of `journal.yml`, like every other format oak reads, only gains fields between releases.
 
-This page describes the design. oak does not read `experimental` yet, and no feature uses it.
+No feature uses it yet.
 
 (design-experimental-where)=
 ## Why journal.yml

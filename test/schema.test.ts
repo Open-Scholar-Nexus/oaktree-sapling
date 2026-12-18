@@ -150,6 +150,26 @@ describe('paper_links in journal.yml', () => {
   });
 });
 
+describe('experimental features in journal.yml', () => {
+  it('defaults to none, also when the key is empty', () => {
+    expect(JournalConfig.parse({ name: 'J' }).experimental).toEqual({});
+    expect(JournalConfig.parse({ name: 'J', experimental: null }).experimental).toEqual({});
+  });
+
+  it('reads a switch or a map of settings, for any feature name', () => {
+    const experimental = { rich_diff: true, other: false, later: { mode: 'side-by-side' } };
+    expect(JournalConfig.parse({ name: 'J', experimental }).experimental).toEqual(experimental);
+  });
+
+  it.each([
+    ['a string', 'yes'],
+    ['a list', ['a']],
+  ])('refuses a feature set to %s', (_, value) => {
+    const r = JournalConfig.safeParse({ name: 'J', experimental: { rich_diff: value } });
+    expect(r.success).toBe(false);
+  });
+});
+
 describe('preview provider settings in journal.yml', () => {
   const parse = (preview: Record<string, unknown>) =>
     JournalConfig.safeParse({ name: 'J', preview });

@@ -273,6 +273,12 @@ export const JournalConfig = z
     paper_links: z.array(PaperLink).default([]),
     /** The editorial checks `oak validate` runs. */
     checks: z.array(Check).default([]),
+    /** Features that may change or go in any release, each `true`/`false` or its settings
+     *  (docs/design/experimental.md). */
+    experimental: z.preprocess(
+      (v) => v ?? {},
+      z.record(z.string(), z.union([z.boolean(), z.record(z.string(), z.unknown())])),
+    ),
   })
   .loose();
 export type JournalConfig = z.infer<typeof JournalConfig>;
