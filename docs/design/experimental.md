@@ -38,4 +38,4 @@ Take a rich diff of a paper's pull request. Building the paper before and after 
 (design-experimental-graduate)=
 ## Leaving `experimental`
 
-A feature that becomes stable gets its own key in `journal.yml`, or is on for every journal, and from then on it changes only by gaining fields. `oak validate` warns about a flag oak does not know, so a journal that still sets the old flag sees a warning, and its papers keep building. A feature that is dropped leaves the same warning behind.
+A feature that becomes stable gets its own key in `journal.yml`, or is on for every journal, and from then on it changes only by gaining fields. oak ignores a flag it does not know, as it does any other unknown key in `journal.yml`, so a flag left behind by a feature that graduated or was dropped changes nothing. A warning would show on every paper's checks, where authors cannot act on it, and on papers pinned to an engine version from before the feature.
