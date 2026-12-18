@@ -1226,30 +1226,6 @@ export function defaultBranchCommit(repo: string): string {
   return sha;
 }
 
-/** Whether GitHub reports `repo` as archived. Throws when the lookup fails. */
-export function repoArchived(repo: string): boolean {
-  return gh(['api', `repos/${repo}`, '--jq', '.archived'], { quiet: true }) === 'true';
-}
-
-/** `registry/papers.yml` on the default branch of `journalRepo`, or null when GitHub answers 404.
- *  Throws on any other failure. */
-export function journalRegistryText(journalRepo: string): string | null {
-  try {
-    return gh(
-      [
-        'api',
-        '-H',
-        'Accept: application/vnd.github.raw',
-        `repos/${journalRepo}/contents/registry/papers.yml`,
-      ],
-      { quiet: true },
-    );
-  } catch (e) {
-    if (/HTTP 404/.test((e as { stderr?: string }).stderr ?? '')) return null;
-    throw e;
-  }
-}
-
 /** The newest stable release tag of `engineRepo` (`releases/latest` skips drafts and
  *  pre-releases), or null when GitHub answers 404. Throws when the release's `conformance.json`
  *  does not say `ok`: conformance publishes a release only then, and one published by hand is

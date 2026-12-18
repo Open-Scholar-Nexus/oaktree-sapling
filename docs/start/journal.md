@@ -48,7 +48,7 @@ git commit -m "Set the journal's name and logo"
 git push
 ```
 
-The push redeploys the website. Each paper reads this repository at the commit named in its `pins.yml`: a paper you create from now on reads the settings you pushed, and `oak upgrade --all` moves existing papers to them ([how](../guide/pins.md#upgrade-all)).
+The push redeploys the website. Each paper reads this repository at the commit named in its `pins.yml`: a paper you create from now on reads the settings you pushed, and `oak upgrade` moves an existing paper to them ([how](../guide/pins.md)).
 
 (first-deploy)=
 ## 4. Wait for the website

@@ -59,7 +59,7 @@ export const OPTIONS = {
     yes: B,
     ...secrets,
   },
-  upgrade: { repo: S, paper: S, to: S, 'files-only': B, all: B, journal: S, yes: B },
+  upgrade: { repo: S, paper: S, to: S, 'files-only': B, yes: B },
   validate: {
     paper: S,
     ...journal,
