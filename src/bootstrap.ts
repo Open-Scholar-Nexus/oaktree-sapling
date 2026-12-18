@@ -33,6 +33,9 @@ export interface TemplateAnswers {
   /** The journal repo, or '.' when this repo is the journal (pins.yml
    *  `journal_repo`). */
   journalRepo: string;
+  /** The journal commit that the paper reads (pins.yml `journal_commit`); unset or empty when
+   *  the paper reads the tip of the journal's default branch, and always with `journalRepo` `.`. */
+  journalCommit?: string;
   /** The CODEOWNERS owner: `@user` or `@org/team`. */
   owner: string;
   /** The oak release written into pins.yml as `engine_version`. */
@@ -145,12 +148,15 @@ function writeRel(destRoot: string, rel: string, contents: string | Buffer): voi
   writeFileSync(abs, contents);
 }
 
-/** pins.yml with `engine_repo` and `journal_repo` set through the YAML Document API, keeping
- *  comments. */
+/** pins.yml with the answers set through the YAML Document API, keeping comments.
+ *  `journal_commit` is written only for a journal repo of its own. */
 export function renderPins(templateRoot: string, answers: TemplateAnswers): string {
   const doc = readDoc(join(templateRoot, RENDER_PINS));
   doc.set('engine_repo', answers.engineRepo);
   doc.set('journal_repo', answers.journalRepo);
+  if (answers.journalRepo !== '.' && answers.journalCommit) {
+    doc.set('journal_commit', answers.journalCommit);
+  } else doc.delete('journal_commit');
   doc.set('engine_version', answers.version);
   doc.set('engine_commit', answers.commit);
   return doc.toString();
@@ -579,6 +585,7 @@ function declaredValues(v: {
    *  for a paper. */
   journalName?: string | null;
   journalRepo?: string;
+  journalCommit?: string;
   resolved?: ResolvedFlags;
 }): string[] {
   const rows: Array<[string, string]> = [];
@@ -587,7 +594,7 @@ function declaredValues(v: {
       msg.declared.labels.journalRepo,
       v.journalRepo === '.'
         ? msg.declared.journalRepoCoLocated
-        : msg.declared.journalRepo(v.journalRepo),
+        : msg.declared.journalRepo(v.journalRepo, v.journalCommit),
     ]);
   }
   if (v.journalName !== undefined) {
@@ -636,6 +643,8 @@ export interface BootstrapPaperInput {
   from?: string; // author url (ingest mode); bare when absent
   sourceRef?: string;
   journal?: string; // owner/name of the journal repo; '.' co-located
+  /** The tip of the journal's default branch, pinned as `journal_commit`; unset with `.`. */
+  journalCommit?: string;
   /** The paper's edition in its journal. Required (see cmdBootstrapPaper). */
   edition?: string;
   engineVersion: string;
@@ -984,6 +993,7 @@ export async function cmdBootstrapPaper(
   const answers: TemplateAnswers = {
     engineRepo: input.engineRepo,
     journalRepo,
+    ...(input.journalCommit ? { journalCommit: input.journalCommit } : {}),
     owner: owner.ownerToken,
     version: input.engineVersion,
     commit: input.engineCommit,
@@ -1008,6 +1018,7 @@ export async function cmdBootstrapPaper(
       edition: input.edition,
       editionGiven: true, // required for papers, never filled in for the user
       journalRepo,
+      journalCommit: input.journalCommit,
       resolved: input.resolved,
     }),
     '',

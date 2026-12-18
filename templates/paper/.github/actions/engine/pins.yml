@@ -9,5 +9,7 @@ engine_repo: Open-Scholar-Nexus/oaktree-sapling
 engine_version: CHANGE-ME-engine-version
 engine_commit: CHANGE-ME-engine-commit
 
-# "." when this repository is the journal
+# The journal repository ("." when this repository is the journal), and the commit of its
+# default branch that this paper reads. `oak upgrade` moves the commit with the engine release.
 journal_repo: ghost/CHANGE-ME-journal-repo
+journal_commit: CHANGE-ME-journal-commit

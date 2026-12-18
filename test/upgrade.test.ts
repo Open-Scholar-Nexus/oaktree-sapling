@@ -3,8 +3,9 @@
  * differ from the template (a changed template, a file edited in the repo, code owners that
  * the journal added) and the files that the target template does not ship; a run sets the
  * version and overwrites the files that differ; --files-only leaves the version; an up-to-date
- * repo gets no pull request; picking the newest release; and the minimum engine version that the
- * workflows declare.
+ * repo gets no pull request; picking the newest release; the minimum engine version that the
+ * workflows declare; the journal commit pinned with the engine; and --all over a journal's
+ * registry.
  */
 import { describe, it, expect } from 'vitest';
 import {
@@ -31,6 +32,8 @@ import {
   extraEngineManagedFiles,
   readAnswers,
   cmdUpgrade,
+  cmdUpgradeAll,
+  type UpgradeAllDeps,
   type UpgradePr,
   type UpgradeDeps,
   ownerFromCodeowners,
@@ -53,9 +56,13 @@ function setPin(repo: string, key: string, value: string): void {
 const pinsOf = (repo: string) => parseDocument(readFileSync(join(repo, PINS), 'utf8'));
 const tmp = (p = 'oak-up-') => mkdtempSync(join(tmpdir(), p));
 
+/** The tip of the journal's default branch that the fake lookup reports. */
+const JOURNAL_TIP = 'a'.repeat(40);
+
 const answers: TemplateAnswers = {
   engineRepo: 'me/engine',
   journalRepo: 'me/journal-repo',
+  journalCommit: JOURNAL_TIP,
   owner: '@alice',
   version: 'v1.0.0',
   commit: 'c'.repeat(40),
@@ -188,6 +195,7 @@ function deps(
       root: materialize(engineRepo, tag),
       commit: commitOf(tag),
     }),
+    journalTip: () => JOURNAL_TIP,
     pr,
     log: () => {},
     confirm: async () => true,
@@ -559,5 +567,242 @@ describe('the minimum engine version the workflows declare', () => {
     expect(out.exitCode).toBe(2);
     expect(String(out.result.message)).toContain('without --files-only');
     expect(opened).toHaveLength(0);
+  });
+});
+
+describe('the journal commit', () => {
+  const OLD = 'b'.repeat(40);
+
+  it('moves to the tip of the journal, as its own pull request when nothing else changes', async () => {
+    const repo = makeRepo();
+    setPin(repo, 'journal_commit', OLD);
+    const plan: string[] = [];
+    const titles: string[] = [];
+    const bodies: string[] = [];
+    const pr: UpgradePr = {
+      open: (_root, o) => {
+        titles.push(o.title);
+        bodies.push(o.body);
+        expect(o.paths).toEqual([PINS]);
+        return { url: 'https://github.com/me/paper/pull/9', action: 'opened' };
+      },
+    };
+    const out = await cmdUpgrade(
+      { repoRoot: repo },
+      { ...deps(pr, 'v1.0.0', () => TEMPLATE_ROOT), confirm: async (p) => (plan.push(...p), true) },
+    );
+    expect(out.result.journal_commit).toBe(JOURNAL_TIP);
+    expect(pinsOf(repo).get('journal_commit')).toBe(JOURNAL_TIP);
+    expect(plan.join('\n')).toContain(
+      `pin the journal me/journal-repo at its newest commit, ${JOURNAL_TIP.slice(0, 12)}`,
+    );
+    expect(plan.join('\n')).toContain(`now ${OLD.slice(0, 12)}`);
+    expect(titles[0]).toBe(`Pin journal me/journal-repo at ${JOURNAL_TIP.slice(0, 12)}`);
+    expect(bodies[0]).toContain(`\`journal_commit\` → \`${JOURNAL_TIP}\``);
+  });
+
+  it('is written with the engine pin, right after journal_repo, for a paper that has none', async () => {
+    const repo = makeRepo();
+    const path = join(repo, PINS);
+    const doc = parseDocument(readFileSync(path, 'utf8'));
+    doc.delete('journal_commit');
+    writeFileSync(path, doc.toString());
+    const { pr, opened } = fakePr();
+    await cmdUpgrade(
+      { repoRoot: repo },
+      deps(pr, 'v2.0.0', () => TEMPLATE_ROOT),
+    );
+    expect(pinsOf(repo).get('engine_version')).toBe('v2.0.0');
+    expect(pinsOf(repo).get('journal_commit')).toBe(JOURNAL_TIP);
+    expect(readFileSync(path, 'utf8')).toMatch(
+      /journal_repo: me\/journal-repo\njournal_commit: a{40}\n$/,
+    );
+    expect(opened[0]!.paths).toContain(PINS);
+  });
+
+  it('a paper at the target and the journal tip gets no pull request', async () => {
+    const { pr, opened } = fakePr();
+    const out = await cmdUpgrade(
+      { repoRoot: makeRepo() },
+      deps(pr, 'v1.0.0', () => TEMPLATE_ROOT),
+    );
+    expect(out.result.up_to_date).toBe(true);
+    expect(opened).toHaveLength(0);
+  });
+
+  it('--files-only leaves it, and does not look the journal up', async () => {
+    const repo = makeRepo();
+    setPin(repo, 'journal_commit', OLD);
+    const out = await cmdUpgrade(
+      { repoRoot: repo, filesOnly: true },
+      {
+        ...deps(fakePr().pr, 'v2.0.0', () => TEMPLATE_ROOT),
+        journalTip: () => {
+          throw new Error('looked up');
+        },
+      },
+    );
+    expect(out.exitCode).toBe(0);
+    expect(pinsOf(repo).get('journal_commit')).toBe(OLD);
+  });
+
+  it('is removed for a target whose template has no journal_commit, which reads the tip', async () => {
+    const repo = makeRepo();
+    const target = tmp('oak-tmpl-');
+    cpSync(TEMPLATE_ROOT, target, { recursive: true });
+    const tpins = join(target, PINS);
+    const doc = parseDocument(readFileSync(tpins, 'utf8'));
+    doc.delete('journal_commit');
+    writeFileSync(tpins, doc.toString());
+    const plan: string[] = [];
+    await cmdUpgrade(
+      { repoRoot: repo, to: 'v0.9.0' },
+      {
+        ...deps(fakePr().pr, 'v0.9.0', () => target),
+        confirm: async (p) => (plan.push(...p), true),
+      },
+    );
+    expect(pinsOf(repo).has('journal_commit')).toBe(false);
+    expect(plan.join('\n')).toContain('remove journal_commit');
+  });
+
+  it('is never written for a paper that is its own journal', async () => {
+    const dir = tmp('oak-repo-');
+    renderPaperTemplate(TEMPLATE_ROOT, dir, { ...answers, journalRepo: '.' });
+    expect(pinsOf(dir).has('journal_commit')).toBe(false);
+    const out = await cmdUpgrade(
+      { repoRoot: dir },
+      {
+        ...deps(fakePr().pr, 'v2.0.0', () => TEMPLATE_ROOT),
+        journalTip: () => {
+          throw new Error('looked up');
+        },
+      },
+    );
+    expect(out.exitCode).toBe(0);
+    expect(pinsOf(dir).has('journal_commit')).toBe(false);
+  });
+
+  it('refuses with exit 2 when the journal lookup fails, and changes nothing', async () => {
+    const repo = makeRepo();
+    const before = readFileSync(join(repo, PINS), 'utf8');
+    const { pr, opened } = fakePr();
+    const out = await cmdUpgrade(
+      { repoRoot: repo },
+      {
+        ...deps(pr, 'v2.0.0', () => TEMPLATE_ROOT),
+        journalTip: () => {
+          throw new Error('git ls-remote failed (exit 128): repository not found');
+        },
+      },
+    );
+    expect(out.exitCode).toBe(2);
+    expect(String(out.result.message)).toMatch(
+      /^oak upgrade: could not read the newest commit of me\/journal-repo/,
+    );
+    expect(opened).toHaveLength(0);
+    expect(readFileSync(join(repo, PINS), 'utf8')).toBe(before);
+  });
+});
+
+describe('oak upgrade --all', () => {
+  const REGISTRY = [
+    '- id: one',
+    '  location: me/paper-one',
+    '- id: folder',
+    '  location: ./papers/folder',
+    '- id: old',
+    '  location: me/paper-old',
+    '- id: again',
+    '  location: Me/Paper-One',
+    '- location: me/no-id',
+    '- id: gone',
+    '  location: me/paper-gone',
+    '- id: two',
+    '  location: me/paper-two',
+    '',
+  ].join('\n');
+
+  function allDeps(over: Partial<UpgradeAllDeps> = {}) {
+    const lines: string[] = [];
+    const cloned: string[] = [];
+    let tips = 0;
+    const { pr, opened } = fakePr();
+    const d: UpgradeAllDeps = {
+      ...deps(pr, 'v2.0.0', () => TEMPLATE_ROOT),
+      journalTip: () => (tips++, JOURNAL_TIP),
+      log: (m) => lines.push(m),
+      registryText: () => REGISTRY,
+      archived: (repo) => {
+        if (repo === 'me/paper-gone') throw new Error('HTTP 404: Not Found');
+        return repo === 'me/paper-old';
+      },
+      clone: (repo) => (cloned.push(repo), makeRepo()),
+      ...over,
+    };
+    return { d, lines, cloned, opened, tips: () => tips };
+  }
+
+  it('upgrades each paper repo once and lists every skipped entry with its reason', async () => {
+    const { d, lines, cloned, opened, tips } = allDeps();
+    const out = await cmdUpgradeAll({ journalRepo: 'me/journal-repo' }, d);
+    expect(out.exitCode).toBe(0);
+    expect(cloned).toEqual(['me/paper-one', 'me/paper-two']);
+    expect(opened).toHaveLength(2);
+    expect(tips()).toBe(1);
+    const skipped = out.result.skipped as Array<{ paper: string; reason: string }>;
+    expect(skipped.map((s) => s.paper)).toEqual([
+      '#5',
+      'folder',
+      'me/paper-old',
+      'again',
+      'me/paper-gone',
+    ]);
+    const log = lines.join('\n');
+    expect(log).toContain('skipped folder: a folder in me/journal-repo (./papers/folder)');
+    expect(log).toContain('skipped me/paper-old: archived on GitHub');
+    expect(log).toContain('skipped again: listed again; me/paper-one is upgraded once');
+    expect(log).toContain('skipped #5: not a valid registry entry');
+    expect(log).toContain('skipped me/paper-gone: could not look it up on GitHub');
+  });
+
+  it('asks before each pull request, and goes on after a no', async () => {
+    let asked = 0;
+    const { d, opened } = allDeps({ confirm: async () => ++asked === 2 });
+    const out = await cmdUpgradeAll({ journalRepo: 'me/journal-repo' }, d);
+    expect(asked).toBe(2);
+    expect(opened).toHaveLength(1);
+    expect((out.result.papers as Array<{ status: string }>).map((p) => p.status)).toEqual([
+      'aborted',
+      'ok',
+    ]);
+  });
+
+  it('reports a paper that failed and still upgrades the rest, exiting 1', async () => {
+    const { d, opened } = allDeps({
+      clone: (repo) => {
+        if (repo === 'me/paper-one') throw new Error('gh repo clone failed');
+        return makeRepo();
+      },
+    });
+    const out = await cmdUpgradeAll({ journalRepo: 'me/journal-repo' }, d);
+    expect(out.exitCode).toBe(1);
+    expect(String(out.result.message)).toContain('me/paper-one');
+    expect(opened).toHaveLength(1);
+  });
+
+  it('refuses a journal with no registry, or one that is not a list', async () => {
+    const none = await cmdUpgradeAll(
+      { journalRepo: 'me/journal-repo' },
+      allDeps({ registryText: () => null }).d,
+    );
+    expect(none.exitCode).toBe(2);
+    expect(String(none.result.message)).toContain('has no registry/papers.yml');
+    const bad = await cmdUpgradeAll(
+      { journalRepo: 'me/journal-repo' },
+      allDeps({ registryText: () => 'id: x\n' }).d,
+    );
+    expect(bad.exitCode).toBe(2);
+    expect(String(bad.result.message)).toContain('is not a list of papers');
   });
 });

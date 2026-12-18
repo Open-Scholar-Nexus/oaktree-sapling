@@ -22,7 +22,13 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { parseYaml } from './yaml-io.js';
 import type { GitContext } from './zenodo.js';
-import { COMMIT_ID, DOI_BRANCH, locationRepo, type JournalStamp } from './schema.js';
+import {
+  COMMIT_ID,
+  DOI_BRANCH,
+  JOURNAL_COMMIT,
+  locationRepo,
+  type JournalStamp,
+} from './schema.js';
 import { LABEL_ZENODO_FAILED, type GhPr, type PagesDeployer } from './preview.js';
 import type { CheckRun } from './checks.js';
 import type { EnvironmentReviewer, Provisioner } from './bootstrap.js';
@@ -1094,29 +1100,52 @@ export function tempClone(repo: string): string {
   return tmp;
 }
 
-/** How long a cached journal clone is used as it is before oak fetches the journal again. */
+/** How long a cached journal clone at the tip of its default branch is used as it is before oak
+ *  fetches the journal again. */
 export const JOURNAL_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Where the journal settings for a local run came from, for the line oak prints about it. */
 export type JournalCache =
   | { root: string; state: 'cloned' | 'updated' }
   | { root: string; state: 'reused'; ageMs: number }
-  | { root: string; state: 'stale'; ageMs: number; why: string };
+  | { root: string; state: 'stale'; ageMs: number; why: string }
+  | { root: string; state: 'pinned'; commit: string; fetched: boolean };
+
+/** The journal commit that a paper pins is not on the journal's default branch. */
+export class JournalCommitRefused extends UserError {}
 
 /**
  * `journalRepo` cloned into `<paperRoot>/_build/journal/<owner>/<repo>`, or the copy already
- * there, fetched again once older than {@link JOURNAL_CACHE_MAX_AGE_MS} (DOCS.paperPreviewLocally).
- * Throws when `journalRepo` is not owner/name, or when there is no copy and the clone fails.
+ * there. With `pin`, the copy is at `pin.commit`, which must be on the journal's default branch;
+ * without, at the tip of that branch, fetched again once older than
+ * {@link JOURNAL_CACHE_MAX_AGE_MS} (DOCS.paperPreviewLocally).
+ * Throws when `journalRepo` is not owner/name, when there is no copy and the clone fails, and
+ * {@link JournalCommitRefused} when `pin.commit` is not on the default branch.
  */
 export function cachedJournal(
   journalRepo: string,
   paperRoot: string,
+  pin?: { commit: string; verb: msg.JournalVerb },
   now = Date.now(),
 ): JournalCache {
   assertRepoName(journalRepo, 'journal_repo in .github/actions/engine/pins.yml');
   const root = join(paperRoot, '_build', 'journal', ...journalRepo.split('/'));
   // Inside .git, so the journal's own files are exactly what was fetched.
   const stamp = join(root, '.git', 'oak-fetched');
+  if (pin) {
+    if (existsSync(stamp) && headOf(root) === pin.commit) {
+      return { root, state: 'pinned', commit: pin.commit, fetched: false };
+    }
+    cloneJournalInto(root, journalRepo, (tmp) => {
+      if (!onDefaultBranch(tmp, pin.commit)) {
+        throw new JournalCommitRefused(
+          msg.build.journalCommitUnreachable(pin.verb, journalRepo, pin.commit),
+        );
+      }
+      git(tmp, ['checkout', '--quiet', '--detach', pin.commit]);
+    });
+    return { root, state: 'pinned', commit: pin.commit, fetched: true };
+  }
   if (existsSync(stamp)) {
     const ageMs = now - statSync(stamp).mtimeMs;
     if (ageMs < JOURNAL_CACHE_MAX_AGE_MS) return { root, state: 'reused', ageMs };
@@ -1129,20 +1158,96 @@ export function cachedJournal(
     writeFileSync(stamp, '');
     return { root, state: 'updated' };
   }
-  // Cloned beside its path and renamed in, so only a complete clone sits at `root`.
+  cloneJournalInto(root, journalRepo);
+  return { root, state: 'cloned' };
+}
+
+/** The commit checked out in `dir`, or undefined when it is not a git checkout. */
+function headOf(dir: string): string | undefined {
+  try {
+    return git(dir, ['rev-parse', 'HEAD'], { quiet: true });
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Clones `journalRepo` beside `root` and renames it in, so only a complete clone sits at `root`.
+ * With `checkout`, the clone has the default branch's whole history and no files, and `checkout`
+ * picks the commit to check out; it may throw, and then nothing is left at `root`.
+ */
+function cloneJournalInto(
+  root: string,
+  journalRepo: string,
+  checkout?: (tmp: string) => void,
+): void {
   rmSync(root, { recursive: true, force: true });
   mkdirSync(dirname(root), { recursive: true });
   const tmp = mkdtempSync(join(dirname(root), '.clone-'));
+  // Plain git: journal repos are public, and an author may have no gh login.
+  const url = `https://github.com/${journalRepo}.git`;
   try {
-    // Plain git: journal repos are public, and an author may have no gh login.
-    run('git', ['clone', '--depth', '1', '--quiet', `https://github.com/${journalRepo}.git`, tmp]);
+    if (checkout) {
+      // Only the default branch: GitHub serves fork commits by hash, and none is in this clone.
+      run('git', [
+        'clone',
+        '--filter=blob:none',
+        '--single-branch',
+        '--no-checkout',
+        '--quiet',
+        url,
+        tmp,
+      ]);
+      checkout(tmp);
+    } else {
+      run('git', ['clone', '--depth', '1', '--quiet', url, tmp]);
+    }
   } catch (err) {
     rmSync(tmp, { recursive: true, force: true });
     throw err;
   }
   renameSync(tmp, root);
-  writeFileSync(stamp, '');
-  return { root, state: 'cloned' };
+  writeFileSync(join(root, '.git', 'oak-fetched'), '');
+}
+
+/** Whether `commit` is the tip of the branch checked out in the clone `dir`, or one of its
+ *  ancestors. */
+function onDefaultBranch(dir: string, commit: string): boolean {
+  // Listed: a partial clone fetches from GitHub any commit looked up by hash, fork commits too.
+  return git(dir, ['rev-list', 'HEAD'], { quiet: true }).split('\n').includes(commit);
+}
+
+/** The commit at the tip of `repo`'s default branch, for pins.yml's `journal_commit`. Plain git,
+ *  as {@link cachedJournal}. */
+export function defaultBranchCommit(repo: string): string {
+  const url = `https://github.com/${assertRepoName(repo, 'journal_repo')}.git`;
+  const sha = run('git', ['ls-remote', url, 'HEAD']).split(/\s/)[0] ?? '';
+  if (!JOURNAL_COMMIT.test(sha)) throw new Error(`git ls-remote ${url} HEAD gave no commit`);
+  return sha;
+}
+
+/** Whether GitHub reports `repo` as archived. Throws when the lookup fails. */
+export function repoArchived(repo: string): boolean {
+  return gh(['api', `repos/${repo}`, '--jq', '.archived'], { quiet: true }) === 'true';
+}
+
+/** `registry/papers.yml` on the default branch of `journalRepo`, or null when GitHub answers 404.
+ *  Throws on any other failure. */
+export function journalRegistryText(journalRepo: string): string | null {
+  try {
+    return gh(
+      [
+        'api',
+        '-H',
+        'Accept: application/vnd.github.raw',
+        `repos/${journalRepo}/contents/registry/papers.yml`,
+      ],
+      { quiet: true },
+    );
+  } catch (e) {
+    if (/HTTP 404/.test((e as { stderr?: string }).stderr ?? '')) return null;
+    throw e;
+  }
 }
 
 /** The newest stable release tag of `engineRepo` (`releases/latest` skips drafts and

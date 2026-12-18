@@ -80,7 +80,7 @@ type ResolvedJournal = { root: string | null; stamp: JournalStamp | undefined };
  *
  * - none, with `--no-journal`;
  * - the folder `--journal` names;
- * - a cached clone of the `journal_repo` that pins.yml names;
+ * - a cached clone of the `journal_repo` that pins.yml names, at `journal_commit` when set;
  * - this repo, when `journal_repo` is `.` or unset and a `journal.yml` is beside the paper.
  *
  * pins.yml comes before that `journal.yml` because only an editor can change pins.yml. Every
@@ -99,7 +99,7 @@ async function resolveJournalRoot(
   const explicit = a.journal;
   // Refused, since the error below would ask for the flag that was just passed.
   if (explicit === '') throw new UserError(msg.flagNeedsValue('journal'));
-  const { cachedJournal, journalStamp } = await import('./gh.js');
+  const { cachedJournal, journalStamp, JournalCommitRefused } = await import('./gh.js');
   const found = (root: string) => ({ root, stamp: journalStamp(root, paperRoot) });
   if (explicit) {
     const root = resolve(explicit);
@@ -108,8 +108,12 @@ async function resolveJournalRoot(
     return found(root);
   }
   let journalRepo: string | undefined;
+  let journalCommit: string | undefined;
   try {
-    journalRepo = (await import('./pinned.js')).readPinsValue(paperRoot, 'journal_repo').value;
+    ({ repo: journalRepo, commit: journalCommit } = (await import('./pinned.js')).readJournalPin(
+      paperRoot,
+      verb,
+    ));
   } catch (err) {
     // A pins.yml with a YAML error (`readDoc`) is returned, so `oak validate` reports it and
     // deploy-preview falls back to the artifact link.
@@ -121,7 +125,8 @@ async function resolveJournalRoot(
     return { error: msg.build.noJournal(verb, paperRoot) };
   }
   try {
-    const cache = cachedJournal(journalRepo, paperRoot);
+    const pin = journalCommit ? { commit: journalCommit, verb } : undefined;
+    const cache = cachedJournal(journalRepo, paperRoot, pin);
     const line = msg.build.journalCache(verb, journalRepo, cache);
     // The release subcommands name the journal clone only with --verbose, or when it is stale.
     const quiet = verb.startsWith('release') && cache.state !== 'stale' && !process.env.OAK_VERBOSE;
@@ -130,6 +135,7 @@ async function resolveJournalRoot(
     }
     return found(cache.root);
   } catch (err) {
+    if (err instanceof JournalCommitRefused) return { error: err.message };
     const why = err instanceof Error ? err.message : String(err);
     return { error: msg.build.journalCloneFailed(verb, journalRepo, why) };
   }
@@ -1462,6 +1468,14 @@ async function cmdBootstrap(argv: string[]): Promise<number> {
   gh.assertGhReady();
   const { engineVersion } = pinned;
   const engineCommit = gh.remoteTagCommit(engineRepo, engineVersion);
+  let journalCommit: string | undefined;
+  if (journal && journal !== '.') {
+    try {
+      journalCommit = gh.defaultBranchCommit(journal);
+    } catch (e) {
+      throw new UserError(msg.bootstrap.journalTipFailed(journal, msg.firstLine(e)));
+    }
+  }
   const resolved = {
     ...pinned.resolved,
     // The npm package is oaktree-sapling's own, so another --engine-repo gets no notice.
@@ -1488,6 +1502,7 @@ async function cmdBootstrap(argv: string[]): Promise<number> {
         from: pa.from,
         sourceRef: pa['source-ref'],
         journal,
+        journalCommit,
         // No default: the edition must be one that the journal already has.
         edition: a.edition,
         engineVersion,
@@ -1542,22 +1557,51 @@ async function cmdUpgrade(argv: string[]): Promise<number> {
 
   const paper = a.paper;
   const repo = a.repo;
+  const deps = {
+    resolveTarget: gh.latestEngineRelease,
+    materializeTemplate: gh.materializeTemplate,
+    journalTip: gh.defaultBranchCommit,
+    pr: gh.realUpgradePr,
+    log: (m: string) => process.stderr.write(m + '\n'),
+    confirm: makeConfirm(a),
+  };
+  if (a.all || a.journal !== undefined) {
+    const usage = !a.all
+      ? msg.upgrade.journalWithoutAll
+      : paper !== undefined || repo !== undefined
+        ? msg.upgrade.allTakesNoPaper
+        : !a.journal
+          ? msg.upgrade.allNeedsJournal
+          : null;
+    if (usage) {
+      process.stderr.write(usage + '\n');
+      return 2;
+    }
+    const journalRepo = gh.assertRepoName(a.journal!, '--journal');
+    const out = await upgrade.cmdUpgradeAll(
+      { journalRepo, to: a.to, filesOnly: a['files-only'] },
+      {
+        ...deps,
+        registryText: gh.journalRegistryText,
+        archived: gh.repoArchived,
+        clone: gh.tempClone,
+      },
+    );
+    emit(a, out.result, (r) => [
+      ...(Array.isArray(r.papers) ? (r.papers as Array<Record<string, unknown>>) : []).map((p) =>
+        msg.upgrade.allDone(String(p.repo), p),
+      ),
+      ...(r.status === 'error' ? [String(r.message)] : []),
+    ]);
+    return out.exitCode;
+  }
   if (!paper && !repo) {
     process.stderr.write(msg.upgrade.missingTarget + '\n');
     return 2;
   }
   const repoRoot = paper ? resolve(paper) : gh.tempClone(gh.assertRepoName(repo!, '--repo'));
 
-  const out = await upgrade.cmdUpgrade(
-    { repoRoot, to: a.to, filesOnly: a['files-only'] },
-    {
-      resolveTarget: gh.latestEngineRelease,
-      materializeTemplate: gh.materializeTemplate,
-      pr: gh.realUpgradePr,
-      log: (m) => process.stderr.write(m + '\n'),
-      confirm: makeConfirm(a),
-    },
-  );
+  const out = await upgrade.cmdUpgrade({ repoRoot, to: a.to, filesOnly: a['files-only'] }, deps);
   emit(a, out.result, narrated);
   return out.exitCode;
 }
@@ -1624,6 +1668,7 @@ async function cmdConformance(argv: string[]): Promise<number> {
             {
               resolveTarget: gh.latestEngineRelease,
               materializeTemplate: gh.materializeTemplate,
+              journalTip: gh.defaultBranchCommit,
               pr: gh.realUpgradePr,
               log: deps.log,
               confirm: async () => true,

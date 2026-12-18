@@ -43,6 +43,10 @@ export const ENGINE_VERSION = /^v([0-9]+)\.([0-9]+)\.([0-9]+)(?:-dev\.([0-9]+))?
 /** The commit that an {@link ENGINE_VERSION} tag points at: a full lowercase SHA-1. */
 export const ENGINE_COMMIT = /^[0-9a-f]{40}$/;
 
+/** pins.yml's `journal_commit`: a full lowercase SHA-1, the only form a paper may pin the journal
+ *  at. */
+export const JOURNAL_COMMIT = /^[0-9a-f]{40}$/;
+
 /** An {@link ENGINE_VERSION} without `-dev.N`: what `releases/latest` and npm carry. */
 export function isStableEngineVersion(tag: string): boolean {
   return ENGINE_VERSION.test(tag) && !tag.includes('-');
@@ -344,6 +348,9 @@ export const Pins = z
     engine_repo: z.string().min(1),
     /** owner/repo of the journal repo; '.' or omitted when the paper repo is its own journal. */
     journal_repo: z.string().default('.'),
+    /** The journal commit that the paper reads, on the journal's default branch; omitted, the
+     *  paper reads the tip of that branch. Refused with `journal_repo: .`. */
+    journal_commit: z.string().regex(JOURNAL_COMMIT).optional(),
   })
   .loose();
 export type Pins = z.infer<typeof Pins>;

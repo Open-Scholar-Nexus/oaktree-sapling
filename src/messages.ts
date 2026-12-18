@@ -149,8 +149,11 @@ export const usage = (): string =>
   `                    takes them too. See ${docsUrl(DOCS.bootstrap)}\n` +
   `  Both bootstrap subcommands: --engine-version naming another oak version runs that version's\n` +
   `  bootstrap, fetched once into ~/.cache/oak.\n` +
-  `  oak upgrade (--repo <owner/name> | --paper <dir>) [--to <tag>] [--files-only] [--yes]\n` +
-  `                    move a paper repo to a newer engine version, as a pull request\n` +
+  `  oak upgrade (--repo <owner/name> | --paper <dir> | --all --journal <owner/name>)\n` +
+  `              [--to <tag>] [--files-only] [--yes]\n` +
+  `                    move a paper repo to a newer engine version and the newest journal\n` +
+  `                    commit, as a pull request; --all does it for every paper in the\n` +
+  `                    journal's registry/papers.yml\n` +
   `\n` +
   `Working on a paper\n` +
   `  oak validate [--paper <dir>] [--journal <dir> | --no-journal] [--typst-template <dir>] [--strict] [--report <path>]\n` +
@@ -288,7 +291,11 @@ export const prompt = {
  */
 export const declared = {
   journalRepoCoLocated: '. (this repo itself)',
-  journalRepo: (repo: string): string => `${repo}: the journal this paper belongs to`,
+  journalRepo: (repo: string, commit?: string): string =>
+    `${repo}: the journal this paper belongs to` +
+    (commit
+      ? `, pinned at ${commit.slice(0, 12)}, the newest commit of its default branch right now`
+      : ''),
 
   journalNameGiven: (name: string): string => name,
   journalNameDefault: (name: string): string =>
@@ -333,6 +340,11 @@ export const bootstrap = {
   noEngineTag: (engineRepo: string, tag: string): string =>
     `oak bootstrap: ${engineRepo} has no tag ${tag}, so there is no commit to pin. Name a ` +
     `release with --engine-version.`,
+
+  /** `git ls-remote` could not read the journal's default branch. */
+  journalTipFailed: (journal: string, why: string): string =>
+    `oak bootstrap paper: could not read the newest commit of --journal ${journal} (${why}), ` +
+    `which pins.yml pins as journal_commit. Check that the repo exists and is public.`,
 
   // refusals, before anything is created
   journalRequired:
@@ -531,7 +543,24 @@ export const bootstrap = {
 // ── oak upgrade ──
 
 export const upgrade = {
-  missingTarget: 'oak upgrade: pass --paper <dir> or --repo <owner/name>',
+  missingTarget:
+    'oak upgrade: pass --paper <dir>, --repo <owner/name> or --all --journal <owner/name>',
+
+  allNeedsJournal:
+    'oak upgrade: --all needs --journal <owner/name>, the journal whose papers to upgrade',
+
+  allTakesNoPaper:
+    "oak upgrade: --all upgrades the papers in the journal's registry, so it takes no --paper or --repo",
+
+  journalWithoutAll: 'oak upgrade: --journal names the journal for --all; pass --all too',
+
+  badJournalRepo: (got: string): string =>
+    `oak upgrade: journal_repo in pins.yml is ${JSON.stringify(got.slice(0, 60))}, not owner/name ` +
+    `or "."; nothing was changed. Fix it in .github/actions/engine/pins.yml.`,
+
+  journalLookupFailed: (journalRepo: string, why: string): string =>
+    `oak upgrade: could not read the newest commit of ${journalRepo}, the journal in pins.yml ` +
+    `(${why}); nothing was changed. Check the network and that the repo exists.`,
 
   notAPaperRepo: (pinsRel: string): string => `no engine_repo in ${pinsRel}. Is this a paper repo?`,
 
@@ -591,6 +620,12 @@ export const upgrade = {
         ? ' (--to)'
         : `: the newest release of ${engineRepo} right now, no --to given (pass --to <tag> to pick one)`
     }`,
+  planJournalCommit: (journalRepo: string, from: string, to: string): string =>
+    `  ○ pin the journal ${journalRepo} at its newest commit, ${to.slice(0, 12)}, as ` +
+    `journal_commit in pins.yml${from ? ` (now ${from.slice(0, 12)})` : ' (now unpinned: it reads the newest commit on every run)'}`,
+  planJournalCommitDropped: (from: string): string =>
+    `  ○ remove journal_commit ${from.slice(0, 12)} from pins.yml: this engine version reads the ` +
+    `journal at the tip of its default branch`,
   planBumpVersion: (from: string, target: string): string =>
     `  ○ set the engine version and its commit in pins.yml: ${from || '(unset)'} → ${target}`,
   planCommitMoved: (target: string, from: string, to: string): string =>
@@ -608,10 +643,18 @@ export const upgrade = {
   logPrCurrent: (url: string): string => `upgrade PR ${url} already has these changes`,
 
   prTitle: (target: string): string => `Upgrade engine to ${target}`,
+  prTitleJournal: (journalRepo: string, commit: string): string =>
+    `Pin journal ${journalRepo} at ${commit.slice(0, 12)}`,
   prBodyHeader: (target: string): string => `Moves this repo to engine \`${target}\`.`,
   prBodyVersion: (target: string, commit: string): string =>
     `- sets \`engine_version\` → \`${target}\` and \`engine_commit\` → \`${commit}\` in ` +
     `\`.github/actions/engine/pins.yml\``,
+  prBodyJournal: (journalRepo: string, commit: string): string =>
+    `- sets \`journal_commit\` → \`${commit}\`, the newest commit of ${journalRepo}'s default ` +
+    `branch, in \`.github/actions/engine/pins.yml\``,
+  prBodyJournalDropped:
+    '- removes `journal_commit` from `.github/actions/engine/pins.yml`: this engine version reads ' +
+    'the journal at the tip of its default branch',
   prBodyFiles: (target: string): string =>
     `- restores these engine-managed files to their ${target} version (a code owner must approve changes under \`.github/\`):`,
   planExtraFiles: (extra: string[]): string =>
@@ -624,6 +667,44 @@ export const upgrade = {
     `A retired engine workflow left here keeps running.`,
 
   prBodyFooter: '_Opened by `oak upgrade`. Review the preview build before merging._',
+
+  /** `oak upgrade --all`. */
+  allNoRegistry: (journalRepo: string): string =>
+    `oak upgrade: ${journalRepo} has no registry/papers.yml on its default branch, so --all ` +
+    `found no papers. See ${docsUrl(DOCS.fileRegistry)}`,
+  allRegistryNotList: (journalRepo: string): string =>
+    `oak upgrade: registry/papers.yml in ${journalRepo} is not a list of papers; nothing was ` +
+    `changed. See ${docsUrl(DOCS.fileRegistry)}`,
+  allRegistryUnreadable: (journalRepo: string, why: string): string =>
+    `oak upgrade: could not read registry/papers.yml from ${journalRepo} (${why}); nothing was ` +
+    `changed. Check the network and \`gh auth status\`.`,
+  allHeader: (journalRepo: string, count: number): string =>
+    `upgrading the ${count} paper repo(s) in registry/papers.yml of ${journalRepo}; each one ` +
+    `gets its own plan and pull request`,
+  allSkipped: (paper: string, reason: string): string => `  skipped ${paper}: ${reason}`,
+  allPaper: (repo: string): string => `\n${repo}:`,
+  allPaperFailed: (repo: string, why: string): string => `  ${repo}: failed (${why})`,
+  allFailed: (repos: string[]): string =>
+    `oak upgrade: no pull request for ${repos.join(', ')}; the reason for each is above.`,
+  /** One line per paper after `--all`: its pull request, or what happened instead. */
+  allDone: (repo: string, result: Record<string, unknown>): string =>
+    `  ${repo}: ` +
+    (typeof result.pr === 'string'
+      ? result.pr
+      : result.status === 'aborted'
+        ? 'not confirmed, no pull request'
+        : result.status === 'error'
+          ? 'failed'
+          : result.pin_ahead
+            ? 'pin is newer than the target, no pull request'
+            : 'up to date, no pull request'),
+  skipFolder: (path: string, journalRepo: string): string =>
+    `a folder in ${journalRepo} (${path}) with no pins.yml of its own; to upgrade it, run ` +
+    `oak upgrade --repo ${journalRepo}`,
+  skipArchived: 'archived on GitHub',
+  skipInvalid: 'not a valid registry entry',
+  skipLookupFailed: (why: string): string => `could not look it up on GitHub (${why})`,
+  skipDuplicate: (repo: string): string => `listed again; ${repo} is upgraded once`,
 };
 
 // ── oak clean ──
@@ -782,8 +863,27 @@ export const build = {
           `${head}could not update the journal settings from ${journalRepo} (${cache.why}); using ` +
           `the copy fetched ${age(cache.ageMs)} ago in ${cache.root}.`
         );
+      case 'pinned':
+        return (
+          `${head}${cache.fetched ? 'using' : 'reusing'} the journal settings from ${journalRepo} ` +
+          `at commit ${cache.commit.slice(0, 12)} (journal_commit in pins.yml), in ${cache.root}.`
+        );
     }
   },
+
+  badJournalCommit: (verb: JournalVerb, got: string, pinsPath: string): string =>
+    `oak ${verb}: journal_commit in ${pinsPath} is ${JSON.stringify(got.slice(0, 60))}, not a ` +
+    `full commit hash. Run oak upgrade, which writes it.`,
+
+  journalCommitOwnJournal: (verb: JournalVerb, pinsPath: string): string =>
+    `oak ${verb}: ${pinsPath} sets journal_commit, and journal_repo is "." (this repo is the ` +
+    `journal). Delete the journal_commit line.`,
+
+  /** pins.yml's `journal_commit` is not on the journal's default branch. */
+  journalCommitUnreachable: (verb: JournalVerb, journalRepo: string, commit: string): string =>
+    `oak ${verb}: journal_commit ${commit.slice(0, 12)} in .github/actions/engine/pins.yml is ` +
+    `not on the default branch of ${journalRepo}. Run oak upgrade, which pins the newest commit ` +
+    `of that branch.`,
 
   journalNotFound: (verb: JournalVerb, path: string): string =>
     `oak ${verb}: --journal ${path} has no journal.yml. Pass the folder of a clone of the journal.`,

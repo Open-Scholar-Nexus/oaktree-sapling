@@ -11,7 +11,13 @@ import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { readDoc } from './yaml-io.js';
 import * as msg from './messages.js';
 import { UserError } from './messages.js';
-import { compareEngineVersions, ENGINE_COMMIT, ENGINE_VERSION, GITHUB_REPO } from './schema.js';
+import {
+  compareEngineVersions,
+  ENGINE_COMMIT,
+  ENGINE_VERSION,
+  GITHUB_REPO,
+  JOURNAL_COMMIT,
+} from './schema.js';
 
 export type PaperVerb = 'build' | 'validate' | 'start' | 'release';
 export type HandoffVerb = PaperVerb | 'bootstrap';
@@ -95,6 +101,30 @@ export function readPinsValue(
   const pinsPath = findPins(paperRoot);
   const v = pinsPath ? readDoc(pinsPath).get(key) : undefined;
   return { value: typeof v === 'string' && v ? v : undefined, pinsPath };
+}
+
+/** The journal that the repo's `pins.yml` names: `journal_repo`, and `journal_commit` when the
+ *  paper pins one. Throws a {@link UserError} when `journal_commit` is not a full commit hash
+ *  ({@link JOURNAL_COMMIT}), or is set while the paper is its own journal. */
+export function readJournalPin(
+  paperRoot: string,
+  verb: msg.JournalVerb,
+): { repo?: string; commit?: string } {
+  const pinsPath = findPins(paperRoot);
+  if (!pinsPath) return {};
+  const doc = readDoc(pinsPath);
+  const repo = doc.get('journal_repo');
+  const repoValue = typeof repo === 'string' && repo ? repo : undefined;
+  if (!doc.has('journal_commit')) return { repo: repoValue };
+  const commit = doc.get('journal_commit');
+  if (typeof commit !== 'string' || !JOURNAL_COMMIT.test(commit)) {
+    throw new UserError(msg.build.badJournalCommit(verb, String(commit), pinsPath));
+  }
+  // The paper's own commit is its journal's, so a second commit here would be ignored.
+  if (!repoValue || repoValue === '.') {
+    throw new UserError(msg.build.journalCommitOwnJournal(verb, pinsPath));
+  }
+  return { repo: repoValue, commit };
 }
 
 /** `$XDG_CACHE_HOME`, or `~/.cache` when it is unset or relative (XDG requires absolute). */
