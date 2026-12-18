@@ -1565,6 +1565,36 @@ async function cmdUpgrade(argv: string[]): Promise<number> {
     log: (m: string) => process.stderr.write(m + '\n'),
     confirm: makeConfirm(a),
   };
+  if (a.all || a.journal !== undefined) {
+    const usage = !a.all
+      ? msg.upgrade.journalWithoutAll
+      : paper !== undefined || repo !== undefined
+        ? msg.upgrade.allTakesNoPaper
+        : !a.journal
+          ? msg.upgrade.allNeedsJournal
+          : null;
+    if (usage) {
+      process.stderr.write(usage + '\n');
+      return 2;
+    }
+    const journalRepo = gh.assertRepoName(a.journal!, '--journal');
+    const out = await upgrade.cmdUpgradeAll(
+      { journalRepo, to: a.to, filesOnly: a['files-only'] },
+      {
+        ...deps,
+        registryText: gh.journalRegistryText,
+        archived: gh.repoArchived,
+        clone: gh.tempClone,
+      },
+    );
+    emit(a, out.result, (r) => [
+      ...(Array.isArray(r.papers) ? (r.papers as Array<Record<string, unknown>>) : []).map((p) =>
+        msg.upgrade.allDone(String(p.repo), p),
+      ),
+      ...(r.status === 'error' ? [String(r.message)] : []),
+    ]);
+    return out.exitCode;
+  }
   if (!paper && !repo) {
     process.stderr.write(msg.upgrade.missingTarget + '\n');
     return 2;

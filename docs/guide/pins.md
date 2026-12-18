@@ -30,6 +30,17 @@ If `engine_repo` in `pins.yml` names a repository other than oaktree-sapling's, 
 
 [^other-repo]: It asks even with `--yes`, and refuses without a terminal, so someone has to type yes: the download runs that repository's code on your computer.
 
+(upgrade-all)=
+## Upgrade every paper
+
+A change pushed to the journal repository reaches a paper when its upgrade pull request is merged. To open that pull request on every paper listed in the journal's [`registry/papers.yml`](#file-registry), run:
+
+```bash
+oak upgrade --all --journal <owner>/<journal-repo>
+```
+
+`oak` prints the plan for each paper and asks before opening its pull request; `--yes` answers yes for every paper. It lists each paper it skips, with the reason: a repository archived on GitHub, or a paper in a folder of the journal repository, which you upgrade with `oak upgrade --repo <owner>/<journal-repo>`. Every pull request pins the same journal commit.
+
 (version-numbers)=
 ## Versions
 

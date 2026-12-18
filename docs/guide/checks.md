@@ -156,7 +156,7 @@ It runs the journal's checks, check files included, as they are on disk, uncommi
 
 ### When a check file breaks
 
-A check file that is missing, does not load, has no `validate`, throws, [times out](../reference/check-files.md#check-time-limit), or returns a result oak cannot read shows one `error` row under its path, with the reason and a link to this section. It blocks the merge unless the entry is `optional: true`, and the other checks still run. A check file pushed to the journal repository runs on each paper once its upgrade pull request moves `journal_commit` ([how](pins.md)), and that pull request's checks run it first. To try it before pushing, use `oak validate --journal`.
+A check file that is missing, does not load, has no `validate`, throws, [times out](../reference/check-files.md#check-time-limit), or returns a result oak cannot read shows one `error` row under its path, with the reason and a link to this section. It blocks the merge unless the entry is `optional: true`, and the other checks still run. A check file pushed to the journal repository runs on each paper once its upgrade pull request moves `journal_commit` ([how](pins.md#upgrade-all)), and that pull request's checks run it first. To try it before pushing, use `oak validate --journal`.
 
 (validate-runs-paper-code)=
 ## `oak validate` runs the paper's code

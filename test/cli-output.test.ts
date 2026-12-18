@@ -653,6 +653,25 @@ describe('--repo takes owner/name', () => {
   });
 });
 
+describe('oak upgrade --all', () => {
+  it('needs --journal, takes no --paper or --repo, and --journal needs --all', () => {
+    const cases: Array<[string[], string]> = [
+      [['upgrade', '--all', '--yes'], msg.upgrade.allNeedsJournal],
+      [['upgrade', '--all', '--journal', 'o/j', '--repo', 'o/p'], msg.upgrade.allTakesNoPaper],
+      [['upgrade', '--all', '--journal', 'o/j', '--paper', '.'], msg.upgrade.allTakesNoPaper],
+      [['upgrade', '--journal', 'o/j', '--repo', 'o/p'], msg.upgrade.journalWithoutAll],
+    ];
+    for (const [args, want] of cases) {
+      const r = oak(args);
+      expect(r.code, args.join(' ')).toBe(2);
+      expect(r.stderr, args.join(' ')).toContain(want);
+    }
+    const bad = oak(['upgrade', '--all', '--journal', '../..']);
+    expect(bad.code).toBe(2);
+    expect(bad.stderr).toContain('--journal takes a GitHub repo as owner/name');
+  });
+});
+
 describe('post-checks refuses a forged report [R137]', () => {
   const post = (body: string) => {
     const dir = mkdtempSync(join(tmpdir(), 'oak-report-'));
