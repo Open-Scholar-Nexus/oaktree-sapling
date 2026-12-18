@@ -139,7 +139,7 @@ It also shows the size of `~/.cache/oak` (`$XDG_CACHE_HOME/oak` when set), which
 
 Each template file is copied, except for these values, which bootstrap fills in:
 
-- In a paper repository: the edition, under `project.options.oaktree-sapling` in `myst.yml`; the repository's address, as `project.github`; the engine repository, the engine version and the commit that its tag points at, and the journal repository, in `.github/actions/engine/pins.yml`; the engine version, as `launchers_version` in `.github/actions/engine/launchers-metadata.yml`[^two-versions]; the owner, in `CODEOWNERS`.
+- In a paper repository: the edition, under `project.options.oaktree-sapling` in `myst.yml`; the repository's address, as `project.github`; the engine repository, the engine version and the commit that its tag points at, and the journal repository with the newest commit of its default branch (none for `--journal .`), in `.github/actions/engine/pins.yml`; the engine version, as `launchers_version` in `.github/actions/engine/launchers-metadata.yml`[^two-versions]; the owner, in `CODEOWNERS`.
 - In a journal repository: the journal's name, in `journal.yml`, the brand's `logo_text`, the edition's `venue`, the website's title and the heading of `pages/index.md`; the website's address, as the brand's `logo_url`; the edition, as the name of the edition file.
 - In the journal website: the address of the `paper-cards` plugin at the commit of the engine version, the theme, and the range of MyST versions in `package.json`. See [the journal website's versions](../guide/pins.md#site-pins).
 
@@ -172,9 +172,9 @@ Without a token flag, bootstrap uses the environment variable with the secret's 
 (upgrade)=
 ### upgrade
 
-`oak upgrade` moves a paper repository to a newer `oak` release, through a pull request. A paper keeps the version its `pins.yml` names until an editor runs `oak upgrade`. A change to the journal repository needs no upgrade: each paper reads it on its next run ([when](../guide/journal-settings.md)).
+`oak upgrade` moves a paper repository to a newer `oak` release and to the newest commit of its journal, through a pull request. A paper keeps the version and the journal commit that its `pins.yml` names until an editor runs `oak upgrade` ([when a journal change applies](../guide/journal-settings.md)).
 
-It fills in the release's `.github/` folder and `CODEOWNERS` with the repository's own values from `pins.yml` and `CODEOWNERS`, and compares them with the repository's files. It then opens a pull request that sets the version and the commit that its tag points at in `pins.yml`, and replaces each file that differs. `launchers-metadata.yml` is replaced with the copy from that release, which names that release as `launchers_version` and, as `min_engine_version`, the lowest engine version compatible with its workflows. When the tag points at another commit than the one pinned, the plan says the tag moved. Code owners added to `CODEOWNERS` are kept. A file under `.github/` that the release no longer has is listed, and left in place. When the release's workflows need a newer engine than the version the pull request would set, `oak` stops before changing anything and names the lowest compatible version.
+It fills in the release's `.github/` folder and `CODEOWNERS` with the repository's own values from `pins.yml` and `CODEOWNERS`, and compares them with the repository's files. It then opens a pull request that sets the version and the commit that its tag points at in `pins.yml`, sets `journal_commit` to the newest commit of the default branch of the repository named in `journal_repo`, and replaces each file that differs. v1.0.1 and earlier releases read the newest journal commit on every run, so moving a paper to one of them removes `journal_commit`. A paper with `journal_repo: .` gets none. `launchers-metadata.yml` is replaced with the copy from that release, which names that release as `launchers_version` and, as `min_engine_version`, the lowest engine version compatible with its workflows. When the tag points at another commit than the one pinned, the plan says the tag moved. Code owners added to `CODEOWNERS` are kept. A file under `.github/` that the release no longer has is listed, and left in place. When the release's workflows need a newer engine than the version the pull request would set, `oak` stops before changing anything and names the lowest compatible version.
 
 The pull request goes through the Journal checks and an editor's review like any other. When nothing differs, it opens none. Running it again for the same release updates the open pull request. How to use it: [Keeping versions current](../guide/pins.md).
 
@@ -182,7 +182,10 @@ The pull request goes through the Journal checks and an editor's review like any
 : The release to move to, named `vX.Y.Z` or `vX.Y.Z-dev.N`. Defaults to the newest stable release that passed conformance. A paper already on a newer version keeps it, and one pinned to something that is not a release tag, such as a branch, moves to that release.
 
 `--files-only`
-: Replaces the files and leaves the version and commit in `pins.yml`. It refuses when that version is older than the release's `min_engine_version`.
+: Replaces the files and leaves the version, its commit and `journal_commit` in `pins.yml`. It refuses when that version is older than the release's `min_engine_version`.
+
+`--all --journal <owner/name>`
+: Upgrades each paper repository listed in `registry/papers.yml` on the default branch of that journal repository, in place of `--repo` and `--paper`. Each paper gets its own plan, question and pull request, and every pull request pins the same journal commit. It skips, and lists with the reason, a repository archived on GitHub, a paper in a folder of the journal repository, an entry that `registry/papers.yml` lists twice and an entry it cannot read. It exits 1 when the upgrade of a paper failed, after trying the others. `--to` and `--files-only` apply to every paper.
 
 ## Commands the workflows run
 

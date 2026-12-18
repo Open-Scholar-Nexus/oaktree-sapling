@@ -11,6 +11,6 @@ A journal can write custom checks of its own, in JavaScript, and keep them in th
 
 A custom check is shaped like a Curvenote one, so a check moves between the two with only its reads of the paper rewritten. Where a Curvenote check gets a MyST session, a custom check gets plain data: it loads from the journal clone, where nothing is installed, so it cannot import myst-cli. oak builds that data once per run and gives each check its own copy.
 
-The journal repository is not pinned ([why](#processing-myst)), so one custom check runs under every oak version the journal's papers pin. That is why oak only adds fields to the data a check gets, as it does to `journal.yml`.
+Several oak versions can run one check file: papers pinned at the same journal commit can pin different engine releases, and a paper without `journal_commit` reads the newest journal commit ([how a paper pins the journal](#design-paper-ci-journal-ref)). That is why oak only adds fields to the data a check gets, as it does to `journal.yml`.
 
 Every check runs inside a `try`, Curvenote's included, so a check that throws becomes one error row and the others still run.

@@ -1,13 +1,14 @@
 (guide-journal-settings)=
 # Journal settings in a paper
 
-A paper repository names its journal on the [`journal_repo:` line](<src:templates/paper/.github/actions/engine/pins.yml@"journal_repo:">) of `.github/actions/engine/pins.yml`, which `oak bootstrap paper --journal` writes:
+A paper repository names its journal on the [`journal_repo:` line](<src:templates/paper/.github/actions/engine/pins.yml@"journal_repo:">) of `.github/actions/engine/pins.yml`, which `oak bootstrap paper --journal` writes, and the journal commit that it reads on the line after it:
 
 ```yaml
 journal_repo: <owner>/<journal-repo>
+journal_commit: <commit>
 ```
 
-Every build of the paper reads the journal's settings from that repository.
+Every build of the paper reads the journal's settings from that repository, at that commit.
 
 ## What a paper takes from the journal
 
@@ -26,9 +27,11 @@ A field set in the paper's own `myst.yml` takes precedence over the same field f
 
 ## When a change to the journal applies
 
-In CI, every run that reads the journal clones the journal repository at its latest commit, so a change the editors push applies from each paper's next run.
+A change pushed to the journal repository applies to a paper once its `journal_commit` names a commit that includes the change. `oak bootstrap paper` sets it to the newest commit of the journal, and `oak upgrade` moves it to the newest commit together with the engine release, in the same pull request. `oak upgrade --all` opens that pull request on every paper ([how](pins.md#upgrade-all)). A paper whose `pins.yml` has no `journal_commit` reads the newest commit on every run.
 
-On your machine, `oak` keeps a cached clone of the journal in the paper's `_build/journal/<owner>/<repo>` and reuses it for a week, then fetches it again. If the fetch fails, for example offline, it keeps using the cache and prints a warning. Each run prints which copy it used. To clear the cache and fetch the journal now, delete `_build/journal`.
+`oak` refuses a `journal_commit` that is not on the journal's default branch, such as a commit from a fork. Run `oak upgrade` to pin the newest commit of that branch.
+
+On your machine, `oak` keeps a cached clone of the journal in the paper's `_build/journal/<owner>/<repo>` and reuses it while it is at `journal_commit`. Without `journal_commit`, it reuses the clone for a week, then fetches it again; if the fetch fails, for example offline, it keeps using the cache and prints a warning. Each run prints which copy it used. To clear the cache and fetch the journal now, delete `_build/journal`.
 
 (previewing-with-other-settings)=
 ## Previewing with other settings
