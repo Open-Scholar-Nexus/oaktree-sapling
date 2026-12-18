@@ -22,6 +22,7 @@ A parsing error[^journal-error] in `journal.yml` stops every oak command and nam
 | `zenodo.community` | | The Zenodo community a paper's first version is submitted to. See [Zenodo community](../guide/journal-yml.md#zenodo-community). |
 | `zenodo.description_blurb` | | A paragraph added to every deposit's description, after the abstract. |
 | `paper_links` | | Links a paper sets as `project.options.<option>`, each shown as a line in its deposit's description. Each entry has `option` (lowercase letters, digits and `_`, starting with a letter), `label`, `text` and an optional `relation`.[^relations] See [paper links](../guide/journal-yml.md#paper-links). |
+| `experimental` | | Features that may change or be removed in any release, each usually set to `true`, `false` or a map of its settings. A feature oak does not know is ignored, whatever its value. See [experimental features](#design-experimental). |
 | `id_pattern` | | A regular expression every paper's `project.id` must match, when set. See [paper ids](#id-pattern). |
 | `id_sentinel` | | The placeholder id in the journal's own paper template, if it has one. It is rejected like `CHANGE-ME-template-placeholder`. See [paper ids](#id-pattern). |
 

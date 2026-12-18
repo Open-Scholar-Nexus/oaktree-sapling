@@ -273,6 +273,9 @@ export const JournalConfig = z
     paper_links: z.array(PaperLink).default([]),
     /** The editorial checks `oak validate` runs. */
     checks: z.array(Check).default([]),
+    /** Features that may change or go in any release. Each feature checks its own value, so
+     *  one oak does not know is ignored, like an unknown key (docs/design/experimental.md). */
+    experimental: z.preprocess((v) => v ?? {}, z.record(z.string(), z.unknown())),
   })
   .loose();
 export type JournalConfig = z.infer<typeof JournalConfig>;
