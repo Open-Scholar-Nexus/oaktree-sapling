@@ -623,9 +623,6 @@ export const upgrade = {
   planJournalCommit: (journalRepo: string, from: string, to: string): string =>
     `  ○ pin the journal ${journalRepo} at its newest commit, ${to.slice(0, 12)}, as ` +
     `journal_commit in pins.yml${from ? ` (now ${from.slice(0, 12)})` : ' (now unpinned: it reads the newest commit on every run)'}`,
-  planJournalCommitDropped: (from: string): string =>
-    `  ○ remove journal_commit ${from.slice(0, 12)} from pins.yml: this engine version reads the ` +
-    `journal at the tip of its default branch`,
   planBumpVersion: (from: string, target: string): string =>
     `  ○ set the engine version and its commit in pins.yml: ${from || '(unset)'} → ${target}`,
   planCommitMoved: (target: string, from: string, to: string): string =>
@@ -652,9 +649,6 @@ export const upgrade = {
   prBodyJournal: (journalRepo: string, commit: string): string =>
     `- sets \`journal_commit\` → \`${commit}\`, the newest commit of ${journalRepo}'s default ` +
     `branch, in \`.github/actions/engine/pins.yml\``,
-  prBodyJournalDropped:
-    '- removes `journal_commit` from `.github/actions/engine/pins.yml`: this engine version reads ' +
-    'the journal at the tip of its default branch',
   prBodyFiles: (target: string): string =>
     `- restores these engine-managed files to their ${target} version (a code owner must approve changes under \`.github/\`):`,
   planExtraFiles: (extra: string[]): string =>

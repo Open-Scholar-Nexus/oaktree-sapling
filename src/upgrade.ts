@@ -223,11 +223,6 @@ function writePins(repoRoot: string, values: Record<string, string | null>): voi
   writeDoc(pins, doc);
 }
 
-/** Whether the template's pins.yml has `journal_commit`, which the engine at that release reads. */
-function templatePinsJournal(templateAtTarget: string): boolean {
-  return readDoc(join(templateAtTarget, PINS_REL)).has('journal_commit');
-}
-
 /** Overwrites the engine-managed files that differ with their render at the target. */
 function resyncFiles(
   repoRoot: string,
@@ -315,21 +310,18 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
     if (why) return err(2, why, { target, pin: pinAfter, min_engine_version: minEngine });
   }
 
-  // The journal moves with the engine: to the tip of its default branch when the target reads
-  // journal_commit, and unpinned when it does not. With `.`, the resync drops journal_commit.
+  // The journal moves with the engine, to the tip of its default branch. With `.`, the resync
+  // drops journal_commit.
   const journalFrom = answers.journalCommit ?? '';
   let journalTo = journalFrom;
   if (!filesOnly && answers.journalRepo !== '.') {
-    if (!templatePinsJournal(templateAtTarget)) journalTo = '';
-    else {
-      if (!GITHUB_REPO.test(answers.journalRepo)) {
-        return err(2, msg.upgrade.badJournalRepo(answers.journalRepo));
-      }
-      try {
-        journalTo = deps.journalTip(answers.journalRepo);
-      } catch (e) {
-        return err(2, msg.upgrade.journalLookupFailed(answers.journalRepo, firstLine(e)));
-      }
+    if (!GITHUB_REPO.test(answers.journalRepo)) {
+      return err(2, msg.upgrade.badJournalRepo(answers.journalRepo));
+    }
+    try {
+      journalTo = deps.journalTip(answers.journalRepo);
+    } catch (e) {
+      return err(2, msg.upgrade.journalLookupFailed(answers.journalRepo, firstLine(e)));
     }
   }
   const journalChanged = journalTo !== journalFrom;
@@ -353,12 +345,8 @@ export async function cmdUpgrade(input: UpgradeInput, deps: UpgradeDeps): Promis
       : versionChanged
         ? [msg.upgrade.planBumpVersion(answers.version, target)]
         : []),
-    ...(journalChanged
-      ? [
-          journalTo
-            ? msg.upgrade.planJournalCommit(answers.journalRepo, journalFrom, journalTo)
-            : msg.upgrade.planJournalCommitDropped(journalFrom),
-        ]
+    ...(journalChanged && journalTo
+      ? [msg.upgrade.planJournalCommit(answers.journalRepo, journalFrom, journalTo)]
       : []),
     filesChanged
       ? msg.upgrade.planResync(drift.length, target, drift.join(', '))
@@ -435,13 +423,7 @@ function upgradeBody(
 ): string {
   const lines = [msg.upgrade.prBodyHeader(target), ''];
   if (newCommit) lines.push(msg.upgrade.prBodyVersion(target, newCommit));
-  if (journal) {
-    lines.push(
-      journal.commit
-        ? msg.upgrade.prBodyJournal(journal.repo, journal.commit)
-        : msg.upgrade.prBodyJournalDropped,
-    );
-  }
+  if (journal?.commit) lines.push(msg.upgrade.prBodyJournal(journal.repo, journal.commit));
   if (drift.length) {
     lines.push(msg.upgrade.prBodyFiles(target));
     for (const d of drift) lines.push(`  - \`${d}\``);

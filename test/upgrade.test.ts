@@ -646,26 +646,6 @@ describe('the journal commit', () => {
     expect(pinsOf(repo).get('journal_commit')).toBe(OLD);
   });
 
-  it('is removed for a target whose template has no journal_commit, which reads the tip', async () => {
-    const repo = makeRepo();
-    const target = tmp('oak-tmpl-');
-    cpSync(TEMPLATE_ROOT, target, { recursive: true });
-    const tpins = join(target, PINS);
-    const doc = parseDocument(readFileSync(tpins, 'utf8'));
-    doc.delete('journal_commit');
-    writeFileSync(tpins, doc.toString());
-    const plan: string[] = [];
-    await cmdUpgrade(
-      { repoRoot: repo, to: 'v0.9.0' },
-      {
-        ...deps(fakePr().pr, 'v0.9.0', () => target),
-        confirm: async (p) => (plan.push(...p), true),
-      },
-    );
-    expect(pinsOf(repo).has('journal_commit')).toBe(false);
-    expect(plan.join('\n')).toContain('remove journal_commit');
-  });
-
   it('is never written for a paper that is its own journal', async () => {
     const dir = tmp('oak-repo-');
     renderPaperTemplate(TEMPLATE_ROOT, dir, { ...answers, journalRepo: '.' });
