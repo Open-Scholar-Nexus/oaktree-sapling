@@ -27,7 +27,7 @@ A field set in the paper's own `myst.yml` takes precedence over the same field f
 
 ## When a change to the journal applies
 
-A change pushed to the journal repository applies to a paper once its `journal_commit` names a commit that includes the change. `oak bootstrap paper` sets it to the newest commit of the journal, and `oak upgrade` moves it to the newest commit together with the engine release, in the same pull request ([how](pins.md)). A paper whose `pins.yml` has no `journal_commit` reads the newest commit on every run.
+A change pushed to the journal repository applies to a paper once its `journal_commit` names a commit that includes the change. `oak bootstrap paper` sets it to the newest commit of the journal, and `oak upgrade` moves it to the newest commit together with the engine release, in the same pull request. `oak upgrade --all` opens that pull request on every paper ([how](pins.md#upgrade-all)). A paper whose `pins.yml` has no `journal_commit` reads the newest commit on every run.
 
 `oak` refuses a `journal_commit` that is not on the journal's default branch, such as a commit from a fork. Run `oak upgrade` to pin the newest commit of that branch.
 

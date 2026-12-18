@@ -4,7 +4,8 @@
  * the journal added) and the files that the target template does not ship; a run sets the
  * version and overwrites the files that differ; --files-only leaves the version; an up-to-date
  * repo gets no pull request; picking the newest release; the minimum engine version that the
- * workflows declare; and the journal commit pinned with the engine.
+ * workflows declare; the journal commit pinned with the engine; and --all over a journal's
+ * registry.
  */
 import { describe, it, expect } from 'vitest';
 import {
@@ -681,5 +682,107 @@ describe('the journal commit', () => {
     );
     expect(opened).toHaveLength(0);
     expect(readFileSync(join(repo, PINS), 'utf8')).toBe(before);
+  });
+});
+
+describe('oak upgrade --all', () => {
+  const REGISTRY = [
+    '- id: one',
+    '  location: me/paper-one',
+    '- id: folder',
+    '  location: ./papers/folder',
+    '- id: old',
+    '  location: me/paper-old',
+    '- id: again',
+    '  location: Me/Paper-One',
+    '- location: me/no-id',
+    '- id: gone',
+    '  location: me/paper-gone',
+    '- id: two',
+    '  location: me/paper-two',
+    '',
+  ].join('\n');
+
+  function allDeps(over: Partial<UpgradeAllDeps> = {}) {
+    const lines: string[] = [];
+    const cloned: string[] = [];
+    let tips = 0;
+    const { pr, opened } = fakePr();
+    const d: UpgradeAllDeps = {
+      ...deps(pr, 'v2.0.0', () => TEMPLATE_ROOT),
+      journalTip: () => (tips++, JOURNAL_TIP),
+      log: (m) => lines.push(m),
+      registryText: () => REGISTRY,
+      archived: (repo) => {
+        if (repo === 'me/paper-gone') throw new Error('HTTP 404: Not Found');
+        return repo === 'me/paper-old';
+      },
+      clone: (repo) => (cloned.push(repo), makeRepo()),
+      ...over,
+    };
+    return { d, lines, cloned, opened, tips: () => tips };
+  }
+
+  it('upgrades each paper repo once and lists every skipped entry with its reason', async () => {
+    const { d, lines, cloned, opened, tips } = allDeps();
+    const out = await cmdUpgradeAll({ journalRepo: 'me/journal-repo' }, d);
+    expect(out.exitCode).toBe(0);
+    expect(cloned).toEqual(['me/paper-one', 'me/paper-two']);
+    expect(opened).toHaveLength(2);
+    expect(tips()).toBe(1);
+    const skipped = out.result.skipped as Array<{ paper: string; reason: string }>;
+    expect(skipped.map((s) => s.paper)).toEqual([
+      '#5',
+      'folder',
+      'me/paper-old',
+      'again',
+      'me/paper-gone',
+    ]);
+    const log = lines.join('\n');
+    expect(log).toContain('skipped folder: a folder in me/journal-repo (./papers/folder)');
+    expect(log).toContain('skipped me/paper-old: archived on GitHub');
+    expect(log).toContain('skipped again: listed again; me/paper-one is upgraded once');
+    expect(log).toContain('skipped #5: not a valid registry entry');
+    expect(log).toContain('skipped me/paper-gone: could not look it up on GitHub');
+  });
+
+  it('asks before each pull request, and goes on after a no', async () => {
+    let asked = 0;
+    const { d, opened } = allDeps({ confirm: async () => ++asked === 2 });
+    const out = await cmdUpgradeAll({ journalRepo: 'me/journal-repo' }, d);
+    expect(asked).toBe(2);
+    expect(opened).toHaveLength(1);
+    expect((out.result.papers as Array<{ status: string }>).map((p) => p.status)).toEqual([
+      'aborted',
+      'ok',
+    ]);
+  });
+
+  it('reports a paper that failed and still upgrades the rest, exiting 1', async () => {
+    const { d, opened } = allDeps({
+      clone: (repo) => {
+        if (repo === 'me/paper-one') throw new Error('gh repo clone failed');
+        return makeRepo();
+      },
+    });
+    const out = await cmdUpgradeAll({ journalRepo: 'me/journal-repo' }, d);
+    expect(out.exitCode).toBe(1);
+    expect(String(out.result.message)).toContain('me/paper-one');
+    expect(opened).toHaveLength(1);
+  });
+
+  it('refuses a journal with no registry, or one that is not a list', async () => {
+    const none = await cmdUpgradeAll(
+      { journalRepo: 'me/journal-repo' },
+      allDeps({ registryText: () => null }).d,
+    );
+    expect(none.exitCode).toBe(2);
+    expect(String(none.result.message)).toContain('has no registry/papers.yml');
+    const bad = await cmdUpgradeAll(
+      { journalRepo: 'me/journal-repo' },
+      allDeps({ registryText: () => 'id: x\n' }).d,
+    );
+    expect(bad.exitCode).toBe(2);
+    expect(String(bad.result.message)).toContain('is not a list of papers');
   });
 });

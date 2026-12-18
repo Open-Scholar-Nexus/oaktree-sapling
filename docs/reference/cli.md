@@ -184,6 +184,9 @@ The pull request goes through the Journal checks and an editor's review like any
 `--files-only`
 : Replaces the files and leaves the version, its commit and `journal_commit` in `pins.yml`. It refuses when that version is older than the release's `min_engine_version`.
 
+`--all --journal <owner/name>`
+: Upgrades each paper repository listed in `registry/papers.yml` on the default branch of that journal repository, in place of `--repo` and `--paper`. Each paper gets its own plan, question and pull request, and every pull request pins the same journal commit. It skips, and lists with the reason, a repository archived on GitHub, a paper in a folder of the journal repository, an entry that `registry/papers.yml` lists twice and an entry it cannot read. It exits 1 when the upgrade of a paper failed, after trying the others. `--to` and `--files-only` apply to every paper.
+
 ## Commands the workflows run
 
 (post-checks)=

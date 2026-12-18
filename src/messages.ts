@@ -149,9 +149,11 @@ export const usage = (): string =>
   `                    takes them too. See ${docsUrl(DOCS.bootstrap)}\n` +
   `  Both bootstrap subcommands: --engine-version naming another oak version runs that version's\n` +
   `  bootstrap, fetched once into ~/.cache/oak.\n` +
-  `  oak upgrade (--repo <owner/name> | --paper <dir>) [--to <tag>] [--files-only] [--yes]\n` +
+  `  oak upgrade (--repo <owner/name> | --paper <dir> | --all --journal <owner/name>)\n` +
+  `              [--to <tag>] [--files-only] [--yes]\n` +
   `                    move a paper repo to a newer engine version and the newest journal\n` +
-  `                    commit, as a pull request\n` +
+  `                    commit, as a pull request; --all does it for every paper in the\n` +
+  `                    journal's registry/papers.yml\n` +
   `\n` +
   `Working on a paper\n` +
   `  oak validate [--paper <dir>] [--journal <dir> | --no-journal] [--typst-template <dir>] [--strict] [--report <path>]\n` +
@@ -541,7 +543,16 @@ export const bootstrap = {
 // ── oak upgrade ──
 
 export const upgrade = {
-  missingTarget: 'oak upgrade: pass --paper <dir> or --repo <owner/name>',
+  missingTarget:
+    'oak upgrade: pass --paper <dir>, --repo <owner/name> or --all --journal <owner/name>',
+
+  allNeedsJournal:
+    'oak upgrade: --all needs --journal <owner/name>, the journal whose papers to upgrade',
+
+  allTakesNoPaper:
+    "oak upgrade: --all upgrades the papers in the journal's registry, so it takes no --paper or --repo",
+
+  journalWithoutAll: 'oak upgrade: --journal names the journal for --all; pass --all too',
 
   badJournalRepo: (got: string): string =>
     `oak upgrade: journal_repo in pins.yml is ${JSON.stringify(got.slice(0, 60))}, not owner/name ` +
@@ -650,6 +661,44 @@ export const upgrade = {
     `A retired engine workflow left here keeps running.`,
 
   prBodyFooter: '_Opened by `oak upgrade`. Review the preview build before merging._',
+
+  /** `oak upgrade --all`. */
+  allNoRegistry: (journalRepo: string): string =>
+    `oak upgrade: ${journalRepo} has no registry/papers.yml on its default branch, so --all ` +
+    `found no papers. See ${docsUrl(DOCS.fileRegistry)}`,
+  allRegistryNotList: (journalRepo: string): string =>
+    `oak upgrade: registry/papers.yml in ${journalRepo} is not a list of papers; nothing was ` +
+    `changed. See ${docsUrl(DOCS.fileRegistry)}`,
+  allRegistryUnreadable: (journalRepo: string, why: string): string =>
+    `oak upgrade: could not read registry/papers.yml from ${journalRepo} (${why}); nothing was ` +
+    `changed. Check the network and \`gh auth status\`.`,
+  allHeader: (journalRepo: string, count: number): string =>
+    `upgrading the ${count} paper repo(s) in registry/papers.yml of ${journalRepo}; each one ` +
+    `gets its own plan and pull request`,
+  allSkipped: (paper: string, reason: string): string => `  skipped ${paper}: ${reason}`,
+  allPaper: (repo: string): string => `\n${repo}:`,
+  allPaperFailed: (repo: string, why: string): string => `  ${repo}: failed (${why})`,
+  allFailed: (repos: string[]): string =>
+    `oak upgrade: no pull request for ${repos.join(', ')}; the reason for each is above.`,
+  /** One line per paper after `--all`: its pull request, or what happened instead. */
+  allDone: (repo: string, result: Record<string, unknown>): string =>
+    `  ${repo}: ` +
+    (typeof result.pr === 'string'
+      ? result.pr
+      : result.status === 'aborted'
+        ? 'not confirmed, no pull request'
+        : result.status === 'error'
+          ? 'failed'
+          : result.pin_ahead
+            ? 'pin is newer than the target, no pull request'
+            : 'up to date, no pull request'),
+  skipFolder: (path: string, journalRepo: string): string =>
+    `a folder in ${journalRepo} (${path}) with no pins.yml of its own; to upgrade it, run ` +
+    `oak upgrade --repo ${journalRepo}`,
+  skipArchived: 'archived on GitHub',
+  skipInvalid: 'not a valid registry entry',
+  skipLookupFailed: (why: string): string => `could not look it up on GitHub (${why})`,
+  skipDuplicate: (repo: string): string => `listed again; ${repo} is upgraded once`,
 };
 
 // ── oak clean ──
